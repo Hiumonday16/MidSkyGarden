@@ -1,6 +1,6 @@
 // Người chơi ảo để đo cân bằng. Không có trong bản phát hành.
 // Các con số chọn sao cho mỗi nhóm luôn còn việc để làm và Gold không bị ứ.
-import { COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FUSE_FEE, MAX_PLUS, POTS, QUESTS, cropDef, potDef } from './config';
+import { COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, MAX_PLUS, POTS, QUESTS, cropDef, potDef } from './config';
 import * as G from './game';
 
 const MIN = 60_000;
@@ -54,7 +54,7 @@ export function simulate({ gaps, active }: Profile, days: number, seed: number) 
       if (spare() < e.gold) break;
       if (s.dust >= e.dust) { paying(() => G.enhance(s, p.id, rng)); continue; }
       if (p.plus > 4 || spare() < 3 * COMMON_POT_PRICE + 1000) break; // hết Bụi Mây thì dùng phôi cho cấp thấp
-      const n = Math.min(3, Math.ceil(G.forgeNeed(p) / 100 / COMMON_POT_PRICE));
+      const n = Math.min(3, Math.ceil(G.forgeNeed(p) / 100 / FORGE.price[0]));
       paying(() => G.buyPot(s, 'clay', n));
       G.forge(s, p.id, s.pots.slice(-n).map((x) => x.id), rng);
     }

@@ -85,8 +85,8 @@ Trước khi mở cho người lạ: giới hạn số lần tạo vườn và s
 
 ## Cân bằng
 
-- **Mở tầng:** tầng n cần khoảng 2.500 × (n−1)^2,6 Gold. Người chơi đều 3 lượt mỗi ngày mở tầng 3 sau khoảng 8 ngày, tầng 5 sau 18 ngày,
-  tầng 10 sau 2 tháng. Tầng 100 là mục tiêu rất dài hạn.
+- **Mở tầng:** cứ 3 cấp mở được một tầng, giá tầng n khoảng 300 × (n−1)³ Gold, ba tầng đầu rẻ hơn. Người mới mở tầng 2 trong khoảng 10 phút.
+  Người chơi đều 3 lượt mỗi ngày mở tầng 5 sau khoảng 5 ngày, tầng 10 sau 2–3 tuần. Tầng 100 là mục tiêu rất dài hạn.
 - **Đập bằng Gold:** +1 đến +3 chắc chắn, giảm dần còn 8% ở +16. Mỗi lần trượt cộng thêm một phần tư tỷ lệ gốc.
 - **Đập bằng phôi:** tối đa 3 phôi, tỷ lệ = tổng giá trị phôi ÷ giá trị cần của cấp, có trần theo cấp (từ 100% xuống 45%).
   Phôi +0 cho chậu +0 là 100%, cho chậu +1 là 92%. Phôi cùng cấp cùng độ hiếm luôn chạm trần. Chậu chính càng hiếm thì cần càng nhiều.

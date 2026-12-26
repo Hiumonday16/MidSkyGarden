@@ -8,7 +8,10 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app import api
+from app.rules import B
 from app.models import Ledger, Player, Pot, Slot, Stack, db
+
+POT = B['commonPotPrice']
 
 
 def start(c):
@@ -102,7 +105,7 @@ def test_same_key_runs_once(app, client):
     pid = give(app, s, gold=1000)
     first = act(client, 'khoa-giong-nhau', type='buy', n=1, **{'def': 'clay'}).json
     again = act(client, 'khoa-giong-nhau', type='buy', n=1, **{'def': 'clay'}).json
-    assert first['result'] == again['result'] and again['state']['gold'] == 850
+    assert first['result'] == again['result'] and again['state']['gold'] == 1000 - POT
     assert len(again['state']['pots']) == len(s['pots']) + 1
     assert_ledger(app, pid)
 
@@ -123,12 +126,12 @@ def test_parallel_same_key(app, client):
     pid = give(app, start(client), gold=1000)
     out = parallel(app, client, [{'key': 'cung-mot-lan-bam', 'type': 'buy', 'def': 'clay', 'n': 1}] * 8)
     assert all(r == out[0] for r in out)
-    assert client.get('/api/state').json['state']['gold'] == 850
+    assert client.get('/api/state').json['state']['gold'] == 1000 - POT
     assert_ledger(app, pid)
 
 
 def test_parallel_spend_never_overdraws(app, client):
-    pid = give(app, start(client), gold=450)
+    pid = give(app, start(client), gold=3 * POT)
     out = parallel(app, client, [{'type': 'buy', 'def': 'clay', 'n': 1}] * 8)
     assert sum(r['ok'] for r in out) == 3
     assert client.get('/api/state').json['state']['gold'] == 0
@@ -166,6 +169,14 @@ def stock(app, pid, items):
             row.amount += i['n']
             db.session.add(row)
         db.session.commit()
+
+
+def test_enhancing_counts_for_the_daily_quest(app, client):
+    s = start(client)
+    give(app, s, gold=10_000, dust=100)
+    for n in (1, 2, 3):
+        assert act(client, type='enhance', pot=s['pots'][0]['id']).json['state']['daily']['enhance'] == n
+    assert act(client, type='claim', quest='enhance').json['result']['ok']
 
 
 def test_orders_and_quests(app, client):

@@ -18,21 +18,21 @@ export const CROPS: CropDef[] = [
   { id: 'carrot', name: 'Cà rốt', icon: '🥕', minutes: 0.5, seed: 3, price: 4, xp: 1, dust: 0.002, level: 1, tier: 1 },
   { id: 'strawberry', name: 'Dâu', icon: '🍓', minutes: 3, seed: 5, price: 11, xp: 7, dust: 0.02, level: 2, tier: 1 },
   { id: 'sunflower', name: 'Hướng dương', icon: '🌻', minutes: 12, seed: 12, price: 37, xp: 22, dust: 0.08, level: 3, tier: 1 },
-  { id: 'pumpkin', name: 'Bí ngô', icon: '🎃', minutes: 40, seed: 25, price: 90, xp: 62, dust: 0.25, level: 6, tier: 2 },
-  { id: 'grape', name: 'Nho', icon: '🍇', minutes: 180, seed: 60, price: 240, xp: 160, dust: 0.8, level: 8, tier: 2 },
-  { id: 'moonflower', name: 'Hoa trăng', icon: '🌸', minutes: 360, seed: 100, price: 400, xp: 260, dust: 1, level: 11, tier: 3 },
-  { id: 'tulip', name: 'Tulip', icon: '🌷', minutes: 10, seed: 15, price: 42, xp: 24, dust: 0.08, level: 16, tier: 4 },
-  { id: 'daisy', name: 'Cúc họa mi', icon: '🌼', minutes: 30, seed: 30, price: 105, xp: 68, dust: 0.22, level: 21, tier: 5 },
-  { id: 'lavender', name: 'Oải hương', icon: '🪻', minutes: 90, seed: 60, price: 230, xp: 150, dust: 0.6, level: 26, tier: 6 },
-  { id: 'rose', name: 'Hoa hồng', icon: '🌹', minutes: 240, seed: 120, price: 470, xp: 310, dust: 1, level: 31, tier: 7 },
-  { id: 'hydrangea', name: 'Cẩm tú cầu', icon: '💠', minutes: 480, seed: 180, price: 780, xp: 520, dust: 1, level: 36, tier: 8 },
-  { id: 'lotus', name: 'Sen hồng', icon: '🪷', minutes: 20, seed: 40, price: 120, xp: 70, dust: 0.16, level: 41, tier: 9 },
-  { id: 'bush-violet', name: 'Bụi hoa tím', icon: '🟣', minutes: 60, seed: 90, price: 290, xp: 190, dust: 0.45, level: 51, tier: 12 },
-  { id: 'bush-rose', name: 'Bụi hồng leo', icon: '🌹', minutes: 180, seed: 180, price: 660, xp: 430, dust: 1, level: 61, tier: 15 },
-  { id: 'bush-meadow', name: 'Bụi hoa đồng', icon: '💐', minutes: 480, seed: 300, price: 1400, xp: 900, dust: 1, level: 76, tier: 20 },
-  { id: 'bush-cosmos', name: 'Bụi cánh bướm', icon: '🌸', minutes: 45, seed: 150, price: 460, xp: 290, dust: 0.4, level: 91, tier: 25 },
-  { id: 'bush-hydrangea', name: 'Bụi tú cầu', icon: '🔵', minutes: 240, seed: 400, price: 1500, xp: 950, dust: 1, level: 106, tier: 30 },
-  { id: 'bush-daisy', name: 'Bụi cúc vàng', icon: '🌼', minutes: 600, seed: 700, price: 3000, xp: 1900, dust: 1, level: 136, tier: 40 },
+  { id: 'pumpkin', name: 'Bí ngô', icon: '🎃', minutes: 40, seed: 25, price: 90, xp: 62, dust: 0.25, level: 3, tier: 2 },
+  { id: 'grape', name: 'Nho', icon: '🍇', minutes: 180, seed: 60, price: 240, xp: 160, dust: 0.8, level: 4, tier: 2 },
+  { id: 'moonflower', name: 'Hoa trăng', icon: '🌸', minutes: 360, seed: 100, price: 400, xp: 260, dust: 1, level: 5, tier: 3 },
+  { id: 'tulip', name: 'Tulip', icon: '🌷', minutes: 10, seed: 15, price: 42, xp: 24, dust: 0.08, level: 8, tier: 4 },
+  { id: 'daisy', name: 'Cúc họa mi', icon: '🌼', minutes: 30, seed: 30, price: 105, xp: 68, dust: 0.22, level: 11, tier: 5 },
+  { id: 'lavender', name: 'Oải hương', icon: '🪻', minutes: 90, seed: 60, price: 230, xp: 150, dust: 0.6, level: 14, tier: 6 },
+  { id: 'rose', name: 'Hoa hồng', icon: '🌹', minutes: 240, seed: 120, price: 470, xp: 310, dust: 1, level: 17, tier: 7 },
+  { id: 'hydrangea', name: 'Cẩm tú cầu', icon: '💠', minutes: 480, seed: 180, price: 780, xp: 520, dust: 1, level: 20, tier: 8 },
+  { id: 'lotus', name: 'Sen hồng', icon: '🪷', minutes: 20, seed: 40, price: 120, xp: 70, dust: 0.16, level: 23, tier: 9 },
+  { id: 'bush-violet', name: 'Bụi hoa tím', icon: '🟣', minutes: 60, seed: 90, price: 290, xp: 190, dust: 0.45, level: 32, tier: 12 },
+  { id: 'bush-rose', name: 'Bụi hồng leo', icon: '🌹', minutes: 180, seed: 180, price: 660, xp: 430, dust: 1, level: 41, tier: 15 },
+  { id: 'bush-meadow', name: 'Bụi hoa đồng', icon: '💐', minutes: 480, seed: 300, price: 1400, xp: 900, dust: 1, level: 56, tier: 20 },
+  { id: 'bush-cosmos', name: 'Bụi cánh bướm', icon: '🌸', minutes: 45, seed: 150, price: 460, xp: 290, dust: 0.4, level: 71, tier: 25 },
+  { id: 'bush-hydrangea', name: 'Bụi tú cầu', icon: '🔵', minutes: 240, seed: 400, price: 1500, xp: 950, dust: 1, level: 86, tier: 30 },
+  { id: 'bush-daisy', name: 'Bụi cúc vàng', icon: '🌼', minutes: 600, seed: 700, price: 3000, xp: 1900, dust: 1, level: 116, tier: 40 },
 ];
 
 export const POTS: PotDef[] = [
@@ -55,8 +55,8 @@ export const POTS: PotDef[] = [
 ];
 
 export const RARITIES = [
-  { name: 'Thường', color: '#7d8b94', bonus: 0, recycle: 2 },
-  { name: 'Tốt', color: '#3f9d6b', bonus: 0.05, recycle: 5 },
+  { name: 'Thường', color: '#7d8b94', bonus: 0, recycle: 1 },
+  { name: 'Tốt', color: '#3f9d6b', bonus: 0.05, recycle: 4 },
   { name: 'Hiếm', color: '#3b7dd1', bonus: 0.1, recycle: 12 },
   { name: 'Sử thi', color: '#8d53c9', bonus: 0.2, recycle: 30 },
 ];
@@ -67,10 +67,10 @@ export const TIER_COUNT = 100;
 /** Làm tròn hai, ba chữ số đầu cho dễ đọc. */
 const nice = (n: number) => { const k = 10 ** Math.max(0, Math.floor(Math.log10(n)) - (n < 1e6 ? 1 : 2)); return Math.round(n / k) * k; };
 export const TIERS: TierDef[] = Array.from({ length: TIER_COUNT }, (_, i) => ({
-  name: REGIONS[Math.floor(i / 10)], level: tierLevel(i), gold: i ? nice(2500 * i ** 2.6) : 0,
+  name: REGIONS[Math.floor(i / 10)], level: tierLevel(i), gold: [0, 200, 1200, 5000][i] ?? nice(300 * i ** 3),
 }));
-/** Mười tầng đầu cách nhau 5 cấp, sau đó 4 rồi 3 cấp vì mỗi cấp tốn nhiều XP hơn. */
-function tierLevel(i: number) { return 1 + 5 * Math.min(i, 10) + 4 * Math.min(Math.max(i - 10, 0), 10) + 3 * Math.max(i - 20, 0); }
+/** Hai tầng đầu mở ngay trong buổi chơi đầu, sau đó cứ 3 cấp một tầng. */
+function tierLevel(i: number) { return [1, 3, 5][i] ?? 3 * i - 1; }
 export const SLOTS_PER_TIER = 8;
 
 /** Phần tử i là lần nâng từ +i lên +(i+1) bằng Gold và Bụi Mây. */
@@ -115,7 +115,7 @@ export const FUSE_UP_RATE = 0.4;
 export const FUSE_DUST_REFUND = 0.5;
 
 export const WATER_CUT = 0.1;
-export const COMMON_POT_PRICE = 150;
+export const COMMON_POT_PRICE = 60;
 /** Người mới nhận sẵn từng này mẫu chậu Thường đầu danh sách. */
 export const STARTER_POTS = 4;
 /** Đủ để đập và ghép chậu ngay trong vài phút đầu. */
@@ -156,7 +156,7 @@ export const VALUE_TIERS = [
   { name: 'Vườn thần tiên', value: 1_000_000, pct: 55 },
   { name: 'Vườn thiên giới', value: 10_000_000, pct: 60 },
 ];
-export const POT_VALUES = [150, 400, 1200, 4000];
+export const POT_VALUES = [60, 200, 900, 4000];
 
 export interface DecorDef { id: string; name: string; price: number; tier: number }
 /** Mỗi món có chỗ riêng cạnh tên tầng. Các bụi hoa giờ là cây trồng. */

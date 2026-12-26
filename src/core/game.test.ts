@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, MAX_PLUS, ORDERS, POTS, QUESTS, START_GOLD, TIERS, VALUE_TIERS, cropDef, potDef } from './config';
+import { COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, MAX_PLUS, ORDERS, POTS, POT_VALUES, QUESTS, START_GOLD, TIERS, VALUE_TIERS, cropDef, potDef } from './config';
 import { applyAction } from './actions';
 import * as G from './game';
 
@@ -303,9 +303,9 @@ describe('đơn hàng, nhiệm vụ ngày và giá trị vườn', () => {
   });
   it('trang trí và chậu làm tăng giá trị vườn, vườn đẹp thì khách trả hơn', () => {
     const s = G.newGame(NOON);
-    expect(G.gardenValue(s)).toBe(600);
+    expect(G.gardenValue(s)).toBe(4 * POT_VALUES[0]);
     s.pots[0].plus = 7;
-    expect(G.gardenValue(s)).toBe(705);
+    expect(G.gardenValue(s)).toBeGreaterThan(4 * POT_VALUES[0]);
     s.gold = 1e6;
     bad(G.buyDecor(s, 'sakura')); // chưa mở tầng 3
     s.tiers = 3;
@@ -330,7 +330,7 @@ it('đặt chậu nhanh chọn chậu tốt nhất, mua nhiều chậu một l�
   bad(G.fillSlots(s));
   const n = s.pots.length;
   ok(G.buyPot(s, 'clay', 10));
-  expect([s.pots.length, 1e6 - s.gold]).toEqual([n + 10, 1500]);
+  expect([s.pots.length, 1e6 - s.gold]).toEqual([n + 10, 10 * COMMON_POT_PRICE]);
   bad(G.buyPot(s, 'clay', 0)); bad(G.buyPot(s, 'clay', 51));
 });
 

@@ -45,7 +45,7 @@ def state_json(p: Player, now: int) -> dict:
         'orders': [{'id': o.seq, 'place': o.place, 'items': o.items, 'gold': o.gold, 'xp': o.xp, 'dust': o.dust, 'at': at(o.arrives_ms)}
                    for o in rules.open_orders(p)],
         'orderSeq': p.order_seq,
-        'daily': {'day': p.daily_day, 'harvest': p.daily_harvest, 'deliver': p.daily_deliver, 'claimed': p.daily_claimed},
+        'daily': {'day': p.daily_day, 'harvest': p.daily_harvest, 'deliver': p.daily_deliver, 'enhance': p.daily_enhance, 'claimed': p.daily_claimed},
         'decor': [d for d in rules.DECOR if any(x.definition == d for x in p.decor)],
         'clock': {'virt': now, 'real': now, 'speed': speed},
         'stats': {

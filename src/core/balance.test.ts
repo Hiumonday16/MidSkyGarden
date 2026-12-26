@@ -13,12 +13,11 @@ it('in bảng cân bằng', () => {
 });
 
 it('lên tầng đều tay: nhanh lúc đầu, chậm dần, không ai đứng yên', () => {
-  expect(steady.tierDay[2]).toBeLessThanOrEqual(5);
-  expect(steady.tierDay[3]).toBeGreaterThanOrEqual(6);
-  expect(steady.tierDay[3]).toBeLessThanOrEqual(12);
-  expect(steady.tierDay[5]).toBeLessThanOrEqual(30);
-  expect(steady.tierDay[10]).toBeGreaterThanOrEqual(50);
-  expect(steady.tierDay[10]).toBeLessThanOrEqual(100);
+  expect(steady.tierDay[2]).toBe(1); // mở tầng 2 ngay buổi đầu
+  expect(steady.tierDay[3]).toBeLessThanOrEqual(3);
+  expect(steady.tierDay[5]).toBeLessThanOrEqual(7);
+  expect(steady.tierDay[10]).toBeGreaterThanOrEqual(14);
+  expect(steady.tierDay[10]).toBeLessThanOrEqual(30);
   expect(light.at[120].tiers).toBeGreaterThanOrEqual(7);
   expect(heavy.at[60].tiers).toBeLessThan(30); // còn rất xa tầng 100
 });

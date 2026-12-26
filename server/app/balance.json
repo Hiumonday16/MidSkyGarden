@@ -37,7 +37,7 @@
    "price": 90,
    "xp": 62,
    "dust": 0.25,
-   "level": 6,
+   "level": 3,
    "tier": 2
   },
   {
@@ -47,7 +47,7 @@
    "price": 240,
    "xp": 160,
    "dust": 0.8,
-   "level": 8,
+   "level": 4,
    "tier": 2
   },
   {
@@ -57,7 +57,7 @@
    "price": 400,
    "xp": 260,
    "dust": 1,
-   "level": 11,
+   "level": 5,
    "tier": 3
   },
   {
@@ -67,7 +67,7 @@
    "price": 42,
    "xp": 24,
    "dust": 0.08,
-   "level": 16,
+   "level": 8,
    "tier": 4
   },
   {
@@ -77,7 +77,7 @@
    "price": 105,
    "xp": 68,
    "dust": 0.22,
-   "level": 21,
+   "level": 11,
    "tier": 5
   },
   {
@@ -87,7 +87,7 @@
    "price": 230,
    "xp": 150,
    "dust": 0.6,
-   "level": 26,
+   "level": 14,
    "tier": 6
   },
   {
@@ -97,7 +97,7 @@
    "price": 470,
    "xp": 310,
    "dust": 1,
-   "level": 31,
+   "level": 17,
    "tier": 7
   },
   {
@@ -107,7 +107,7 @@
    "price": 780,
    "xp": 520,
    "dust": 1,
-   "level": 36,
+   "level": 20,
    "tier": 8
   },
   {
@@ -117,7 +117,7 @@
    "price": 120,
    "xp": 70,
    "dust": 0.16,
-   "level": 41,
+   "level": 23,
    "tier": 9
   },
   {
@@ -127,7 +127,7 @@
    "price": 290,
    "xp": 190,
    "dust": 0.45,
-   "level": 51,
+   "level": 32,
    "tier": 12
   },
   {
@@ -137,7 +137,7 @@
    "price": 660,
    "xp": 430,
    "dust": 1,
-   "level": 61,
+   "level": 41,
    "tier": 15
   },
   {
@@ -147,7 +147,7 @@
    "price": 1400,
    "xp": 900,
    "dust": 1,
-   "level": 76,
+   "level": 56,
    "tier": 20
   },
   {
@@ -157,7 +157,7 @@
    "price": 460,
    "xp": 290,
    "dust": 0.4,
-   "level": 91,
+   "level": 71,
    "tier": 25
   },
   {
@@ -167,7 +167,7 @@
    "price": 1500,
    "xp": 950,
    "dust": 1,
-   "level": 106,
+   "level": 86,
    "tier": 30
   },
   {
@@ -177,7 +177,7 @@
    "price": 3000,
    "xp": 1900,
    "dust": 1,
-   "level": 136,
+   "level": 116,
    "tier": 40
   }
  ],
@@ -250,11 +250,11 @@
  "rarities": [
   {
    "bonus": 0,
-   "recycle": 2
+   "recycle": 1
   },
   {
    "bonus": 0.05,
-   "recycle": 5
+   "recycle": 4
   },
   {
    "bonus": 0.1,
@@ -271,400 +271,400 @@
    "gold": 0
   },
   {
-   "level": 6,
-   "gold": 2500
+   "level": 3,
+   "gold": 200
+  },
+  {
+   "level": 5,
+   "gold": 1200
+  },
+  {
+   "level": 8,
+   "gold": 5000
   },
   {
    "level": 11,
-   "gold": 15000
+   "gold": 19000
   },
   {
-   "level": 16,
-   "gold": 43000
+   "level": 14,
+   "gold": 38000
   },
   {
-   "level": 21,
-   "gold": 92000
+   "level": 17,
+   "gold": 65000
+  },
+  {
+   "level": 20,
+   "gold": 100000
+  },
+  {
+   "level": 23,
+   "gold": 150000
   },
   {
    "level": 26,
-   "gold": 160000
+   "gold": 220000
   },
   {
-   "level": 31,
-   "gold": 260000
+   "level": 29,
+   "gold": 300000
   },
   {
-   "level": 36,
-   "gold": 390000
+   "level": 32,
+   "gold": 400000
+  },
+  {
+   "level": 35,
+   "gold": 520000
+  },
+  {
+   "level": 38,
+   "gold": 660000
   },
   {
    "level": 41,
-   "gold": 560000
+   "gold": 820000
   },
   {
-   "level": 46,
-   "gold": 760000
+   "level": 44,
+   "gold": 1010000
   },
   {
-   "level": 51,
-   "gold": 1000000
+   "level": 47,
+   "gold": 1230000
   },
   {
-   "level": 55,
-   "gold": 1280000
+   "level": 50,
+   "gold": 1470000
+  },
+  {
+   "level": 53,
+   "gold": 1750000
+  },
+  {
+   "level": 56,
+   "gold": 2060000
   },
   {
    "level": 59,
-   "gold": 1600000
+   "gold": 2400000
   },
   {
-   "level": 63,
-   "gold": 1970000
+   "level": 62,
+   "gold": 2780000
   },
   {
-   "level": 67,
-   "gold": 2390000
+   "level": 65,
+   "gold": 3190000
+  },
+  {
+   "level": 68,
+   "gold": 3650000
   },
   {
    "level": 71,
-   "gold": 2860000
+   "gold": 4150000
   },
   {
-   "level": 75,
-   "gold": 3380000
+   "level": 74,
+   "gold": 4690000
   },
   {
-   "level": 79,
-   "gold": 3950000
+   "level": 77,
+   "gold": 5270000
+  },
+  {
+   "level": 80,
+   "gold": 5900000
   },
   {
    "level": 83,
-   "gold": 4590000
+   "gold": 6590000
   },
   {
-   "level": 87,
-   "gold": 5280000
+   "level": 86,
+   "gold": 7320000
   },
   {
-   "level": 91,
-   "gold": 6030000
+   "level": 89,
+   "gold": 8100000
   },
   {
-   "level": 94,
-   "gold": 6850000
+   "level": 92,
+   "gold": 8940000
   },
   {
-   "level": 97,
-   "gold": 7730000
+   "level": 95,
+   "gold": 9830000
   },
   {
-   "level": 100,
-   "gold": 8680000
-  },
-  {
-   "level": 103,
-   "gold": 9690000
-  },
-  {
-   "level": 106,
+   "level": 98,
    "gold": 10800000
   },
   {
-   "level": 109,
-   "gold": 11900000
+   "level": 101,
+   "gold": 11800000
   },
   {
-   "level": 112,
-   "gold": 13200000
+   "level": 104,
+   "gold": 12900000
   },
   {
-   "level": 115,
-   "gold": 14500000
+   "level": 107,
+   "gold": 14000000
   },
   {
-   "level": 118,
-   "gold": 15900000
+   "level": 110,
+   "gold": 15200000
   },
   {
-   "level": 121,
-   "gold": 17300000
+   "level": 113,
+   "gold": 16500000
   },
   {
-   "level": 124,
-   "gold": 18900000
+   "level": 116,
+   "gold": 17800000
   },
   {
-   "level": 127,
-   "gold": 20500000
+   "level": 119,
+   "gold": 19200000
   },
   {
-   "level": 130,
+   "level": 122,
+   "gold": 20700000
+  },
+  {
+   "level": 125,
    "gold": 22200000
   },
   {
-   "level": 133,
-   "gold": 24000000
+   "level": 128,
+   "gold": 23900000
   },
   {
-   "level": 136,
-   "gold": 25900000
+   "level": 131,
+   "gold": 25600000
   },
   {
-   "level": 139,
-   "gold": 27800000
+   "level": 134,
+   "gold": 27300000
   },
   {
-   "level": 142,
-   "gold": 29900000
+   "level": 137,
+   "gold": 29200000
   },
   {
-   "level": 145,
-   "gold": 32000000
+   "level": 140,
+   "gold": 31100000
   },
   {
-   "level": 148,
-   "gold": 34300000
+   "level": 143,
+   "gold": 33200000
   },
   {
-   "level": 151,
-   "gold": 36600000
+   "level": 146,
+   "gold": 35300000
   },
   {
-   "level": 154,
-   "gold": 39000000
+   "level": 149,
+   "gold": 37500000
   },
   {
-   "level": 157,
-   "gold": 41500000
+   "level": 152,
+   "gold": 39800000
   },
   {
-   "level": 160,
-   "gold": 44200000
+   "level": 155,
+   "gold": 42200000
   },
   {
-   "level": 163,
-   "gold": 46900000
+   "level": 158,
+   "gold": 44700000
   },
   {
-   "level": 166,
-   "gold": 49700000
+   "level": 161,
+   "gold": 47200000
   },
   {
-   "level": 169,
-   "gold": 52600000
+   "level": 164,
+   "gold": 49900000
   },
   {
-   "level": 172,
+   "level": 167,
+   "gold": 52700000
+  },
+  {
+   "level": 170,
    "gold": 55600000
   },
   {
-   "level": 175,
-   "gold": 58800000
+   "level": 173,
+   "gold": 58500000
   },
   {
-   "level": 178,
-   "gold": 62000000
+   "level": 176,
+   "gold": 61600000
   },
   {
-   "level": 181,
-   "gold": 65400000
+   "level": 179,
+   "gold": 64800000
   },
   {
-   "level": 184,
-   "gold": 68800000
+   "level": 182,
+   "gold": 68100000
   },
   {
-   "level": 187,
-   "gold": 72400000
+   "level": 185,
+   "gold": 71500000
   },
   {
-   "level": 190,
-   "gold": 76000000
+   "level": 188,
+   "gold": 75000000
   },
   {
-   "level": 193,
-   "gold": 79800000
+   "level": 191,
+   "gold": 78600000
   },
   {
-   "level": 196,
-   "gold": 83700000
+   "level": 194,
+   "gold": 82400000
   },
   {
-   "level": 199,
-   "gold": 87700000
+   "level": 197,
+   "gold": 86200000
   },
   {
-   "level": 202,
-   "gold": 91900000
+   "level": 200,
+   "gold": 90200000
   },
   {
-   "level": 205,
-   "gold": 96100000
+   "level": 203,
+   "gold": 94300000
   },
   {
-   "level": 208,
-   "gold": 100000000
+   "level": 206,
+   "gold": 98600000
   },
   {
-   "level": 211,
-   "gold": 105000000
+   "level": 209,
+   "gold": 103000000
   },
   {
-   "level": 214,
-   "gold": 110000000
+   "level": 212,
+   "gold": 107000000
   },
   {
-   "level": 217,
-   "gold": 114000000
+   "level": 215,
+   "gold": 112000000
   },
   {
-   "level": 220,
-   "gold": 119000000
+   "level": 218,
+   "gold": 117000000
   },
   {
-   "level": 223,
-   "gold": 124000000
+   "level": 221,
+   "gold": 122000000
   },
   {
-   "level": 226,
-   "gold": 129000000
+   "level": 224,
+   "gold": 127000000
   },
   {
-   "level": 229,
-   "gold": 135000000
+   "level": 227,
+   "gold": 132000000
   },
   {
-   "level": 232,
-   "gold": 140000000
+   "level": 230,
+   "gold": 137000000
   },
   {
-   "level": 235,
-   "gold": 145000000
+   "level": 233,
+   "gold": 142000000
   },
   {
-   "level": 238,
-   "gold": 151000000
+   "level": 236,
+   "gold": 148000000
   },
   {
-   "level": 241,
-   "gold": 157000000
+   "level": 239,
+   "gold": 154000000
   },
   {
-   "level": 244,
-   "gold": 163000000
+   "level": 242,
+   "gold": 159000000
   },
   {
-   "level": 247,
-   "gold": 169000000
+   "level": 245,
+   "gold": 165000000
   },
   {
-   "level": 250,
-   "gold": 175000000
+   "level": 248,
+   "gold": 172000000
   },
   {
-   "level": 253,
-   "gold": 181000000
+   "level": 251,
+   "gold": 178000000
   },
   {
-   "level": 256,
-   "gold": 188000000
+   "level": 254,
+   "gold": 184000000
   },
   {
-   "level": 259,
-   "gold": 194000000
+   "level": 257,
+   "gold": 191000000
   },
   {
-   "level": 262,
-   "gold": 201000000
+   "level": 260,
+   "gold": 198000000
   },
   {
-   "level": 265,
-   "gold": 208000000
+   "level": 263,
+   "gold": 204000000
   },
   {
-   "level": 268,
-   "gold": 215000000
+   "level": 266,
+   "gold": 211000000
   },
   {
-   "level": 271,
-   "gold": 222000000
+   "level": 269,
+   "gold": 219000000
   },
   {
-   "level": 274,
-   "gold": 229000000
+   "level": 272,
+   "gold": 226000000
   },
   {
-   "level": 277,
-   "gold": 237000000
+   "level": 275,
+   "gold": 234000000
   },
   {
-   "level": 280,
-   "gold": 244000000
+   "level": 278,
+   "gold": 241000000
   },
   {
-   "level": 283,
-   "gold": 252000000
+   "level": 281,
+   "gold": 249000000
   },
   {
-   "level": 286,
-   "gold": 260000000
+   "level": 284,
+   "gold": 257000000
   },
   {
-   "level": 289,
-   "gold": 268000000
+   "level": 287,
+   "gold": 265000000
   },
   {
-   "level": 292,
-   "gold": 276000000
+   "level": 290,
+   "gold": 274000000
   },
   {
-   "level": 295,
-   "gold": 284000000
+   "level": 293,
+   "gold": 282000000
   },
   {
-   "level": 298,
-   "gold": 293000000
-  },
-  {
-   "level": 301,
-   "gold": 301000000
-  },
-  {
-   "level": 304,
-   "gold": 310000000
-  },
-  {
-   "level": 307,
-   "gold": 319000000
-  },
-  {
-   "level": 310,
-   "gold": 328000000
-  },
-  {
-   "level": 313,
-   "gold": 337000000
-  },
-  {
-   "level": 316,
-   "gold": 347000000
-  },
-  {
-   "level": 319,
-   "gold": 356000000
-  },
-  {
-   "level": 322,
-   "gold": 366000000
-  },
-  {
-   "level": 325,
-   "gold": 376000000
-  },
-  {
-   "level": 328,
-   "gold": 386000000
+   "level": 296,
+   "gold": 291000000
   }
  ],
  "slotsPerTier": 8,
@@ -813,7 +813,7 @@
  "fuseUpRate": 0.4,
  "fuseDustRefund": 0.5,
  "waterCut": 0.1,
- "commonPotPrice": 150,
+ "commonPotPrice": 60,
  "xpFactor": 22,
  "startGold": 200,
  "startDust": 3,
@@ -882,9 +882,9 @@
   }
  ],
  "potValues": [
-  150,
-  400,
-  1200,
+  60,
+  200,
+  900,
   4000
  ],
  "decor": [
