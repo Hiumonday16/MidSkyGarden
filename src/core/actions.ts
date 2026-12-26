@@ -1,0 +1,70 @@
+// Mọi hành động của người chơi, gọi theo tên. Bản offline chạy file này; server chạy bản Python tương đương
+// (server/app/rules.py). Hai bên được so khớp bằng server/tests/golden.json.
+import { CROPS } from './config';
+import * as G from './game';
+import type { GameState, Pot, Result, Rng } from './game';
+
+export type Action =
+  | { type: 'plant'; slots: number[]; crop: string }
+  | { type: 'harvest'; slots: number[] }
+  | { type: 'water'; slot: number }
+  | { type: 'place'; slot: number; pot: number }
+  | { type: 'take'; slot: number }
+  | { type: 'tier' }
+  | { type: 'sell'; crop: string; amount: number }
+  | { type: 'sellAll' }
+  | { type: 'buy'; def: string }
+  | { type: 'lock'; pot: number }
+  | { type: 'enhance'; pot: number }
+  | { type: 'fuse'; a: number; b: number }
+  | { type: 'recycle'; pot: number };
+
+export interface Harvested { slot: number; crop: string; amount: number; dust: number }
+export interface Results {
+  plant: { planted: number }; harvest: { items: Harvested[]; levelUps: number };
+  water: object; place: object; take: object; tier: object; lock: object;
+  sell: { gold: number }; sellAll: { gold: number };
+  buy: { pot: Pot }; recycle: { dust: number };
+  enhance: { success: boolean; plus: number };
+  fuse: { pot: Pot; upgraded: boolean; isNew: boolean; refund: number };
+}
+export type ResultOf<A extends Action> = Result<Results[A['type']]>;
+
+function run(s: GameState, a: Action, now: number, rng: Rng): Result {
+  switch (a.type) {
+    case 'plant': { // trồng được bao nhiêu hay bấy nhiêu, chỉ báo lỗi khi không trồng được cây nào
+      let planted = 0;
+      for (const ix of a.slots) {
+        const r = G.plantCrop(s, ix, a.crop, now);
+        if (r.ok) planted++; else if (!planted) return r; else break;
+      }
+      return { ok: true, planted } as Result;
+    }
+    case 'harvest': {
+      const items: Harvested[] = [];
+      let levelUps = 0, error = 'Không có cây để thu hoạch';
+      for (const slot of a.slots) {
+        const r = G.harvest(s, slot, now, rng);
+        if (r.ok) { items.push({ slot, crop: r.crop, amount: r.amount, dust: r.dust }); levelUps += r.levelUps; } else error = r.error;
+      }
+      return items.length ? { ok: true, items, levelUps } as Result : { ok: false, error };
+    }
+    case 'sellAll': {
+      let gold = 0;
+      for (const c of CROPS) if (s.produce[c.id]) { const r = G.sell(s, c.id, s.produce[c.id]); if (r.ok) gold += r.gold; }
+      return gold ? { ok: true, gold } as Result : { ok: false, error: 'Kho đang trống' };
+    }
+    case 'water': return G.water(s, a.slot, now);
+    case 'place': return G.placePot(s, a.slot, a.pot);
+    case 'take': return G.removePot(s, a.slot);
+    case 'tier': return G.unlockTier(s);
+    case 'sell': return G.sell(s, a.crop, a.amount);
+    case 'buy': return G.buyPot(s, a.def);
+    case 'lock': return G.toggleLock(s, a.pot);
+    case 'enhance': return G.enhance(s, a.pot, rng);
+    case 'fuse': return G.fuse(s, a.a, a.b, rng);
+    case 'recycle': return G.recycle(s, a.pot);
+  }
+}
+
+export const applyAction = <A extends Action>(s: GameState, a: A, now: number, rng: Rng) => run(s, a, now, rng) as ResultOf<A>;

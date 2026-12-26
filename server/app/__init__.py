@@ -1,0 +1,67 @@
+import os
+from pathlib import Path
+
+import click
+from flask import Flask, send_from_directory
+from flask_migrate import Migrate
+from sqlalchemy import select
+
+from .models import Player, db
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def database_url(url: str) -> str:
+    """Nơi đặt server thường đưa địa chỉ dạng postgres://, SQLAlchemy cần ghi rõ driver."""
+    for prefix in ('postgres://', 'postgresql://'):
+        if url.startswith(prefix):
+            return 'postgresql+psycopg://' + url[len(prefix):]
+    return url
+
+
+def create_app(**config) -> Flask:
+    app = Flask(__name__, static_folder=None)
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI=database_url(config.pop('DATABASE_URL', None) or os.environ['DATABASE_URL']),
+        SQLALCHEMY_ENGINE_OPTIONS={'pool_pre_ping': True},
+        MAX_CONTENT_LENGTH=16 * 1024,
+        GAME_SPEED=int(os.environ.get('GAME_SPEED', '1')),
+        # Mặc định bật; chỉ tắt khi chạy trên máy mình bằng http.
+        SECURE_COOKIE=os.environ.get('SECURE_COOKIE', '1') != '0',
+        DIST=os.environ.get('DIST_DIR', str(ROOT / 'dist-online')),
+    )
+    app.config.update(config)
+    app.json.ensure_ascii = False
+    db.init_app(app)
+    Migrate(app, db, directory=str(Path(__file__).resolve().parents[1] / 'migrations'))
+
+    from .api import api
+    app.register_blueprint(api)
+
+    @app.get('/')
+    def index():
+        r = send_from_directory(app.config['DIST'], 'index.html')
+        r.headers['Cache-Control'] = 'no-cache'
+        return r
+
+    @app.get('/assets/<path:name>')
+    def assets(name):  # tên file có mã băm nên trình duyệt giữ được lâu
+        return send_from_directory(app.config['DIST'], f'assets/{name}', max_age=365 * 86400)
+
+    @app.after_request
+    def headers(r):
+        r.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        r.headers.setdefault('Referrer-Policy', 'no-referrer')
+        r.headers.setdefault('X-Frame-Options', 'DENY')
+        return r
+
+    @app.cli.command('report')
+    def report():
+        """Tiến độ của từng người chơi thử."""
+        click.echo('Mã      Bắt đầu      Lần cuối     Cấp Tầng    Gold  Bụi  Thu hoạch  Đập  Ghép  Mẫu  Cao nhất')
+        for p in db.session.scalars(select(Player).order_by(Player.created_at)):
+            best = max((x.plus for x in p.pots), default=0)
+            click.echo(f'{str(p.id)[:6]}  {p.created_at:%d/%m %H:%M}  {p.last_seen_at:%d/%m %H:%M}  {p.level:>3} {p.tiers:>4} {p.gold:>7} '
+                       f'{p.dust:>4} {p.harvests:>10} {p.enhances:>4} {p.fusions:>5} {len(p.found):>4}  +{best}')
+
+    return app

@@ -1,0 +1,33 @@
+{
+  "name": "vuon-lung-troi",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "dev:online": "vite --mode online",
+    "build:online": "tsc --noEmit && vite build --mode online --outDir dist-online --emptyOutDir",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "server:setup": "server\\setup.cmd",
+    "server": "server\\py.cmd dev.py",
+    "test:server": "server\\py.cmd -m pytest -q",
+    "sync": "vitest run src/core/sync.test.ts -u",
+    "balance": "vitest run src/core/balance.test.ts --silent=false --reporter=verbose"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.0",
+    "phaser": "4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,13 @@
+# Cấu hình cho Render (render.com). Database đặt riêng; dán địa chỉ vào DATABASE_URL khi tạo dịch vụ.
+services:
+  - type: web
+    name: vuon-lung-troi
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: GAME_SPEED
+        value: "1"

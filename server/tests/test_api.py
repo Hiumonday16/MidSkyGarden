@@ -1,0 +1,208 @@
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+
+from app import api
+from app.models import Ledger, Player, Pot, Slot, db
+
+
+def start(c):
+    r = c.post('/api/auth/guest', json={})
+    assert r.status_code == 200
+    return r.json['state']
+
+
+def act(c, key=None, **a):
+    return c.post('/api/actions', json=a, headers={'Idempotency-Key': key or uuid.uuid4().hex})
+
+
+def give(app, state, **values):
+    """Sửa thẳng tài nguyên của người chơi, có ghi ledger."""
+    with app.app_context():
+        p = db.session.get(Pot, state['pots'][0]['id'])
+        p = db.session.get(Player, p.player_id)
+        for k, v in values.items():
+            if k in ('gold', 'dust'):
+                db.session.add(Ledger(player_id=p.id, reason='test', gold=v - p.gold if k == 'gold' else 0, dust=v - p.dust if k == 'dust' else 0))
+            setattr(p, k, v)
+        db.session.commit()
+        return p.id
+
+
+def assert_ledger(app, pid):
+    with app.app_context():
+        p = db.session.get(Player, pid)
+        assert db.session.execute(select(func.sum(Ledger.gold), func.sum(Ledger.dust)).where(Ledger.player_id == pid)).one() == (p.gold, p.dust)
+
+
+def test_guest_keeps_garden(client):
+    a = start(client)
+    act(client, type='plant', slots=[0], crop='carrot')
+    b = start(client)
+    assert [p['id'] for p in a['pots']] == [p['id'] for p in b['pots']]
+    assert b['slots'][0]['plant']['crop'] == 'carrot'
+
+
+def test_fresh_starts_over(client):
+    a = start(client)
+    b = client.post('/api/auth/guest', json={'fresh': True}).json['state']
+    assert a['pots'][0]['id'] != b['pots'][0]['id']
+    assert client.get('/api/state').json['state']['pots'] == b['pots']
+
+
+def test_cookie_is_protected(app):
+    app.config['SECURE_COOKIE'] = True
+    try:
+        cookie = app.test_client().post('/api/auth/guest', json={}).headers['Set-Cookie']
+    finally:
+        app.config['SECURE_COOKIE'] = False
+    assert 'HttpOnly' in cookie and 'Secure' in cookie and 'SameSite=Lax' in cookie
+
+
+def test_plants_grow_on_server_time(client, monkeypatch):
+    start(client)
+    t = [1_800_000_000_000]
+    monkeypatch.setattr(api, 'now_ms', lambda: t[0])
+    assert act(client, type='plant', slots=[0, 1], crop='carrot').json['result'] == {'ok': True, 'planted': 2}
+    t[0] += 59_999
+    assert act(client, type='harvest', slots=[0, 1]).json['result']['error'] == 'Cây chưa chín'
+    t[0] += 1
+    r = act(client, type='harvest', slots=[0, 1]).json
+    assert len(r['result']['items']) == 2 and r['state']['stats']['harvests'] == 2
+    assert act(client, type='harvest', slots=[0]).json['result']['ok'] is False
+
+
+def test_fast_clock_is_consistent(app, client, monkeypatch):
+    start(client)
+    t = [1_800_000_000_000]
+    monkeypatch.setattr(api, 'now_ms', lambda: t[0])
+    app.config['GAME_SPEED'] = 10
+    try:
+        plant = act(client, type='plant', slots=[0], crop='carrot').json['state']['slots'][0]['plant']
+        assert plant['readyAt'] - plant['plantedAt'] == 60_000  # client vẫn thấy 1 phút trong game
+        t[0] += 6_000
+        assert act(client, type='harvest', slots=[0]).json['result']['ok'] is True
+    finally:
+        app.config['GAME_SPEED'] = 1
+
+
+def test_same_key_runs_once(app, client):
+    s = start(client)
+    pid = give(app, s, gold=1000)
+    first = act(client, 'khoa-giong-nhau', type='buy', **{'def': 'clay'}).json
+    again = act(client, 'khoa-giong-nhau', type='buy', **{'def': 'clay'}).json
+    assert first['result'] == again['result'] and again['state']['gold'] == 850
+    assert len(again['state']['pots']) == len(s['pots']) + 1
+    assert_ledger(app, pid)
+
+
+def parallel(app, client, calls):
+    """Gửi nhiều yêu cầu cùng lúc bằng cùng một cookie."""
+    token = client.get_cookie(api.COOKIE).value
+
+    def one(call):
+        c = app.test_client()
+        c.set_cookie(api.COOKIE, token)
+        return act(c, **call).json['result']
+    with ThreadPoolExecutor(8) as ex:
+        return list(ex.map(one, calls))
+
+
+def test_parallel_same_key(app, client):
+    pid = give(app, start(client), gold=1000)
+    out = parallel(app, client, [{'key': 'cung-mot-lan-bam', 'type': 'buy', 'def': 'clay'}] * 8)
+    assert all(r == out[0] for r in out)
+    assert client.get('/api/state').json['state']['gold'] == 850
+    assert_ledger(app, pid)
+
+
+def test_parallel_spend_never_overdraws(app, client):
+    pid = give(app, start(client), gold=450)
+    out = parallel(app, client, [{'type': 'buy', 'def': 'clay'}] * 8)
+    assert sum(r['ok'] for r in out) == 3
+    assert client.get('/api/state').json['state']['gold'] == 0
+    assert_ledger(app, pid)
+
+
+def test_parallel_fuse_consumes_pair_once(app, client):
+    s = start(client)
+    pid = give(app, s, gold=1000)
+    a, b = (p['id'] for p in s['pots'][-2:])
+    out = parallel(app, client, [{'type': 'fuse', 'a': a, 'b': b}] * 8)
+    assert sum(r['ok'] for r in out) == 1
+    now = client.get('/api/state').json['state']
+    assert len(now['pots']) == len(s['pots']) - 1 and now['gold'] == 900
+    with app.app_context():  # chậu cũ vẫn tra cứu được
+        assert db.session.get(Pot, a).consumed_at is not None
+    assert_ledger(app, pid)
+
+
+def test_ledger_after_long_play(app, client):
+    s = start(client)
+    pid = give(app, s, gold=200_000, dust=500, level=12)
+    for a in [{'type': 'tier'}, {'type': 'tier'}, {'type': 'buy', 'def': 'pine'}, {'type': 'recycle', 'pot': s['pots'][-1]['id']},
+              {'type': 'plant', 'slots': list(range(18)), 'crop': 'moonflower'}, {'type': 'water', 'slot': 0}] + [{'type': 'enhance', 'pot': s['pots'][0]['id']}] * 15:
+        act(client, **a)
+    now = client.get('/api/state').json['state']
+    assert now['tiers'] == 3 and len(now['slots']) == 18 and now['pots'][0]['plus'] >= 3
+    assert_ledger(app, pid)
+
+
+def test_cannot_touch_others(app, client):
+    mine = start(client)
+    other = app.test_client()
+    theirs = start(other)
+    pot = theirs['pots'][-1]['id']
+    for a in [{'type': 'enhance', 'pot': pot}, {'type': 'recycle', 'pot': pot}, {'type': 'place', 'slot': 5, 'pot': pot},
+              {'type': 'fuse', 'a': mine['pots'][-1]['id'], 'b': pot}]:
+        assert act(client, **a).json['result'] == {'ok': False, 'error': 'Không tìm thấy chậu'}
+    assert other.get('/api/state').json['state']['pots'] == theirs['pots']
+
+
+@pytest.mark.parametrize('body', [
+    0, [], 'x', {}, {'type': 'hack'}, {'type': ['plant']}, {'type': 'plant', 'slots': [], 'crop': 'carrot'}, {'type': 'plant', 'slots': [0], 'crop': 'vàng'},
+    {'type': 'plant', 'slots': [True], 'crop': 'carrot'}, {'type': 'sell', 'crop': 'carrot', 'amount': 1.5}, {'type': 'sell', 'crop': 'carrot', 'amount': '9'},
+    {'type': 'enhance'}, {'type': 'enhance', 'pot': 2**80}, {'type': 'buy', 'def': {}}, {'type': 'harvest', 'slots': [0] * 101},
+])
+def test_bad_input_is_rejected(client, body):
+    start(client)
+    assert client.post('/api/actions', json=body, headers={'Idempotency-Key': 'x' * 10}).status_code == 400
+
+
+def test_odd_but_valid_numbers(client):
+    start(client)
+    for a in [{'type': 'sell', 'crop': 'carrot', 'amount': -5}, {'type': 'plant', 'slots': [-1], 'crop': 'carrot'}, {'type': 'water', 'slot': -1},
+              {'type': 'place', 'slot': 99, 'pot': 1}, {'type': 'plant', 'slots': [0], 'crop': 'moonflower'}]:
+        r = act(client, **a)
+        assert r.status_code == 200 and r.json['result']['ok'] is False
+        assert r.json['state']['gold'] == 100
+
+
+def test_requires_session_key_and_json(app, client):
+    assert act(client, type='tier').status_code == 401
+    assert client.get('/api/state').status_code == 401
+    start(client)
+    assert client.post('/api/actions', json={'type': 'tier'}).status_code == 400
+    assert client.post('/api/actions', data='{"type":"tier"}', headers={'Idempotency-Key': 'x' * 10}).status_code == 415
+
+
+def test_migration_matches_models(app):
+    with app.app_context(), db.engine.connect() as c:
+        assert compare_metadata(MigrationContext.configure(c), db.metadata) == []
+
+
+def test_database_blocks_bad_data(app, client):
+    s = start(client)
+    with app.app_context():
+        pot = db.session.get(Pot, s['pots'][0]['id'])
+        for change in (lambda: setattr(db.session.get(Player, pot.player_id), 'gold', -1),
+                       lambda: setattr(db.session.get(Slot, (pot.player_id, 5)), 'pot_id', s['pots'][0]['id'])):
+            change()
+            with pytest.raises(IntegrityError):
+                db.session.commit()
+            db.session.rollback()

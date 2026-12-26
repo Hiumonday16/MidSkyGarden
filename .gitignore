@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-online
+__pycache__
+.pytest_cache
+.venv
+.env
+*.local
+~$*

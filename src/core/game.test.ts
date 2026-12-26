@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest';
+import { CROPS, ENHANCE, FUSE_FEE, MAX_PLUS, POTS, TIERS, potDef } from './config';
+import * as G from './game';
+
+const T0 = 1_000_000;
+const seq = (...v: number[]) => () => v.shift() ?? 0.99;
+const ok = <T extends { ok: boolean }>(r: T) => { expect(r).toMatchObject({ ok: true }); return r as Extract<T, { ok: true }>; };
+const bad = (r: { ok: boolean }) => expect(r.ok).toBe(false);
+/** Game mới, thêm các chậu rảnh theo mẫu; trả về id của chúng. */
+function withPots(...defs: string[]) {
+  const s = G.newGame(T0);
+  s.gold = 1e6; s.dust = 1e6;
+  const ids = defs.map((def) => { const id = s.nextPotId++; s.pots.push({ id, def, plus: 0, fails: 0, locked: false }); return id; });
+  return { s, ids };
+}
+
+describe('trồng và thu hoạch', () => {
+  it('chỉ thu hoạch được khi chín và chỉ một lần', () => {
+    const s = G.newGame(T0);
+    ok(G.plantCrop(s, 0, 'carrot', T0));
+    expect(s.gold).toBe(97);
+    bad(G.plantCrop(s, 0, 'carrot', T0));
+    bad(G.harvest(s, 0, T0 + 59_999, seq()));
+    ok(G.harvest(s, 0, T0 + 60_000, seq()));
+    expect(s.produce.carrot).toBe(1);
+    bad(G.harvest(s, 0, T0 + 60_000, seq()));
+  });
+  it('tưới giảm 10% thời gian còn lại, một lần', () => {
+    const s = G.newGame(T0);
+    G.plantCrop(s, 0, 'carrot', T0);
+    ok(G.water(s, 0, T0 + 30_000));
+    expect(s.slots[0].plant!.readyAt).toBe(T0 + 57_000);
+    bad(G.water(s, 0, T0 + 31_000));
+  });
+  it('bonus chậu cho thêm nông sản, có thể rơi Bụi Mây', () => {
+    const s = G.newGame(T0);
+    s.pots[0].plus = 7;
+    G.plantCrop(s, 0, 'carrot', T0);
+    expect(ok(G.harvest(s, 0, T0 + 60_000, seq(0.34, 0.004)))).toMatchObject({ amount: 2, dust: 1 });
+  });
+  it('không trồng được cây chưa mở hoặc ô không có chậu', () => {
+    const s = G.newGame(T0);
+    bad(G.plantCrop(s, 0, 'pumpkin', T0));
+    bad(G.plantCrop(s, 5, 'carrot', T0));
+    s.level = 20;
+    bad(G.plantCrop(s, 0, 'pumpkin', T0)); // đủ cấp nhưng chưa có tầng 2
+  });
+  it('hết Gold vẫn trồng được cà rốt', () => {
+    const s = G.newGame(T0);
+    s.gold = 1;
+    ok(G.plantCrop(s, 0, 'carrot', T0));
+    expect(s.gold).toBe(1);
+  });
+});
+
+describe('thời gian', () => {
+  it('đổi tốc độ không làm giờ nhảy, giờ máy lùi không làm giờ game lùi', () => {
+    const s = G.newGame(T0);
+    const a = G.gameNow(s, T0 + 1000);
+    G.setSpeed(s, T0 + 1000, 1);
+    expect(G.gameNow(s, T0 + 1000)).toBe(a);
+    expect(G.gameNow(s, T0 + 2000)).toBe(a + 1000);
+    expect(G.gameNow(s, T0 - 9999)).toBe(a);
+  });
+});
+
+describe('chậu trong vườn và tầng mây', () => {
+  it('một chậu không nằm ở hai ô, không cất khi đang có cây', () => {
+    const { s, ids } = withPots('clay');
+    ok(G.placePot(s, 4, ids[0]));
+    bad(G.placePot(s, 5, ids[0]));
+    G.plantCrop(s, 4, 'carrot', T0);
+    bad(G.removePot(s, 4));
+  });
+  it('mở tầng cần đủ cấp và Gold', () => {
+    const s = G.newGame(T0);
+    s.gold = TIERS[1].gold; bad(G.unlockTier(s));
+    s.level = TIERS[1].level; ok(G.unlockTier(s));
+    expect([s.gold, s.tiers, s.slots.length]).toEqual([0, 2, 12]);
+  });
+});
+
+describe('bán hàng', () => {
+  it('không bán quá số đang có, không nhận số âm', () => {
+    const s = G.newGame(T0);
+    s.produce.carrot = 3;
+    bad(G.sell(s, 'carrot', 4)); bad(G.sell(s, 'carrot', -1)); bad(G.sell(s, 'carrot', 0));
+    expect(ok(G.sell(s, 'carrot', 3)).gold).toBe(12);
+    expect(s.gold).toBe(112);
+  });
+});
+
+describe('đập chậu', () => {
+  it('thất bại mất nguyên liệu, giữ cấp và cộng 10 điểm phần trăm', () => {
+    const { s, ids: [id] } = withPots('clay');
+    const p = G.findPot(s, id)!; p.plus = 6;
+    expect(G.enhanceRate(p)).toBeCloseTo(0.3);
+    expect(ok(G.enhance(s, id, seq(0.99))).success).toBe(false);
+    expect(p.plus).toBe(6);
+    expect(G.enhanceRate(p)).toBeCloseTo(0.4);
+    expect([1e6 - s.gold, 1e6 - s.dust]).toEqual([ENHANCE[6].gold, ENHANCE[6].dust]);
+    ok(G.enhance(s, id, seq(0.35)));
+    expect([p.plus, p.fails]).toEqual([MAX_PLUS, 0]);
+    bad(G.enhance(s, id, seq(0)));
+  });
+  it('báo đúng số lần đập tối đa để chắc chắn thành công', () => {
+    const { s, ids: [id] } = withPots('clay');
+    const p = G.findPot(s, id)!;
+    expect([0, 1, 2, 3, 4, 5, 6].map((plus) => G.triesToSure({ ...p, plus }))).toEqual([1, 1, 1, 3, 5, 7, 8]);
+    p.plus = 6;
+    const max = G.triesToSure(p);
+    for (let i = 0; i < max; i++) ok(G.enhance(s, id, () => 0.999999));
+    expect(p.plus).toBe(7);
+  });
+  it('thiếu tài nguyên thì không đổi gì', () => {
+    const s = G.newGame(T0);
+    s.gold = 49;
+    const before = JSON.stringify(s);
+    bad(G.enhance(s, 1, seq(0)));
+    expect(JSON.stringify(s)).toBe(before);
+  });
+  it('tỷ lệ thực tế khớp tỷ lệ công bố', () => {
+    const { s, ids: [id] } = withPots('clay');
+    const p = G.findPot(s, id)!;
+    for (let lv = 3; lv < MAX_PLUS; lv++) {
+      let wins = 0;
+      for (let i = 0; i < 100_000; i++) {
+        s.gold = s.dust = 1e6; p.plus = lv; p.fails = 0;
+        const r = G.enhance(s, id, Math.random);
+        if (r.ok && r.success) wins++;
+      }
+      expect(Math.abs(wins / 100_000 - ENHANCE[lv].rate)).toBeLessThan(0.01);
+    }
+  });
+});
+
+describe('fusion và tái chế', () => {
+  it('hai chậu cùng mẫu chắc chắn lên bậc', () => {
+    const { s, ids: [a, b] } = withPots('clay', 'clay');
+    const n = s.pots.length;
+    const r = ok(G.fuse(s, a, b, seq(0.999, 0)));
+    expect(potDef(r.pot.def).rarity).toBe(1);
+    expect(s.pots.length).toBe(n - 1);
+    expect(1e6 - s.gold).toBe(FUSE_FEE[0]);
+    bad(G.fuse(s, a, b, seq())); // chậu đã tiêu hao
+  });
+  it('khác mẫu: trượt thì ra chậu cùng bậc khác hai mẫu cũ', () => {
+    for (const roll of [0, 0.5, 0.999]) {
+      const { s, ids: [a, b] } = withPots('clay', 'pine');
+      const r = ok(G.fuse(s, a, b, seq(0.4, roll)));
+      expect(potDef(r.pot.def).rarity).toBe(0);
+      expect(['clay', 'pine']).not.toContain(r.pot.def);
+    }
+  });
+  it('ưu tiên mẫu chưa khám phá, đủ bộ rồi mới ra trùng', () => {
+    for (const roll of [0, 0.5, 0.999]) {
+      const { s, ids: [a, b, c, d] } = withPots('clay', 'clay', 'clay', 'clay');
+      s.discovered.push('indigo', 'peach');
+      expect(ok(G.fusePreview(s, a, b)).up).toEqual(['mint']);
+      expect(ok(G.fuse(s, a, b, seq(0, roll)))).toMatchObject({ isNew: true, pot: { def: 'mint' } });
+      expect(ok(G.fusePreview(s, c, d)).up).toHaveLength(3);
+    }
+  });
+  it('khác mẫu mà trượt cũng ưu tiên mẫu chưa khám phá cùng bậc', () => {
+    const { s, ids: [a, b] } = withPots('indigo', 'mint');
+    s.discovered.push('indigo', 'mint');
+    expect(ok(G.fusePreview(s, a, b)).same).toEqual(['peach']);
+  });
+  it('từ chối ghép sai', () => {
+    const { s, ids: [a, b, c, d] } = withPots('clay', 'mint', 'rainbow', 'rainbow');
+    bad(G.fuse(s, a, a, seq())); bad(G.fuse(s, a, b, seq())); bad(G.fuse(s, c, d, seq()));
+    bad(G.fuse(s, a, 1, seq())); // chậu 1 đang ở trong vườn
+    const { s: s2, ids: [x, y] } = withPots('clay', 'clay');
+    G.toggleLock(s2, x); bad(G.fuse(s2, x, y, seq())); bad(G.recycle(s2, x));
+  });
+  it('hoàn 50% Bụi Mây tiêu chuẩn', () => {
+    const { s, ids: [a, b] } = withPots('clay', 'clay');
+    G.findPot(s, a)!.plus = 3; G.findPot(s, b)!.plus = 1; // 6 + 1 = 7 -> 3
+    expect(ok(G.fuse(s, a, b, seq(0, 0)))).toMatchObject({ refund: 3, pot: { plus: 0 } });
+  });
+  it('mỗi bậc luôn có kết quả để ra', () => {
+    for (const a of POTS) for (const b of POTS) {
+      if (a.rarity !== b.rarity || a.rarity === 3) continue;
+      const { s, ids: [x, y] } = withPots(a.id, b.id);
+      const pv = ok(G.fusePreview(s, x, y));
+      expect(pv.up.length).toBeGreaterThan(0);
+      if (pv.upRate < 1) expect(pv.same.length).toBeGreaterThan(0);
+    }
+  });
+  it('tái chế trả Bụi Mây, không trả Gold', () => {
+    const { s, ids: [a] } = withPots('crescent');
+    expect(ok(G.recycle(s, a)).dust).toBe(30);
+    expect(s.gold).toBe(1e6);
+    bad(G.recycle(s, a));
+  });
+});
+
+it('buổi chơi thử 10 phút ở tốc độ x10 đủ để đập chậu và fusion', () => {
+  const s = G.newGame(T0);
+  let firstEnhance = 0, firstFuse = 0;
+  for (let sec = 0; sec <= 600; sec += 5) {
+    const now = G.gameNow(s, T0 + sec * 1000);
+    s.slots.forEach((_, i) => { if (G.harvest(s, i, now, seq(0.99, 0.99)).ok) { /* thu */ } });
+    for (const [c, n] of Object.entries(s.produce)) if (n) G.sell(s, c, n);
+    if (!firstEnhance && G.enhance(s, 1, seq(0)).ok) firstEnhance = sec || 1;
+    if (!firstFuse && G.fuse(s, 5, 6, seq(0, 0)).ok) firstFuse = sec;
+    const best = CROPS.filter((c) => G.cropUnlocked(s, c.id) && c.minutes <= 5).at(-1)!;
+    s.slots.forEach((_, i) => { G.plantCrop(s, i, best.id, now); });
+  }
+  console.log(`đập chậu đầu tiên: ${firstEnhance}s, fusion đầu tiên: ${firstFuse}s, cấp cuối: ${s.level}`);
+  expect(firstEnhance).toBeGreaterThan(0);
+  expect(firstFuse).toBeGreaterThan(0);
+  expect(firstFuse).toBeLessThan(300);
+});

@@ -1,0 +1,202 @@
+{
+ "crops": [
+  {
+   "id": "carrot",
+   "minutes": 1,
+   "seed": 3,
+   "price": 4,
+   "xp": 1,
+   "dust": 0.005,
+   "level": 1,
+   "tier": 1
+  },
+  {
+   "id": "strawberry",
+   "minutes": 5,
+   "seed": 5,
+   "price": 11,
+   "xp": 5,
+   "dust": 0.03,
+   "level": 2,
+   "tier": 1
+  },
+  {
+   "id": "sunflower",
+   "minutes": 20,
+   "seed": 12,
+   "price": 38,
+   "xp": 22,
+   "dust": 0.13,
+   "level": 3,
+   "tier": 1
+  },
+  {
+   "id": "pumpkin",
+   "minutes": 60,
+   "seed": 25,
+   "price": 98,
+   "xp": 62,
+   "dust": 0.35,
+   "level": 6,
+   "tier": 2
+  },
+  {
+   "id": "grape",
+   "minutes": 240,
+   "seed": 60,
+   "price": 240,
+   "xp": 160,
+   "dust": 0.8,
+   "level": 8,
+   "tier": 2
+  },
+  {
+   "id": "moonflower",
+   "minutes": 480,
+   "seed": 100,
+   "price": 400,
+   "xp": 260,
+   "dust": 1,
+   "level": 11,
+   "tier": 3
+  }
+ ],
+ "pots": [
+  {
+   "id": "clay",
+   "rarity": 0
+  },
+  {
+   "id": "porcelain",
+   "rarity": 0
+  },
+  {
+   "id": "pine",
+   "rarity": 0
+  },
+  {
+   "id": "pebble",
+   "rarity": 0
+  },
+  {
+   "id": "indigo",
+   "rarity": 1
+  },
+  {
+   "id": "mint",
+   "rarity": 1
+  },
+  {
+   "id": "peach",
+   "rarity": 1
+  },
+  {
+   "id": "dewglass",
+   "rarity": 2
+  },
+  {
+   "id": "bronze",
+   "rarity": 2
+  },
+  {
+   "id": "coral",
+   "rarity": 2
+  },
+  {
+   "id": "crescent",
+   "rarity": 3
+  },
+  {
+   "id": "rainbow",
+   "rarity": 3
+  }
+ ],
+ "rarities": [
+  {
+   "bonus": 0,
+   "recycle": 2
+  },
+  {
+   "bonus": 0.05,
+   "recycle": 5
+  },
+  {
+   "bonus": 0.1,
+   "recycle": 12
+  },
+  {
+   "bonus": 0.2,
+   "recycle": 30
+  }
+ ],
+ "tiers": [
+  {
+   "level": 1,
+   "gold": 0
+  },
+  {
+   "level": 6,
+   "gold": 2500
+  },
+  {
+   "level": 11,
+   "gold": 40000
+  }
+ ],
+ "slotsPerTier": 6,
+ "enhance": [
+  {
+   "rate": 1,
+   "gold": 50,
+   "dust": 1
+  },
+  {
+   "rate": 1,
+   "gold": 100,
+   "dust": 2
+  },
+  {
+   "rate": 1,
+   "gold": 250,
+   "dust": 3
+  },
+  {
+   "rate": 0.8,
+   "gold": 800,
+   "dust": 5
+  },
+  {
+   "rate": 0.6,
+   "gold": 2500,
+   "dust": 8
+  },
+  {
+   "rate": 0.45,
+   "gold": 6000,
+   "dust": 12
+  },
+  {
+   "rate": 0.3,
+   "gold": 12000,
+   "dust": 18
+  }
+ ],
+ "pityStep": 0.1,
+ "plusBonus": 0.05,
+ "fuseFee": [
+  100,
+  500,
+  4000
+ ],
+ "fuseUpRate": 0.4,
+ "fuseDustRefund": 0.5,
+ "waterCut": 0.1,
+ "commonPotPrice": 150,
+ "xpFactor": 22,
+ "startGold": 100,
+ "startDust": 3,
+ "startSpares": [
+  "clay",
+  "clay"
+ ]
+}
