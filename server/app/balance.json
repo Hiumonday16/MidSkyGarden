@@ -2,47 +2,47 @@
  "crops": [
   {
    "id": "carrot",
-   "minutes": 1,
+   "minutes": 0.5,
    "seed": 3,
    "price": 4,
    "xp": 1,
-   "dust": 0.005,
+   "dust": 0.002,
    "level": 1,
    "tier": 1
   },
   {
    "id": "strawberry",
-   "minutes": 5,
+   "minutes": 3,
    "seed": 5,
    "price": 11,
-   "xp": 5,
-   "dust": 0.03,
+   "xp": 7,
+   "dust": 0.02,
    "level": 2,
    "tier": 1
   },
   {
    "id": "sunflower",
-   "minutes": 20,
+   "minutes": 12,
    "seed": 12,
-   "price": 38,
+   "price": 37,
    "xp": 22,
-   "dust": 0.13,
+   "dust": 0.08,
    "level": 3,
    "tier": 1
   },
   {
    "id": "pumpkin",
-   "minutes": 60,
+   "minutes": 40,
    "seed": 25,
-   "price": 98,
+   "price": 90,
    "xp": 62,
-   "dust": 0.35,
+   "dust": 0.25,
    "level": 6,
    "tier": 2
   },
   {
    "id": "grape",
-   "minutes": 240,
+   "minutes": 180,
    "seed": 60,
    "price": 240,
    "xp": 160,
@@ -52,7 +52,7 @@
   },
   {
    "id": "moonflower",
-   "minutes": 480,
+   "minutes": 360,
    "seed": 100,
    "price": 400,
    "xp": 260,
@@ -193,10 +193,124 @@
  "waterCut": 0.1,
  "commonPotPrice": 150,
  "xpFactor": 22,
- "startGold": 100,
+ "startGold": 200,
  "startDust": 3,
  "startSpares": [
   "clay",
   "clay"
- ]
+ ],
+ "orders": {
+  "count": 3,
+  "waitDelivered": 5,
+  "waitDiscarded": 10,
+  "min": 3,
+  "max": 12,
+  "sizes": [
+   {
+    "minutes": 5,
+    "max": 10
+   },
+   {
+    "minutes": 60,
+    "max": 7
+   },
+   {
+    "minutes": 1000000000,
+    "max": 4
+   }
+  ],
+  "recentCrops": 4,
+  "twoCropsRate": 0.4,
+  "xpPct": 20,
+  "special": {
+   "extra": 2,
+   "pct": 20,
+   "dust": 5
+  }
+ },
+ "valueTiers": [
+  {
+   "value": 0,
+   "pct": 30
+  },
+  {
+   "value": 3000,
+   "pct": 35
+  },
+  {
+   "value": 15000,
+   "pct": 40
+  },
+  {
+   "value": 60000,
+   "pct": 45
+  },
+  {
+   "value": 120000,
+   "pct": 50
+  }
+ ],
+ "potValues": [
+  150,
+  400,
+  1200,
+  4000
+ ],
+ "decor": [
+  {
+   "id": "rose",
+   "price": 500,
+   "tier": 1
+  },
+  {
+   "id": "violet",
+   "price": 1000,
+   "tier": 1
+  },
+  {
+   "id": "hydrangea",
+   "price": 2000,
+   "tier": 2
+  },
+  {
+   "id": "meadow",
+   "price": 4000,
+   "tier": 2
+  },
+  {
+   "id": "orange",
+   "price": 7000,
+   "tier": 3
+  },
+  {
+   "id": "apple",
+   "price": 11000,
+   "tier": 3
+  },
+  {
+   "id": "daisy",
+   "price": 15000,
+   "tier": 3
+  },
+  {
+   "id": "sakura",
+   "price": 20000,
+   "tier": 3
+  }
+ ],
+ "quests": [
+  {
+   "id": "harvest",
+   "goal": 10,
+   "gold": 50,
+   "dust": 2
+  },
+  {
+   "id": "deliver",
+   "goal": 3,
+   "gold": 100,
+   "dust": 3
+  }
+ ],
+ "dayOffsetHours": 7
 }

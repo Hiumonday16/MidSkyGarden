@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app import api
-from app.models import Ledger, Player, Pot, Slot, db
+from app.models import Ledger, Player, Pot, Slot, Stack, db
 
 
 def start(c):
@@ -69,7 +69,7 @@ def test_plants_grow_on_server_time(client, monkeypatch):
     t = [1_800_000_000_000]
     monkeypatch.setattr(api, 'now_ms', lambda: t[0])
     assert act(client, type='plant', slots=[0, 1], crop='carrot').json['result'] == {'ok': True, 'planted': 2}
-    t[0] += 59_999
+    t[0] += 29_999
     assert act(client, type='harvest', slots=[0, 1]).json['result']['error'] == 'Cây chưa chín'
     t[0] += 1
     r = act(client, type='harvest', slots=[0, 1]).json
@@ -84,8 +84,8 @@ def test_fast_clock_is_consistent(app, client, monkeypatch):
     app.config['GAME_SPEED'] = 10
     try:
         plant = act(client, type='plant', slots=[0], crop='carrot').json['state']['slots'][0]['plant']
-        assert plant['readyAt'] - plant['plantedAt'] == 60_000  # client vẫn thấy 1 phút trong game
-        t[0] += 6_000
+        assert plant['readyAt'] - plant['plantedAt'] == 30_000  # client vẫn thấy 30 giây trong game
+        t[0] += 3_000
         assert act(client, type='harvest', slots=[0]).json['result']['ok'] is True
     finally:
         app.config['GAME_SPEED'] = 1
@@ -146,10 +146,47 @@ def test_ledger_after_long_play(app, client):
     s = start(client)
     pid = give(app, s, gold=200_000, dust=500, level=12)
     for a in [{'type': 'tier'}, {'type': 'tier'}, {'type': 'buy', 'def': 'pine'}, {'type': 'recycle', 'pot': s['pots'][-1]['id']},
-              {'type': 'plant', 'slots': list(range(18)), 'crop': 'moonflower'}, {'type': 'water', 'slot': 0}] + [{'type': 'enhance', 'pot': s['pots'][0]['id']}] * 15:
+              {'type': 'plant', 'slots': list(range(18)), 'crop': 'moonflower'}, {'type': 'water', 'slots': [0]}] + [{'type': 'enhance', 'pot': s['pots'][0]['id']}] * 15:
         act(client, **a)
     now = client.get('/api/state').json['state']
     assert now['tiers'] == 3 and len(now['slots']) == 18 and now['pots'][0]['plus'] >= 3
+    assert_ledger(app, pid)
+
+
+def stock(app, pid, items):
+    with app.app_context():
+        for i in items:
+            row = db.session.get(Stack, (pid, i['crop'])) or Stack(player_id=pid, item=i['crop'], amount=0)
+            row.amount += i['n']
+            db.session.add(row)
+        db.session.commit()
+
+
+def test_orders_and_quests(app, client):
+    s = start(client)
+    pid = give(app, s, gold=1000)
+    assert [o['place'] for o in s['orders']] == [0, 1, 2, 3]
+    assert start(client)['orders'] == s['orders']  # mở lại game không đổi được đơn
+    for o in s['orders'][1:]:
+        assert act(client, type='deliver', order=o['id']).json['result']['error'] == 'Chưa đủ nông sản'
+        stock(app, pid, o['items'])
+        assert act(client, type='deliver', order=o['id']).json['result'] == {'ok': True, 'gold': o['gold'], 'dust': o['dust'], 'levelUps': 0}
+    r = act(client, type='claim', quest='deliver').json
+    assert r['result']['ok'] and r['state']['stats']['delivered'] == 3 and r['state']['daily']['claimed'] == ['deliver']
+    assert act(client, type='claim', quest='deliver').json['result']['ok'] is False
+    assert act(client, type='discard', order=s['orders'][0]['id']).json['result']['ok'] is True
+    assert act(client, type='decor', **{'def': 'rose'}).json['state']['decor'] == ['rose']
+    assert_ledger(app, pid)
+
+
+def test_parallel_deliver_pays_once(app, client):
+    s = start(client)
+    pid = give(app, s, gold=0)
+    o = s['orders'][0]
+    stock(app, pid, o['items'] * 3)
+    out = parallel(app, client, [{'type': 'deliver', 'order': o['id']}] * 8)
+    assert sum(r['ok'] for r in out) == 1
+    assert client.get('/api/state').json['state']['gold'] == o['gold']
     assert_ledger(app, pid)
 
 
@@ -168,6 +205,7 @@ def test_cannot_touch_others(app, client):
     0, [], 'x', {}, {'type': 'hack'}, {'type': ['plant']}, {'type': 'plant', 'slots': [], 'crop': 'carrot'}, {'type': 'plant', 'slots': [0], 'crop': 'vàng'},
     {'type': 'plant', 'slots': [True], 'crop': 'carrot'}, {'type': 'sell', 'crop': 'carrot', 'amount': 1.5}, {'type': 'sell', 'crop': 'carrot', 'amount': '9'},
     {'type': 'enhance'}, {'type': 'enhance', 'pot': 2**80}, {'type': 'buy', 'def': {}}, {'type': 'harvest', 'slots': [0] * 101},
+    {'type': 'water', 'slot': 0}, {'type': 'decor', 'def': 'clay'}, {'type': 'claim', 'quest': 'x'}, {'type': 'deliver', 'order': '1'},
 ])
 def test_bad_input_is_rejected(client, body):
     start(client)
@@ -176,11 +214,11 @@ def test_bad_input_is_rejected(client, body):
 
 def test_odd_but_valid_numbers(client):
     start(client)
-    for a in [{'type': 'sell', 'crop': 'carrot', 'amount': -5}, {'type': 'plant', 'slots': [-1], 'crop': 'carrot'}, {'type': 'water', 'slot': -1},
+    for a in [{'type': 'sell', 'crop': 'carrot', 'amount': -5}, {'type': 'plant', 'slots': [-1], 'crop': 'carrot'}, {'type': 'water', 'slots': [-1]},
               {'type': 'place', 'slot': 99, 'pot': 1}, {'type': 'plant', 'slots': [0], 'crop': 'moonflower'}]:
         r = act(client, **a)
         assert r.status_code == 200 and r.json['result']['ok'] is False
-        assert r.json['state']['gold'] == 100
+        assert r.json['state']['gold'] == 200
 
 
 def test_requires_session_key_and_json(app, client):

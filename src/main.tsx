@@ -3,13 +3,14 @@ import '@fontsource-variable/nunito';
 import './ui/style.css';
 import { App } from './ui/App';
 import { Loading } from './ui/Loading';
+import { loadArt } from './game/art';
 import { startGarden } from './game/GardenScene';
 import { store } from './store';
 
 const root = createRoot(document.getElementById('ui')!);
 for (;;) {
   root.render(<Loading />);
-  try { await store.start(); break; } catch (e) {
+  try { await Promise.all([store.start(), loadArt()]); break; } catch (e) {
     await new Promise<void>((retry) => root.render(<Loading error={(e as Error).message} retry={retry} />));
   }
 }

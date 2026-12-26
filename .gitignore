@@ -7,3 +7,5 @@ __pycache__
 .env
 *.local
 ~$*
+# Hình gốc nặng, đã gom vào src/assets/atlas.webp
+image/

@@ -48,10 +48,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .nav {
   position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: min(560px, 100%); z-index: 3;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--paper);
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; background: var(--paper);
   padding: 6px 8px max(6px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; box-shadow: 0 -3px 14px #3f335026;
 }
-.nav button { border: 0; background: none; padding: 4px; font-size: 14px; display: grid; justify-items: center; line-height: 1.25; }
+.nav button { border: 0; background: none; padding: 4px 0; font-size: 13.5px; white-space: nowrap; display: grid; justify-items: center; line-height: 1.25; }
 .nav span { font-size: 24px; }
 .nav [aria-current] { background: var(--peach); }
 .quick {
@@ -124,3 +124,17 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .toast.good { background: var(--leaf-dark); } .toast.bad { background: var(--danger); }
 @keyframes drop { from { transform: translateY(-10px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } }
+
+img { object-fit: contain; }
+.nav button { position: relative; }
+.badge { position: absolute; top: 0; left: calc(50% + 8px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--danger); color: #fff; font-style: normal; font-size: 13px; font-weight: 800; line-height: 20px; }
+.quick button { display: flex; align-items: center; gap: 6px; }
+.water { background: #1f6fae; border-color: #1f6fae; color: #fff; }
+.water:hover:not(:disabled) { background: #185a8f; }
+.order { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; padding: 10px 12px; display: grid; gap: 8px; }
+.order.special { border-color: #d9a52c; background: #fff6dd; }
+.order.wait { display: flex; align-items: center; gap: 10px; color: var(--soft); background: none; border-style: dashed; }
+.needs { display: flex; gap: 10px; }
+.needs > span { display: grid; justify-items: center; font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+.needs .ok { color: var(--leaf-dark); }
+.list .meter { display: block; margin-top: 4px; }

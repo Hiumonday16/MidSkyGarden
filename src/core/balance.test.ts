@@ -4,10 +4,12 @@ import { CROPS } from './config';
 import { PROFILES, report } from './sim';
 
 const [light, steady, heavy] = PROFILES.map((p) => report(p));
+/** Trồng cho mọi đơn, kể cả đơn không lời bằng cây dài. Người thật nằm đâu đó giữa hai kiểu. */
+const orderly = { ...report(PROFILES[1], 60, 5, { allOrders: true }), name: 'Đều, nhận mọi đơn' };
 
 it('in bảng cân bằng', () => {
-  const albumFirst = { ...report(PROFILES[1], 60, 5, false), name: 'Đều, làm bộ sưu tập trước' };
-  console.log([light, steady, heavy, albumFirst].map((r) => JSON.stringify(r)).join('\n'));
+  const albumFirst = { ...report(PROFILES[1], 60, 5, { saveForGoal: false }), name: 'Đều, làm bộ sưu tập trước' };
+  console.log([light, steady, heavy, albumFirst, orderly].map((r) => JSON.stringify(r)).join('\n'));
   expect(albumFirst.goalA).toBeLessThanOrEqual(30);
 });
 
@@ -15,8 +17,10 @@ it('người chơi đều đạt mục tiêu A trong 3–4 tuần, các nhóm kh
   // Mục tiêu A: 3 tầng, bộ chậu cơ bản (Thường và Tốt), 3 chậu +7
   expect(steady.goalA).toBeGreaterThanOrEqual(19);
   expect(steady.goalA).toBeLessThanOrEqual(28);
+  expect(orderly.goalA).toBeGreaterThanOrEqual(19);
+  expect(orderly.goalA).toBeLessThanOrEqual(28);
   expect(light.goalA).toBeLessThanOrEqual(42);
-  expect(heavy.goalA).toBeGreaterThanOrEqual(10);
+  expect(heavy.goalA).toBeGreaterThanOrEqual(8); // 4 giờ mỗi ngày
 });
 
 it('sau mục tiêu A vẫn còn việc để làm', () => {

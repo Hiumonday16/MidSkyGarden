@@ -7,7 +7,7 @@ import type { GameState, Pot, Result, Rng } from './game';
 export type Action =
   | { type: 'plant'; slots: number[]; crop: string }
   | { type: 'harvest'; slots: number[] }
-  | { type: 'water'; slot: number }
+  | { type: 'water'; slots: number[] }
   | { type: 'place'; slot: number; pot: number }
   | { type: 'take'; slot: number }
   | { type: 'tier' }
@@ -17,16 +17,22 @@ export type Action =
   | { type: 'lock'; pot: number }
   | { type: 'enhance'; pot: number }
   | { type: 'fuse'; a: number; b: number }
-  | { type: 'recycle'; pot: number };
+  | { type: 'recycle'; pot: number }
+  | { type: 'decor'; def: string }
+  | { type: 'deliver'; order: number }
+  | { type: 'discard'; order: number }
+  | { type: 'claim'; quest: string };
 
 export interface Harvested { slot: number; crop: string; amount: number; dust: number }
 export interface Results {
   plant: { planted: number }; harvest: { items: Harvested[]; levelUps: number };
-  water: object; place: object; take: object; tier: object; lock: object;
+  water: { watered: number[] }; place: object; take: object; tier: object; lock: object;
   sell: { gold: number }; sellAll: { gold: number };
   buy: { pot: Pot }; recycle: { dust: number };
   enhance: { success: boolean; plus: number };
   fuse: { pot: Pot; upgraded: boolean; isNew: boolean; refund: number };
+  decor: object; discard: object;
+  deliver: { gold: number; dust: number; levelUps: number }; claim: { gold: number; dust: number };
 }
 export type ResultOf<A extends Action> = Result<Results[A['type']]>;
 
@@ -54,7 +60,12 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
       for (const c of CROPS) if (s.produce[c.id]) { const r = G.sell(s, c.id, s.produce[c.id]); if (r.ok) gold += r.gold; }
       return gold ? { ok: true, gold } as Result : { ok: false, error: 'Kho đang trống' };
     }
-    case 'water': return G.water(s, a.slot, now);
+    case 'water': {
+      const watered: number[] = [];
+      let error = 'Không có cây để tưới';
+      for (const slot of a.slots) { const r = G.water(s, slot, now); if (r.ok) watered.push(slot); else error = r.error; }
+      return watered.length ? { ok: true, watered } as Result : { ok: false, error };
+    }
     case 'place': return G.placePot(s, a.slot, a.pot);
     case 'take': return G.removePot(s, a.slot);
     case 'tier': return G.unlockTier(s);
@@ -64,7 +75,14 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     case 'enhance': return G.enhance(s, a.pot, rng);
     case 'fuse': return G.fuse(s, a.a, a.b, rng);
     case 'recycle': return G.recycle(s, a.pot);
+    case 'decor': return G.buyDecor(s, a.def);
+    case 'deliver': return G.deliver(s, a.order, now, rng);
+    case 'discard': return G.discard(s, a.order, now, rng);
+    case 'claim': return G.claim(s, a.quest);
   }
 }
 
-export const applyAction = <A extends Action>(s: GameState, a: A, now: number, rng: Rng) => run(s, a, now, rng) as ResultOf<A>;
+export const applyAction = <A extends Action>(s: GameState, a: A, now: number, rng: Rng) => {
+  G.tick(s, now, rng);
+  return run(s, a, now, rng) as ResultOf<A>;
+};

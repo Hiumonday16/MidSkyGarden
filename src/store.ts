@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { applyAction, type Action, type ResultOf } from './core/actions';
-import { gameNow, newGame, SAVE_VERSION, setSpeed, type GameState } from './core/game';
+import { gameNow, newGame, SAVE_VERSION, setSpeed, tick, type GameState } from './core/game';
 import * as remote from './remote';
 
 /** Bản online: server giữ vườn và quyết định kết quả. Bản offline: chạy luật ngay trong trình duyệt. */
@@ -11,13 +11,18 @@ function load(): GameState {
   if (!ONLINE) {
     try {
       const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as GameState | null;
-      if (s?.version === SAVE_VERSION && Array.isArray(s.pots) && Array.isArray(s.slots)) return s;
+      if (s?.version === SAVE_VERSION && Array.isArray(s.pots) && Array.isArray(s.slots)) { // bản lưu cũ chưa có đơn hàng, nhiệm vụ
+        const base = newGame(Date.now());
+        return { ...base, ...s, stats: { ...base.stats, ...s.stats } };
+      }
     } catch { /* bản lưu hỏng thì chơi mới */ }
   }
   return newGame(Date.now());
 }
 
 let state = load();
+const offlineTick = () => tick(state, gameNow(state, Date.now()), Math.random);
+if (!ONLINE) offlineTick();
 let revision = 0;
 let player = '';
 let queue: Promise<unknown> = Promise.resolve();
@@ -51,7 +56,7 @@ export const store = {
   now: () => gameNow(state, Date.now()),
   async start() { if (ONLINE) accept(await remote.enter(false)); },
   /** Lấy lại vườn từ server, dùng khi quay lại tab. */
-  refresh: () => (ONLINE ? enqueue(async () => accept(await remote.state())).catch(() => {}) : Promise.resolve()),
+  refresh: () => (ONLINE ? enqueue(async () => accept(await remote.state())).catch(() => {}) : Promise.resolve(offlineTick()).then(commit)),
   async do<A extends Action>(action: A): Promise<ResultOf<A>> {
     if (!ONLINE) {
       const r = applyAction(state, action, gameNow(state, Date.now()), Math.random);
@@ -72,7 +77,7 @@ export const store = {
   setSpeed(speed: number) { setSpeed(state, Date.now(), speed); commit(); },
   async reset() {
     if (ONLINE) await enqueue(async () => accept(await remote.enter(true)));
-    else { state = newGame(Date.now()); commit(); }
+    else { state = newGame(Date.now()); offlineTick(); commit(); }
   },
   subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; },
 };
@@ -86,7 +91,9 @@ export function useGame() {
 export interface Events {
   slot: number;                                   // chạm vào một ô
   tier: undefined;                                // chạm vào tầng chưa mở
-  fx: { slot: number; text: string; burst?: string }; // hiệu ứng nổi lên từ một ô
+  water: number;                                  // chạm vào giọt nước trên cây
+  watering: number[];                             // hoạt ảnh tưới các ô
+  fx: { slot: number; text: string; icon?: string; burst?: string }; // hiệu ứng nổi lên từ một ô
   toTier: number;                                 // cuộn tới tầng
 }
 const handlers = new Map<keyof Events, Set<(v: never) => void>>();

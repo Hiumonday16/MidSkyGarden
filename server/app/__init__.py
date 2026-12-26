@@ -58,10 +58,10 @@ def create_app(**config) -> Flask:
     @app.cli.command('report')
     def report():
         """Tiến độ của từng người chơi thử."""
-        click.echo('Mã      Bắt đầu      Lần cuối     Cấp Tầng    Gold  Bụi  Thu hoạch  Đập  Ghép  Mẫu  Cao nhất')
+        click.echo('Mã      Bắt đầu      Lần cuối     Cấp Tầng    Gold  Bụi  Thu hoạch  Đơn  Đập  Ghép  Mẫu  Cao nhất')
         for p in db.session.scalars(select(Player).order_by(Player.created_at)):
             best = max((x.plus for x in p.pots), default=0)
             click.echo(f'{str(p.id)[:6]}  {p.created_at:%d/%m %H:%M}  {p.last_seen_at:%d/%m %H:%M}  {p.level:>3} {p.tiers:>4} {p.gold:>7} '
-                       f'{p.dust:>4} {p.harvests:>10} {p.enhances:>4} {p.fusions:>5} {len(p.found):>4}  +{best}')
+                       f'{p.dust:>4} {p.harvests:>10} {p.delivered:>4} {p.enhances:>4} {p.fusions:>5} {len(p.found):>4}  +{best}')
 
     return app

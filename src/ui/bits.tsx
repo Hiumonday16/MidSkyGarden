@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../core/actions';
 import { RARITIES, potDef } from '../core/config';
 import { isPlaced, type Pot } from '../core/game';
-import { potUrl } from '../game/art';
+import { artUrl } from '../game/art';
 import { store } from '../store';
 import { toast } from './toast';
 
@@ -44,8 +44,10 @@ export function useBusy() {
   }] as const;
 }
 
-export const PotImg = ({ def, size = 56 }: { def: string; size?: number }) =>
-  <img src={potUrl(potDef(def))} width={size} height={size} alt="" draggable={false} />;
+export const Art = ({ name, size }: { name: string; size: number }) =>
+  <img src={artUrl(name)} width={size} height={size} alt="" draggable={false} />;
+export const PotImg = ({ def, size = 56 }: { def: string; size?: number }) => <Art name={`pot-${def}`} size={size} />;
+export const CropImg = ({ crop, size = 38 }: { crop: string; size?: number }) => <Art name={`icon-${crop}`} size={size} />;
 
 export function RarityTag({ def }: { def: string }) {
   const r = RARITIES[potDef(def).rarity];

@@ -1,4 +1,4 @@
-// Mọi con số cân bằng nằm ở đây (plan 1.2, mục 4–7 và 11). Không hardcode ở UI.
+// Mọi con số cân bằng nằm ở đây (plan 1.2, mục 4–7 và 11; thời gian cây và M3 chỉnh sau đợt chơi thử). Không hardcode ở UI.
 
 export type Rarity = 0 | 1 | 2 | 3;
 
@@ -11,34 +11,31 @@ export interface CropDef {
 }
 export interface PotDef {
   id: string; name: string; rarity: Rarity;
-  shape: 'classic' | 'round' | 'square' | 'tall';
-  body: string; rim: string; mark: string;
-  pattern: 'plain' | 'dots' | 'stripes' | 'waves' | 'star' | 'moon' | 'rainbow';
 }
 export interface TierDef { name: string; level: number; gold: number }
 
 export const CROPS: CropDef[] = [
-  { id: 'carrot', name: 'Cà rốt', icon: '🥕', minutes: 1, seed: 3, price: 4, xp: 1, dust: 0.005, level: 1, tier: 1 },
-  { id: 'strawberry', name: 'Dâu', icon: '🍓', minutes: 5, seed: 5, price: 11, xp: 5, dust: 0.03, level: 2, tier: 1 },
-  { id: 'sunflower', name: 'Hướng dương', icon: '🌻', minutes: 20, seed: 12, price: 38, xp: 22, dust: 0.13, level: 3, tier: 1 },
-  { id: 'pumpkin', name: 'Bí ngô', icon: '🎃', minutes: 60, seed: 25, price: 98, xp: 62, dust: 0.35, level: 6, tier: 2 },
-  { id: 'grape', name: 'Nho', icon: '🍇', minutes: 240, seed: 60, price: 240, xp: 160, dust: 0.8, level: 8, tier: 2 },
-  { id: 'moonflower', name: 'Hoa trăng', icon: '🌸', minutes: 480, seed: 100, price: 400, xp: 260, dust: 1, level: 11, tier: 3 },
+  { id: 'carrot', name: 'Cà rốt', icon: '🥕', minutes: 0.5, seed: 3, price: 4, xp: 1, dust: 0.002, level: 1, tier: 1 },
+  { id: 'strawberry', name: 'Dâu', icon: '🍓', minutes: 3, seed: 5, price: 11, xp: 7, dust: 0.02, level: 2, tier: 1 },
+  { id: 'sunflower', name: 'Hướng dương', icon: '🌻', minutes: 12, seed: 12, price: 37, xp: 22, dust: 0.08, level: 3, tier: 1 },
+  { id: 'pumpkin', name: 'Bí ngô', icon: '🎃', minutes: 40, seed: 25, price: 90, xp: 62, dust: 0.25, level: 6, tier: 2 },
+  { id: 'grape', name: 'Nho', icon: '🍇', minutes: 180, seed: 60, price: 240, xp: 160, dust: 0.8, level: 8, tier: 2 },
+  { id: 'moonflower', name: 'Hoa trăng', icon: '🌸', minutes: 360, seed: 100, price: 400, xp: 260, dust: 1, level: 11, tier: 3 },
 ];
 
 export const POTS: PotDef[] = [
-  { id: 'clay', name: 'Đất Nung', rarity: 0, shape: 'classic', body: '#d98a5b', rim: '#c4713f', mark: '#e9a87f', pattern: 'plain' },
-  { id: 'porcelain', name: 'Sứ Trắng', rarity: 0, shape: 'round', body: '#f4efe6', rim: '#dcd3c4', mark: '#b9cbd9', pattern: 'dots' },
-  { id: 'pine', name: 'Gỗ Thông', rarity: 0, shape: 'square', body: '#b98a5a', rim: '#96693d', mark: '#a2754a', pattern: 'stripes' },
-  { id: 'pebble', name: 'Đá Cuội', rarity: 0, shape: 'round', body: '#a9b3b8', rim: '#8b969c', mark: '#c3cbcf', pattern: 'dots' },
-  { id: 'indigo', name: 'Men Lam', rarity: 1, shape: 'classic', body: '#5f8fd0', rim: '#3f6cad', mark: '#e6f0fb', pattern: 'waves' },
-  { id: 'mint', name: 'Bạc Hà', rarity: 1, shape: 'tall', body: '#79cbb0', rim: '#53a98d', mark: '#d8f5ea', pattern: 'stripes' },
-  { id: 'peach', name: 'Đào Phai', rarity: 1, shape: 'round', body: '#f5a7a0', rim: '#de837c', mark: '#ffe3de', pattern: 'dots' },
-  { id: 'dewglass', name: 'Sương Thủy Tinh', rarity: 2, shape: 'tall', body: '#a8dff0', rim: '#6fbcd6', mark: '#ffffff', pattern: 'waves' },
-  { id: 'bronze', name: 'Đồng Cổ', rarity: 2, shape: 'square', body: '#c89a45', rim: '#94692a', mark: '#f1d48a', pattern: 'star' },
-  { id: 'coral', name: 'San Hô', rarity: 2, shape: 'classic', body: '#ef7f86', rim: '#c9535f', mark: '#ffd3cb', pattern: 'waves' },
-  { id: 'crescent', name: 'Trăng Khuyết', rarity: 3, shape: 'round', body: '#5b4b9a', rim: '#f3cf6b', mark: '#ffe9a3', pattern: 'moon' },
-  { id: 'rainbow', name: 'Cầu Vồng', rarity: 3, shape: 'classic', body: '#fff6fb', rim: '#e9a6d5', mark: '#ffffff', pattern: 'rainbow' },
+  { id: 'clay', name: 'Đất Nung', rarity: 0 },
+  { id: 'porcelain', name: 'Sứ Trắng', rarity: 0 },
+  { id: 'pine', name: 'Gỗ Thông', rarity: 0 },
+  { id: 'pebble', name: 'Đá Cuội', rarity: 0 },
+  { id: 'indigo', name: 'Men Lam', rarity: 1 },
+  { id: 'mint', name: 'Bạc Hà', rarity: 1 },
+  { id: 'peach', name: 'Đào Phai', rarity: 1 },
+  { id: 'dewglass', name: 'Sương Thủy Tinh', rarity: 2 },
+  { id: 'bronze', name: 'Đồng Cổ', rarity: 2 },
+  { id: 'coral', name: 'Hoa Rừng', rarity: 2 },
+  { id: 'crescent', name: 'Sao Đêm', rarity: 3 },
+  { id: 'rainbow', name: 'Cầu Vồng', rarity: 3 },
 ];
 
 export const RARITIES = [
@@ -75,14 +72,65 @@ export const FUSE_DUST_REFUND = 0.5;
 
 export const WATER_CUT = 0.1;
 export const COMMON_POT_PRICE = 150;
-export const START_GOLD = 100;
-/** Riêng M0: tặng sẵn vài Bụi Mây để người chơi thử đập chậu sớm. */
+/** Đủ để đập và ghép chậu ngay trong vài phút đầu. */
+export const START_GOLD = 200;
+/** Tặng sẵn vài Bụi Mây để người chơi thử đập chậu sớm. */
 export const START_DUST = 3;
-/** Riêng M0: hai chậu trùng mẫu trong kho để người chơi ghép thử sớm. */
+/** Hai chậu trùng mẫu trong kho để người chơi ghép thử sớm. */
 export const START_SPARES = ['clay', 'clay'];
-/** Riêng M0: thời gian chạy nhanh để thấy cả vòng lặp trong một buổi chơi thử. */
+/** Riêng bản offline: thời gian chạy nhanh để thấy cả vòng lặp trong một buổi chơi thử. */
 export const DEFAULT_SPEED = 10;
+
+// ---- Đơn hàng Mây ----
+export const ORDERS = {
+  count: 3,
+  /** Phút chờ khách mới sau khi giao xong, và sau khi bỏ đơn. */
+  waitDelivered: 5, waitDiscarded: 10,
+  /** Mỗi loại cần từ min đến max nông sản; cây càng lâu thì cần càng ít. */
+  min: 3, max: 12,
+  sizes: [{ minutes: 5, max: 10 }, { minutes: 60, max: 7 }, { minutes: 1e9, max: 4 }],
+  /** Chỉ hỏi mấy loại cây mở gần đây nhất. */
+  recentCrops: 4,
+  twoCropsRate: 0.4,
+  /** XP thưởng, tính theo % XP của số nông sản đã giao. */
+  xpPct: 20,
+  /** Đơn đặc biệt, mỗi ngày một đơn. */
+  special: { extra: 2, pct: 20, dust: 5 },
+};
+
+/** Giá trị vườn càng cao thì khách trả càng nhiều (pct cộng thêm so với bán nhanh) và đặt đơn càng lớn. */
+export const VALUE_TIERS = [
+  { name: 'Vườn nhỏ', value: 0, pct: 30 },
+  { name: 'Vườn xinh', value: 3_000, pct: 35 },
+  { name: 'Vườn đẹp', value: 15_000, pct: 40 },
+  { name: 'Vườn nổi tiếng', value: 60_000, pct: 45 },
+  { name: 'Vườn huyền thoại', value: 120_000, pct: 50 },
+];
+export const POT_VALUES = [150, 400, 1200, 4000];
+
+export interface DecorDef { id: string; name: string; price: number; tier: number }
+/** Mỗi món có chỗ riêng trong vườn: hai món mỗi tầng, hai món cuối trên đỉnh mây. */
+export const DECOR: DecorDef[] = [
+  { id: 'rose', name: 'Bụi Hồng', price: 500, tier: 1 },
+  { id: 'violet', name: 'Bụi Hoa Tím', price: 1000, tier: 1 },
+  { id: 'hydrangea', name: 'Cẩm Tú Cầu', price: 2000, tier: 2 },
+  { id: 'meadow', name: 'Luống Hoa Đồng', price: 4000, tier: 2 },
+  { id: 'orange', name: 'Cây Cam', price: 7000, tier: 3 },
+  { id: 'apple', name: 'Cây Táo', price: 11000, tier: 3 },
+  { id: 'daisy', name: 'Luống Cúc Vàng', price: 15000, tier: 3 },
+  { id: 'sakura', name: 'Cây Anh Đào', price: 20000, tier: 3 },
+];
+
+export type QuestKind = 'harvest' | 'deliver';
+export interface QuestDef { id: QuestKind; name: string; goal: number; gold: number; dust: number }
+export const QUESTS: QuestDef[] = [
+  { id: 'harvest', name: 'Thu hoạch 10 cây', goal: 10, gold: 50, dust: 2 },
+  { id: 'deliver', name: 'Giao 3 đơn hàng', goal: 3, gold: 100, dust: 3 },
+];
+/** Ngày mới bắt đầu lúc 0 giờ Việt Nam. */
+export const DAY_OFFSET_HOURS = 7;
 
 export const xpToNext = (level: number) => 22 * level * level;
 export const cropDef = (id: string) => CROPS.find((c) => c.id === id)!;
 export const potDef = (id: string) => POTS.find((p) => p.id === id)!;
+export const decorDef = (id: string) => DECOR.find((d) => d.id === id)!;

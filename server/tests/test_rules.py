@@ -33,7 +33,7 @@ def test_matches_typescript(trace):
             got['pot'] = pot_json(got['pot'])
         assert got == step['result'], (i, step['action'])
         assert next(rolls, None) is None, (i, 'số lần random khác nhau')
-        assert [p.gold, p.dust, p.level, p.xp, p.tiers, len(rules.live(p))] == step['after'], (i, step['action'])
+        assert [p.gold, p.dust, p.level, p.xp, p.tiers, len(rules.live(p)), p.order_seq, rules.garden_value(p)] == step['after'], (i, step['action'])
     f = trace['final']
     assert [pot_json(x) for x in rules.live(p)] == f['pots']
     assert {k: s.amount for k, s in p.stacks.items() if s.amount} == {k: n for k, n in f['produce'].items() if n}
@@ -41,9 +41,13 @@ def test_matches_typescript(trace):
     assert [(s.pot and s.pot.id, s.crop, s.planted_ms, s.ready_ms, s.watered) for s in p.slots] == [
         (s['pot'], *((s['plant'][k] for k in ('crop', 'plantedAt', 'readyAt', 'watered')) if s['plant'] else (None, None, None, False)))
         for s in f['slots']]
+    assert [{'id': o.seq, 'place': o.place, 'items': o.items, 'gold': o.gold, 'xp': o.xp, 'dust': o.dust, 'at': o.arrives_ms}
+            for o in rules.open_orders(p)] == f['orders']
+    assert {'day': p.daily_day, 'harvest': p.daily_harvest, 'deliver': p.daily_deliver, 'claimed': p.daily_claimed} == f['daily']
+    assert {d.definition for d in p.decor} == set(f['decor'])
     st = f['stats']
-    assert (p.harvests, p.sold, p.gold_earned, p.enhances, p.enhance_fails, p.fusions, p.recycles) == tuple(
-        st[k] for k in ('harvests', 'sold', 'goldEarned', 'enhances', 'enhanceFails', 'fusions', 'recycles'))
+    assert (p.harvests, p.sold, p.gold_earned, p.enhances, p.enhance_fails, p.fusions, p.recycles, p.delivered) == tuple(
+        st[k] for k in ('harvests', 'sold', 'goldEarned', 'enhances', 'enhanceFails', 'fusions', 'recycles', 'delivered'))
 
 
 @pytest.mark.parametrize('plus,fails', [(3, 0), (4, 0), (5, 0), (6, 0), (6, 3)])

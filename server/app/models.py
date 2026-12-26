@@ -5,7 +5,7 @@ from typing import Annotated
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import (BigInteger, CheckConstraint, DateTime, ForeignKey, Index, MetaData, String,
-                        Uuid, func)
+                        Uuid, func, text)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, attribute_keyed_dict, mapped_column, relationship
 
@@ -39,6 +39,13 @@ class Player(db.Model):
     enhance_fails: Mapped[int] = mapped_column(default=0)
     fusions: Mapped[int] = mapped_column(default=0)
     recycles: Mapped[int] = mapped_column(default=0)
+    delivered: Mapped[int] = mapped_column(default=0, server_default='0')
+    order_seq: Mapped[int] = mapped_column(default=0, server_default='0')
+    # Nhiệm vụ của ngày `daily_day` (số ngày tính theo giờ Việt Nam)
+    daily_day: Mapped[int] = mapped_column(default=0, server_default='0')
+    daily_harvest: Mapped[int] = mapped_column(default=0, server_default='0')
+    daily_deliver: Mapped[int] = mapped_column(default=0, server_default='0')
+    daily_claimed: Mapped[list] = mapped_column(JSONB, default=list, server_default='[]')
 
     # Chỉ nạp chậu còn dùng được. Chậu đã ghép hoặc tái chế vẫn nằm trong bảng để tra cứu.
     pots: Mapped[list['Pot']] = relationship(
@@ -46,6 +53,10 @@ class Player(db.Model):
     slots: Mapped[list['Slot']] = relationship(order_by='Slot.ix')
     stacks: Mapped[dict[str, 'Stack']] = relationship(collection_class=attribute_keyed_dict('item'))
     found: Mapped[list['Found']] = relationship()
+    decor: Mapped[list['Decor']] = relationship()
+    # Chỉ nạp đơn đang mở. Đơn đã giao hoặc đã bỏ vẫn nằm trong bảng.
+    orders: Mapped[list['Order']] = relationship(
+        primaryjoin="and_(Player.id == Order.player_id, Order.status == 'open')", order_by='Order.place')
 
 
 class Pot(db.Model):
@@ -91,6 +102,31 @@ class Found(db.Model):
     player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True)
     definition: Mapped[str] = mapped_column(String(32), primary_key=True)
     found_at: Mapped[Time] = mapped_column(server_default=func.now())
+
+
+class Decor(db.Model):
+    __tablename__ = 'decor'
+    player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True)
+    definition: Mapped[str] = mapped_column(String(32), primary_key=True)
+    bought_at: Mapped[Time] = mapped_column(server_default=func.now())
+
+
+class Order(db.Model):
+    """Đơn hàng Mây. place 0–2 là đơn thường, 3 là đơn đặc biệt."""
+    __tablename__ = 'orders'
+    __table_args__ = (
+        CheckConstraint("status IN ('open', 'delivered', 'discarded')", name='status'),
+        Index('uq_orders_open_place', 'player_id', 'place', unique=True, postgresql_where=text("status = 'open'")),
+    )
+    player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True)
+    seq: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    place: Mapped[int]
+    items: Mapped[list] = mapped_column(JSONB)
+    gold: Mapped[int] = mapped_column(BigInteger)
+    xp: Mapped[int]
+    dust: Mapped[int]
+    arrives_ms: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(16), default='open')
 
 
 class Session(db.Model):

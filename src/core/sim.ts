@@ -1,15 +1,8 @@
 // Người chơi ảo chơi bằng đúng luật trong game.ts, để đo cân bằng dài hạn.
-import { COMMON_POT_PRICE, CROPS, ENHANCE, FUSE_FEE, MAX_PLUS, POTS, TIERS, potDef } from './config';
+import { COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FUSE_FEE, MAX_PLUS, POTS, QUESTS, TIERS, cropDef, potDef } from './config';
 import * as G from './game';
 
 const MIN = 60_000;
-/** Giả định theo plan 1.2 cho các hệ thống chưa có trong M0. */
-export const ASSUME = {
-  dailyGold: 150, dailyDust: 5,
-  orderBonus: 1.12, // khoảng 40% nông sản bán qua đơn hàng giá 130%
-  decor: [500, 1000, 2000, 4000, 7000, 11000, 15000, 20000],
-};
-
 export interface Profile { name: string; gaps: number[]; active: number }
 export const PROFILES: Profile[] = [
   { name: 'Ít (2 x 5 phút)', gaps: [600, 830], active: 5 },
@@ -21,13 +14,13 @@ const BASIC = POTS.filter((p) => p.rarity <= 1).length;
 
 function lcg(seed: number) { return () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296; }
 
-export type Mark = 'tier2' | 'tier3' | 'basic' | 'seven1' | 'seven3' | 'goalA' | 'album' | 'seven18';
-export interface Day { gold: number; goldIn: number; dustHarvest: number; dustIn: number; level: number }
+export type Mark = 'tier2' | 'tier3' | 'basic' | 'seven1' | 'seven3' | 'goalA' | 'album' | 'seven18' | 'decor';
+export interface Day { gold: number; goldIn: number; goldOrders: number; dustHarvest: number; dustIn: number; level: number; delivered: number }
 
-export function simulate({ gaps, active }: Profile, days: number, seed: number, saveForGoal = true) {
+export function simulate({ gaps, active }: Profile, days: number, seed: number, { saveForGoal = true, allOrders = false } = {}) {
   const rng = lcg(seed);
   const s = G.newGame(0);
-  let now = 0, day = 1, decor = 0, goldIn = 0, dustHarvest = 0, dustOther = 0;
+  let now = 0, day = 1, goldIn = 0, goldOrders = 0, dustHarvest = 0, dustOther = 0;
   const mark: Partial<Record<Mark, number>> = {};
   const hit = (k: Mark) => { mark[k] ??= day; };
   const free = () => s.pots.filter((p) => G.isFree(s, p));
@@ -35,12 +28,18 @@ export function simulate({ gaps, active }: Profile, days: number, seed: number, 
   const basicDone = () => s.discovered.filter((d) => potDef(d).rarity <= 1).length === BASIC;
   const maxed = () => s.pots.filter((p) => p.plus === MAX_PLUS).length;
 
+  const wanted = () => { // số nông sản các đơn đang chờ còn cần
+    const w: Record<string, number> = {};
+    for (const o of s.orders) for (const x of o.items) w[x.crop] = (w[x.crop] ?? 0) + x.n;
+    return w;
+  };
   const collect = () => {
+    G.tick(s, now, rng);
     s.slots.forEach((_, i) => { const r = G.harvest(s, i, now, rng); if (r.ok) dustHarvest += r.dust; });
-    for (const [c, n] of Object.entries(s.produce)) if (n) {
-      const r = G.sell(s, c, n);
-      if (r.ok) { const extra = Math.floor(r.gold * (ASSUME.orderBonus - 1)); s.gold += extra; goldIn += r.gold + extra; }
-    }
+    for (const o of [...s.orders]) { const r = G.deliver(s, o.id, now, rng); if (r.ok) { goldIn += r.gold; goldOrders += r.gold; dustOther += r.dust; } }
+    for (const q of QUESTS) { const r = G.claim(s, q.id); if (r.ok) { goldIn += r.gold; dustOther += r.dust; } }
+    const w = wanted();
+    for (const [c, n] of Object.entries(s.produce)) if (n > (w[c] ?? 0)) { const r = G.sell(s, c, n - (w[c] ?? 0)); if (r.ok) goldIn += r.gold; }
   };
   const arrange = () => s.slots.forEach((slot, i) => { // đưa chậu tốt nhất vào ô chưa có cây
     if (slot.plant) return;
@@ -98,39 +97,45 @@ export function simulate({ gaps, active }: Profile, days: number, seed: number, 
     if (maxed() >= 3) hit('seven3');
     if (maxed() >= 18) hit('seven18');
     if (mark.tier3 && mark.basic && mark.seven3) hit('goalA');
-    while (decor < ASSUME.decor.length && mark.goalA && spare() > ASSUME.decor[decor] * 1.5) s.gold -= ASSUME.decor[decor++];
+    if (s.decor.length === 8) hit('decor');
+    for (const d of DECOR) if (!s.decor.includes(d.id) && (mark.goalA || d.price <= 1000) && spare() > d.price * 1.5) G.buyDecor(s, d.id);
   };
   const plant = (limit: number, perMinute: boolean) => {
+    const w = wanted(); // trồng đủ cho đơn trước, còn lại trồng cây lời nhất
+    for (const x of s.slots) if (x.plant) w[x.plant.crop] = (w[x.plant.crop] ?? 0) - 1;
     const value = (c: (typeof CROPS)[number]) => (c.price - c.seed) / (perMinute ? c.minutes : 1);
-    const c = CROPS.filter((x) => G.cropUnlocked(s, x.id) && x.minutes <= limit).sort((a, b) => value(b) - value(a))[0];
-    if (c) s.slots.forEach((_, i) => G.plantCrop(s, i, c.id, now));
+    const best = CROPS.filter((x) => G.cropUnlocked(s, x.id) && x.minutes <= limit).sort((a, b) => value(b) - value(a))[0];
+    s.slots.forEach((slot, i) => {
+      if (slot.plant) return;
+      const need = Object.keys(w).filter((c) => w[c] > (s.produce[c] ?? 0) && cropDef(c).minutes <= limit && (allOrders || perMinute || !best || value(cropDef(c)) * 1.6 >= value(best) * 0.5)).sort((a, b) => cropDef(b).minutes - cropDef(a).minutes)[0];
+      const c = need ?? best?.id;
+      if (c && G.plantCrop(s, i, c, now).ok && need) w[need]--;
+    });
   };
 
   const at: Record<number, Day> = {};
   for (; day <= days; day++) {
-    s.gold += ASSUME.dailyGold; goldIn += ASSUME.dailyGold;
-    s.dust += ASSUME.dailyDust; dustOther += ASSUME.dailyDust;
     for (const gap of gaps) {
       for (let m = 0; m < active; m++, now += MIN) { collect(); spend(); plant(active - m, true); }
       collect(); spend(); plant(gap, false);
       now += gap * MIN;
     }
-    at[day] = { gold: s.gold, goldIn, dustHarvest, dustIn: dustHarvest + dustOther, level: s.level };
+    at[day] = { gold: s.gold, goldIn, goldOrders, dustHarvest, dustIn: dustHarvest + dustOther, level: s.level, delivered: s.stats.delivered };
   }
   return { mark, at };
 }
 
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 
-export function report(p: Profile, days = 60, runs = p.active > 30 ? 3 : 9, saveForGoal = true) {
-  const all = Array.from({ length: runs }, (_, i) => simulate(p, days, i + 1, saveForGoal));
+export function report(p: Profile, days = 60, runs = p.active > 30 ? 3 : 9, style: { saveForGoal?: boolean; allOrders?: boolean } = {}) {
+  const all = Array.from({ length: runs }, (_, i) => simulate(p, days, i + 1, style));
   const when = (k: Mark) => median(all.map((r) => r.mark[k] ?? Infinity));
   const day = (d: number, k: keyof Day) => median(all.map((r) => r.at[d]?.[k] ?? 0));
   return {
     name: p.name,
     tier2: when('tier2'), tier3: when('tier3'), basic: when('basic'), seven1: when('seven1'), seven3: when('seven3'),
-    goalA: when('goalA'), album: when('album'), seven18: when('seven18'),
-    in7: day(7, 'goldIn'), in30: day(30, 'goldIn'), left30: day(30, 'gold'),
+    goalA: when('goalA'), album: when('album'), seven18: when('seven18'), decor: when('decor'),
+    in7: day(7, 'goldIn'), in30: day(30, 'goldIn'), orders30: day(30, 'goldOrders'), delivered30: day(30, 'delivered'), left30: day(30, 'gold'),
     dustHarvest30: day(30, 'dustHarvest'), dust30: day(30, 'dustIn'), level30: day(30, 'level'),
   };
 }

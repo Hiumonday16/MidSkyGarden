@@ -1,8 +1,8 @@
 # Vườn Lưng Trời
 
-Game nông trại 2D trên web: trồng cây trong chậu, bán nông sản, đập chậu, ghép chậu và leo tầng mây.
+Game nông trại 2D trên web: trồng cây trong chậu, giao đơn hàng, đập chậu, ghép chậu, trang trí và leo tầng mây.
 
-Đang ở mốc **M1 – nền online**. Game có hai bản dùng chung giao diện:
+Đang ở mốc **M3 – đủ vòng lặp chơi**: đơn hàng, nhiệm vụ ngày, giá trị vườn, trang trí. Game có hai bản dùng chung giao diện:
 
 - **Online:** server Flask và PostgreSQL giữ vườn, tính giờ và quyết định mọi kết quả.
 - **Offline:** chạy hoàn toàn trong trình duyệt, để thử nhanh và chỉnh cân bằng.
@@ -40,6 +40,7 @@ Luật chơi có hai bản: TypeScript (offline, mô phỏng) và Python (server
 | `src/core/sim.ts` | Người chơi ảo để đo Gold, Bụi Mây và tiến độ |
 | `src/store.ts`, `remote.ts` | Trạng thái, gọi server, cầu nối Phaser và React |
 | `src/game/`, `src/ui/` | Khu vườn (Phaser 4) và các bảng (React) |
+| `src/assets/atlas.webp` | Toàn bộ hình của game trong một file, do `tools/cut_art.py` cắt từ hình gốc trong `image/` (không nằm trong git) |
 | `server/app/rules.py` | Luật chơi chạy thật trên server |
 | `server/app/models.py` | Các bảng dữ liệu và ràng buộc |
 | `server/app/api.py` | API, phiên khách, chống gửi lặp |
@@ -66,7 +67,13 @@ Trước khi mở cho người lạ: thêm đăng ký tài khoản, giới hạn
 - Tặng sẵn 2 chậu Đất Nung trong kho để ghép thử sớm.
 - Hạt giống tính tiền ngay khi trồng, không cần mua trước vào kho.
 - Hết Gold thì cà rốt miễn phí, để người chơi không bị kẹt.
-- Có sẵn 3 tầng mây, sớm hơn mốc M3.
+- Có sẵn 3 tầng mây.
+- Bắt đầu với 200 Gold. Cây chín nhanh hơn plan 25–50% (cà rốt 30 giây, hoa trăng 6 giờ), giá và tỷ lệ Bụi Mây chỉnh theo.
+- Giao đơn xong thì 5 phút sau có khách mới, bỏ đơn thì chờ 10 phút (plan: 15 phút).
+- Đơn chỉ hỏi 4 loại cây mở gần nhất. Cây càng lâu chín thì đơn cần càng ít.
+- Giá trị vườn có 5 mốc, khách trả cao hơn bán nhanh từ 30% đến 50%.
+- Mỗi món trang trí có chỗ cố định trong vườn, mua một lần.
+- Nhiệm vụ hướng dẫn là các dòng gợi ý trên màn hình, chưa có phần thưởng riêng.
 - Đập chậu, ghép chậu và tái chế đã chạy trên server, sớm hơn mốc M2.
 - Mọi hành động đi qua một địa chỉ `POST /api/actions` thay vì mỗi hành động một địa chỉ, để dùng chung transaction, ledger và chống gửi lặp.
 - Cây đang trồng nằm chung bảng `garden_slots`, không có bảng `plants` riêng. Bảng số nằm trong `balance.json`, không nằm trong database.

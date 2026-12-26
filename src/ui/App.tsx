@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { CROPS, TIERS, cropDef, xpToNext } from '../core/config';
+import { CROPS, QUESTS, TIERS, cropDef, xpToNext } from '../core/config';
 import * as G from '../core/game';
 import { bus, store, useGame } from '../store';
 import { BagSheet, SettingsSheet, ShopSheet, SlotSheet, TierSheet } from './sheets';
+import { OrdersSheet } from './OrdersSheet';
 import { PotsSheet } from './PotsSheet';
-import { act, fmt, useBusy, useNow } from './bits';
+import { CropImg, act, fmt, useBusy, useNow } from './bits';
 import { onToast, toast } from './toast';
 
 export type Sheet =
   | { kind: 'slot'; ix: number } | { kind: 'tier' } | { kind: 'bag' }
-  | { kind: 'pots'; potId?: number } | { kind: 'shop' } | { kind: 'settings' };
+  | { kind: 'pots'; potId?: number } | { kind: 'orders' } | { kind: 'shop' } | { kind: 'settings' };
 
-const TITLES = { tier: 'Mở tầng mây', bag: 'Kho', pots: 'Chậu', shop: 'Cửa hàng', settings: 'Cài đặt' };
+const TITLES = { tier: 'Mở tầng mây', bag: 'Kho', pots: 'Chậu', orders: 'Đơn hàng', shop: 'Cửa hàng', settings: 'Cài đặt' };
 
 const isReady = (ix: number) => { const p = store.state.slots[ix]?.plant; return !!p && store.now() >= p.readyAt; };
 /** Ô đang chờ server trả lời; chạm thêm lần nữa thì bỏ qua. */
@@ -25,9 +26,20 @@ async function harvestSlots(slots: number[]) {
   const r = await act({ type: 'harvest', slots: mine }).finally(() => mine.forEach((ix) => pending.delete(ix)));
   if (!r) return;
   for (const h of r.items) {
-    bus.emit('fx', { slot: h.slot, text: `+${h.amount} ${cropDef(h.crop).icon}${h.dust ? '  +1 ✨' : ''}`, burst: h.amount > 1 ? '⭐' : '✨' });
+    bus.emit('fx', { slot: h.slot, text: `+${h.amount}${h.dust ? '  +1 ✨' : ''}`, icon: `icon-${h.crop}`, burst: h.amount > 1 ? '⭐' : '✨' });
   }
-  if (r.levelUps) toast(`Lên cấp ${store.state.level}!${unlockNote()}`, 'good');
+  levelUp(r.levelUps);
+}
+/** Tưới các ô, hoạt ảnh chạy ngay chứ không chờ server. */
+async function waterSlots(slots: number[]) {
+  const mine = slots.filter((ix) => !pending.has(ix));
+  if (!mine.length) return;
+  mine.forEach((ix) => pending.add(ix));
+  bus.emit('watering', mine);
+  await act({ type: 'water', slots: mine }).finally(() => mine.forEach((ix) => pending.delete(ix)));
+}
+export function levelUp(ups: number) {
+  if (ups) toast(`Lên cấp ${store.state.level}!${unlockNote()}`, 'good');
 }
 function unlockNote() {
   const c = CROPS.find((x) => x.level === store.state.level && G.cropUnlocked(store.state, x.id));
@@ -39,10 +51,10 @@ function guide(s: G.GameState): string | null {
   const st = s.stats;
   const growing = s.slots.some((x) => x.plant);
   if (!st.harvests && !growing) return 'Chạm vào một chậu để trồng cà rốt';
-  if (!st.harvests) return 'Chờ cây chín rồi chạm để thu hoạch. Có thể tưới cho nhanh hơn';
-  if (!st.sold) return 'Mở Kho để bán nông sản lấy Gold';
+  if (!st.harvests) return 'Bấm giọt nước trên cây để tưới cho mau chín, rồi chạm vào cây chín để thu hoạch';
   if (!st.enhances) return 'Mở Chậu, đập một chậu lên +1 để tăng cơ hội thu gấp đôi';
-  if (!st.fusions) return 'Mở Chậu, ghép hai chậu Đất Nung giống nhau lên bậc Tốt (100 Gold)';
+  if (!st.fusions) return 'Mở Chậu, ghép hai chậu Đất Nung giống nhau lên bậc Tốt';
+  if (!st.delivered) return 'Gom đủ nông sản rồi mở Đơn hàng để giao, khách trả cao hơn bán nhanh';
   if (s.tiers < 2) return `Lên cấp ${TIERS[1].level} và gom ${fmt(TIERS[1].gold)} Gold để mở ${TIERS[1].name}`;
   return null;
 }
@@ -61,6 +73,7 @@ export function App() {
         if (pending.has(ix)) return;
         if (isReady(ix)) void harvestSlots([ix]); else setSheet({ kind: 'slot', ix });
       }),
+      bus.on('water', (ix) => void waterSlots([ix])),
       bus.on('tier', () => setSheet({ kind: 'tier' })),
     ];
     return () => offs.forEach((f) => f());
@@ -68,6 +81,11 @@ export function App() {
 
   const ready = s.slots.flatMap((x, i) => (x.plant && now >= x.plant.readyAt ? [i] : []));
   const empty = s.slots.flatMap((x, i) => (x.pot !== null && !x.plant ? [i] : []));
+  const dry = s.slots.flatMap((x, i) => (x.plant && !x.plant.watered && now < x.plant.readyAt ? [i] : []));
+  const calls = s.orders.filter((o) => G.canDeliver(s, o, now)).length
+    + QUESTS.filter((q) => s.daily[q.id] >= q.goal && !s.daily.claimed.includes(q.id)).length;
+  const today = G.dayOf(now);
+  useEffect(() => { if (today !== store.state.daily.day) void store.refresh(); }, [today]);
   const crop = cropDef(lastCrop);
   const hint = guide(s);
   const go = (n: Sheet) => setSheet((cur) => (cur?.kind === n.kind ? null : n));
@@ -90,8 +108,9 @@ export function App() {
       {!sheet && (
         <div className="quick">
           {ready.length > 0 && <button className="primary" disabled={busy} onClick={() => run(() => harvestSlots(ready))}>Thu hoạch {ready.length} cây</button>}
+          {dry.length > 1 && <button className="water" disabled={busy} onClick={() => run(() => waterSlots(dry))}>💧 Tưới {dry.length} cây</button>}
           {empty.length > 0 && s.stats.harvests > 0 && (
-            <button disabled={busy} onClick={plantAll}>Trồng {crop.icon} vào {empty.length} chậu</button>
+            <button disabled={busy} onClick={plantAll}>Trồng <CropImg crop={crop.id} size={26} /> vào {empty.length} chậu</button>
           )}
         </div>
       )}
@@ -102,17 +121,19 @@ export function App() {
           {sheet.kind === 'tier' && <TierSheet close={close} />}
           {sheet.kind === 'bag' && <BagSheet />}
           {sheet.kind === 'pots' && <PotsSheet initial={sheet.potId} />}
-          {sheet.kind === 'shop' && <ShopSheet />}
+          {sheet.kind === 'orders' && <OrdersSheet />}
+          {sheet.kind === 'shop' && <ShopSheet close={close} />}
           {sheet.kind === 'settings' && <SettingsSheet close={close} />}
         </SheetFrame>
       )}
 
       <nav className="nav">
-        {([['🏡', 'Vườn', null], ['🧺', 'Kho', { kind: 'bag' }], ['🪴', 'Chậu', { kind: 'pots' }], ['🏪', 'Cửa hàng', { kind: 'shop' }]] as [string, string, Sheet | null][])
+        {([['🏡', 'Vườn', null], ['🧺', 'Kho', { kind: 'bag' }], ['🪴', 'Chậu', { kind: 'pots' }], ['📜', 'Đơn hàng', { kind: 'orders' }], ['🏪', 'Cửa hàng', { kind: 'shop' }]] as [string, string, Sheet | null][])
           .map(([icon, name, target]) => (
             <button key={name} aria-current={(sheet?.kind ?? null) === (target?.kind ?? null) ? 'page' : undefined}
               onClick={() => (target ? go(target) : close())}>
               <span aria-hidden>{icon}</span>{name}
+              {target?.kind === 'orders' && calls > 0 && <i className="badge" aria-label={`${calls} việc có thể nhận thưởng`}>{calls}</i>}
             </button>
           ))}
       </nav>

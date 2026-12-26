@@ -1,8 +1,8 @@
 // Luật chơi thuần: không đụng DOM, không tự lấy giờ hay random, để sau này chuyển lên server.
 import {
-  COMMON_POT_PRICE, CROPS, DEFAULT_SPEED, ENHANCE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_UP_RATE,
-  MAX_PLUS, PITY_STEP, PLUS_BONUS, POTS, RARITIES, SLOTS_PER_TIER, START_DUST,
-  START_SPARES, START_GOLD, TIERS, WATER_CUT, cropDef, potDef, xpToNext,
+  COMMON_POT_PRICE, CROPS, DAY_OFFSET_HOURS, DECOR, DEFAULT_SPEED, ENHANCE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_UP_RATE,
+  MAX_PLUS, ORDERS, PITY_STEP, PLUS_BONUS, POTS, POT_VALUES, QUESTS, RARITIES, SLOTS_PER_TIER, START_DUST,
+  START_SPARES, START_GOLD, TIERS, VALUE_TIERS, WATER_CUT, cropDef, decorDef, potDef, xpToNext,
 } from './config';
 
 export const SAVE_VERSION = 1;
@@ -12,8 +12,12 @@ export interface Plant { crop: string; plantedAt: number; readyAt: number; water
 export interface Slot { pot: number | null; plant: Plant | null }
 export interface Stats {
   startedAt: number; harvests: number; sold: number; goldEarned: number;
-  enhances: number; enhanceFails: number; fusions: number; recycles: number;
+  enhances: number; enhanceFails: number; fusions: number; recycles: number; delivered: number;
 }
+export interface OrderItem { crop: string; n: number }
+/** place 0–2 là đơn thường, 3 là đơn đặc biệt. Trước giờ `at` thì khách chưa tới. */
+export interface Order { id: number; place: number; items: OrderItem[]; gold: number; xp: number; dust: number; at: number }
+export interface Daily { day: number; harvest: number; deliver: number; claimed: string[] }
 export interface GameState {
   version: number;
   gold: number; dust: number; level: number; xp: number; tiers: number;
@@ -22,6 +26,9 @@ export interface GameState {
   slots: Slot[];
   produce: Record<string, number>;
   discovered: string[];
+  orders: Order[]; orderSeq: number;
+  daily: Daily;
+  decor: string[];
   clock: { virt: number; real: number; speed: number };
   stats: Stats;
 }
@@ -41,8 +48,11 @@ export function newGame(realNow: number): GameState {
     slots: Array.from({ length: SLOTS_PER_TIER }, (_, i) => ({ pot: i < starters.length ? pots[i].id : null, plant: null })),
     produce: {},
     discovered: starters.map((p) => p.id),
+    orders: [], orderSeq: 0,
+    daily: { day: 0, harvest: 0, deliver: 0, claimed: [] },
+    decor: [],
     clock: { virt: realNow, real: realNow, speed: DEFAULT_SPEED },
-    stats: { startedAt: realNow, harvests: 0, sold: 0, goldEarned: 0, enhances: 0, enhanceFails: 0, fusions: 0, recycles: 0 },
+    stats: { startedAt: realNow, harvests: 0, sold: 0, goldEarned: 0, enhances: 0, enhanceFails: 0, fusions: 0, recycles: 0, delivered: 0 },
   };
 }
 
@@ -132,6 +142,7 @@ export function harvest(s: GameState, slotIx: number, now: number, rng: Rng):
   s.dust += dust;
   slot.plant = null;
   s.stats.harvests++;
+  s.daily.harvest++;
   return { ok: true, crop, amount, dust, levelUps: addXp(s, cropDef(crop).xp) };
 }
 
@@ -268,4 +279,105 @@ export function recycle(s: GameState, potId: number): Result<{ dust: number }> {
   s.dust += dust;
   s.stats.recycles++;
   return { ok: true, dust };
+}
+
+// ---- Giá trị vườn ----
+export function gardenValue(s: GameState) {
+  const pots = s.slots.reduce((a, x) => {
+    const p = findPot(s, x.pot);
+    return a + (p ? (POT_VALUES[potDef(p.def).rarity] * (10 + p.plus)) / 10 : 0);
+  }, 0);
+  return pots + s.decor.reduce((a, d) => a + decorDef(d).price, 0) + TIERS.slice(0, s.tiers).reduce((a, t) => a + t.gold, 0);
+}
+export const valueTier = (value: number) => VALUE_TIERS.reduce((best, t, i) => (value >= t.value ? i : best), 0);
+
+export function buyDecor(s: GameState, id: string): Result {
+  const d = decorDef(id);
+  if (s.decor.includes(id)) return fail('Đã có món này');
+  if (s.tiers < d.tier) return fail(`Cần mở tầng ${d.tier}`);
+  if (s.gold < d.price) return fail('Không đủ Gold');
+  s.gold -= d.price;
+  s.decor = DECOR.filter((x) => x.id === id || s.decor.includes(x.id)).map((x) => x.id);
+  return { ok: true };
+}
+
+// ---- Đơn hàng và nhiệm vụ ngày ----
+export const SPECIAL = ORDERS.count;
+export const dayOf = (now: number) => Math.floor((now + DAY_OFFSET_HOURS * 3_600_000) / 86_400_000);
+
+function makeOrder(s: GameState, place: number, at: number, rng: Rng): Order {
+  const special = place === SPECIAL;
+  const rank = valueTier(gardenValue(s));
+  const pool = CROPS.filter((c) => cropUnlocked(s, c.id)).slice(-ORDERS.recentCrops);
+  const take = () => pool.splice(Math.floor(rng() * pool.length), 1)[0];
+  const crops = [take()];
+  if (pool.length && (special || rng() < ORDERS.twoCropsRate)) crops.push(take());
+  const items = crops.map((c) => {
+    const max = Math.min(ORDERS.max, ORDERS.sizes.find((x) => c.minutes <= x.minutes)!.max + rank + (special ? ORDERS.special.extra : 0));
+    const n = ORDERS.min + Math.floor(rng() * (max - ORDERS.min + 1));
+    return { crop: c.id, n: crops.length > 1 && !special ? Math.ceil(n / 2) : n };
+  });
+  const sum = (f: (c: (typeof CROPS)[number]) => number) => items.reduce((a, i) => a + f(cropDef(i.crop)) * i.n, 0);
+  const pct = VALUE_TIERS[rank].pct + (special ? ORDERS.special.pct : 0);
+  return {
+    id: ++s.orderSeq, place, items, at,
+    gold: Math.floor((sum((c) => c.price) * (100 + pct)) / 100),
+    xp: Math.max(1, Math.floor((sum((c) => c.xp) * ORDERS.xpPct) / 100)),
+    dust: special ? ORDERS.special.dust : 0,
+  };
+}
+
+/** Chạy trước mỗi hành động và khi vào game: đủ khách, và sang ngày mới thì có nhiệm vụ mới. */
+export function tick(s: GameState, now: number, rng: Rng) {
+  for (let i = 0; i < ORDERS.count; i++) if (!s.orders.some((o) => o.place === i)) s.orders.push(makeOrder(s, i, now, rng));
+  const day = dayOf(now);
+  if (s.daily.day !== day) {
+    s.daily = { day, harvest: 0, deliver: 0, claimed: [] };
+    if (!s.orders.some((o) => o.place === SPECIAL)) s.orders.push(makeOrder(s, SPECIAL, now, rng));
+  }
+  s.orders.sort((a, b) => a.place - b.place);
+}
+
+export const canDeliver = (s: GameState, o: Order, now: number) => now >= o.at && o.items.every((i) => (s.produce[i.crop] ?? 0) >= i.n);
+
+function nextOrder(s: GameState, done: Order, at: number, rng: Rng) {
+  s.orders = s.orders.filter((o) => o !== done);
+  if (done.place !== SPECIAL) s.orders.push(makeOrder(s, done.place, at, rng));
+  s.orders.sort((a, b) => a.place - b.place);
+}
+
+export function deliver(s: GameState, orderId: number, now: number, rng: Rng): Result<{ gold: number; dust: number; levelUps: number }> {
+  const o = s.orders.find((x) => x.id === orderId);
+  if (!o) return fail('Đơn này không còn nữa');
+  if (now < o.at) return fail('Khách chưa tới');
+  if (!canDeliver(s, o, now)) return fail('Chưa đủ nông sản');
+  for (const i of o.items) s.produce[i.crop] -= i.n;
+  s.gold += o.gold;
+  s.dust += o.dust;
+  s.stats.goldEarned += o.gold;
+  s.stats.sold += o.items.reduce((a, i) => a + i.n, 0);
+  s.stats.delivered++;
+  s.daily.deliver++;
+  const levelUps = addXp(s, o.xp);
+  nextOrder(s, o, now + ORDERS.waitDelivered * 60_000, rng);
+  return { ok: true, gold: o.gold, dust: o.dust, levelUps };
+}
+
+export function discard(s: GameState, orderId: number, now: number, rng: Rng): Result {
+  const o = s.orders.find((x) => x.id === orderId);
+  if (!o) return fail('Đơn này không còn nữa');
+  if (now < o.at) return fail('Khách chưa tới');
+  if (o.place === SPECIAL) return fail('Không bỏ được đơn đặc biệt');
+  nextOrder(s, o, now + ORDERS.waitDiscarded * 60_000, rng);
+  return { ok: true };
+}
+
+export function claim(s: GameState, questId: string): Result<{ gold: number; dust: number }> {
+  const q = QUESTS.find((x) => x.id === questId)!;
+  if (s.daily.claimed.includes(q.id)) return fail('Đã nhận thưởng hôm nay');
+  if (s.daily[q.id] < q.goal) return fail('Chưa hoàn thành nhiệm vụ');
+  s.daily.claimed.push(q.id);
+  s.gold += q.gold;
+  s.dust += q.dust;
+  return { ok: true, gold: q.gold, dust: q.dust };
 }

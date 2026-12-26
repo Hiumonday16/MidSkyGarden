@@ -41,10 +41,16 @@ def state_json(p: Player, now: int) -> dict:
         } for s in p.slots],
         'produce': {k: v.amount for k, v in p.stacks.items()},
         'discovered': [f.definition for f in p.found],
+        'orders': [{'id': o.seq, 'place': o.place, 'items': o.items, 'gold': o.gold, 'xp': o.xp, 'dust': o.dust, 'at': at(o.arrives_ms)}
+                   for o in rules.open_orders(p)],
+        'orderSeq': p.order_seq,
+        'daily': {'day': p.daily_day, 'harvest': p.daily_harvest, 'deliver': p.daily_deliver, 'claimed': p.daily_claimed},
+        'decor': [d for d in rules.DECOR if any(x.definition == d for x in p.decor)],
         'clock': {'virt': now, 'real': now, 'speed': speed},
         'stats': {
             'startedAt': int(p.created_at.timestamp() * 1000), 'harvests': p.harvests, 'sold': p.sold, 'goldEarned': p.gold_earned,
             'enhances': p.enhances, 'enhanceFails': p.enhance_fails, 'fusions': p.fusions, 'recycles': p.recycles,
+            'delivered': p.delivered,
         },
     }
 
@@ -88,8 +94,12 @@ def health():
 
 @api.get('/state')
 def state():
-    p = current_player()
-    return _reply(p) if p else (jsonify({'error': 'Chưa có vườn'}), 401)
+    p = current_player(lock=True)
+    if not p:
+        return jsonify({'error': 'Chưa có vườn'}), 401
+    rules.tick(p, now_ms(), _rng)  # sang ngày mới thì có nhiệm vụ mới
+    db.session.commit()
+    return _reply(p)
 
 
 @api.post('/auth/guest')
@@ -97,8 +107,9 @@ def guest():
     """Vào game: có vườn rồi thì mở lại, chưa có thì tạo mới. `fresh` để bắt đầu lại bằng vườn khác."""
     body = request.get_json(silent=True)
     fresh = isinstance(body, dict) and body.get('fresh') is True
-    p = None if fresh else current_player()
+    p = None if fresh else current_player(lock=True)
     if p:
+        rules.tick(p, now_ms(), _rng)
         p.last_seen_at = datetime.now(timezone.utc)
         old = datetime.now(timezone.utc) - timedelta(days=1)
         db.session.execute(delete(ActionRequest).where(ActionRequest.player_id == p.id, ActionRequest.at < old))
@@ -106,6 +117,7 @@ def guest():
         return _reply(p)
 
     p = rules.new_player()
+    rules.tick(p, now_ms(), _rng)
     db.session.add(p)
     db.session.flush()
     token = secrets.token_urlsafe(32)

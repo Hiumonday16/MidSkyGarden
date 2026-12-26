@@ -36,7 +36,7 @@ export function PotsSheet({ initial }: { initial?: number }) {
 function Enhance({ initial }: { initial?: number }) {
   const s = useGame();
   const [id, setId] = useState(initial ?? sorted(s.pots)[0]?.id);
-  const [hitting, suspense] = useSuspense(620);
+  const [hitting, suspense] = useSuspense(450);
   const [waiting, run] = useBusy();
   const busy = hitting || waiting;
   const [result, setResult] = useState<'win' | 'lose' | null>(null);
@@ -104,7 +104,7 @@ function Enhance({ initial }: { initial?: number }) {
 function Fuse() {
   const s = useGame();
   const [ids, setIds] = useState<number[]>([]);
-  const [busy, suspense] = useSuspense(900);
+  const [busy, suspense] = useSuspense(650);
   const [won, setWon] = useState<{ pot: G.Pot; upgraded: boolean; isNew: boolean; refund: number } | null>(null);
   const free = sorted(s.pots.filter((p) => G.isFree(s, p) && potDef(p.def).rarity < 3));
   const [a, b] = ids.map((id) => G.findPot(s, id));

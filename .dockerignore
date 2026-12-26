@@ -8,3 +8,4 @@ dist-online
 .env
 *.docx
 server/tests
+image
