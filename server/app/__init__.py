@@ -45,6 +45,10 @@ def create_app(**config) -> Flask:
         r.headers['Cache-Control'] = 'no-cache'
         return r
 
+    @app.get('/privacy')
+    def privacy():  # Google cần link này để mở đăng nhập cho mọi người
+        return send_from_directory(app.root_path, 'privacy.html')
+
     @app.get('/assets/<path:name>')
     def assets(name):  # tên file có mã băm nên trình duyệt giữ được lâu
         return send_from_directory(app.config['DIST'], f'assets/{name}', max_age=365 * 86400)

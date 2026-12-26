@@ -77,6 +77,8 @@ Các tên bị người chơi báo cáo: `server\py.cmd -m flask --app app:creat
    (và `http://localhost`, `http://localhost:5000` nếu muốn thử trên máy). Không cần redirect URI hay client secret.
 4. Chép Client ID (kết thúc bằng `.apps.googleusercontent.com`) vào biến `GOOGLE_CLIENT_ID`.
 
+Google cần thêm link trang chủ và link chính sách riêng tư (địa chỉ web của game thêm `/privacy`) ở mục **Branding** thì mới cho Publish.
+
 Server chỉ lưu mã số Google cấp cho mỗi người, không lưu Gmail.
 
 Trước khi mở cho người lạ: giới hạn số lần tạo vườn và sao lưu database.

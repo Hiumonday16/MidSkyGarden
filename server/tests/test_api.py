@@ -48,6 +48,12 @@ def test_guest_keeps_garden(client):
     assert b['slots'][0]['plant']['crop'] == 'carrot'
 
 
+def test_privacy_page_is_public(client):
+    r = client.get('/privacy')
+    assert r.status_code == 200 and r.mimetype == 'text/html'
+    assert 'Chính sách riêng tư' in r.get_data(as_text=True)
+
+
 def test_fresh_starts_over(client):
     a = start(client)
     b = client.post('/api/auth/guest', json={'fresh': True}).json['state']

@@ -114,6 +114,7 @@ export function AccountSettings() {
           </div>
         </>
       ) : <SignIn />}
+      <p><a href="/privacy">Chính sách riêng tư</a></p>
       <h3>Link vườn công khai</h3>
       <p className="muted">Ai có link đều xem được vườn, không sửa được và không thấy Gold hay kho của bạn.</p>
       {link ? (
