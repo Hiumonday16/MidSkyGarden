@@ -16,4 +16,4 @@ COPY server/app ./app
 COPY server/migrations ./migrations
 COPY --from=web /src/dist-online /srv/dist-online
 USER nobody
-CMD ["sh", "-c", "flask --app app:create_app db upgrade && exec gunicorn 'app:create_app()' --bind 0.0.0.0:$PORT --workers 1 --threads 8 --access-logfile -"]
+CMD ["sh", "-c", "flask --app app:create_app db upgrade && exec gunicorn 'app:create_app()' --bind 0.0.0.0:$PORT --workers 1 --threads 8 --access-logfile - --no-control-socket"]

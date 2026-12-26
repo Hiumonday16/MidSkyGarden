@@ -1,7 +1,7 @@
 # Cấu hình cho Render (render.com). Database đặt riêng; dán địa chỉ vào DATABASE_URL khi tạo dịch vụ.
 services:
   - type: web
-    name: vuon-lung-troi
+    name: midskygarden
     runtime: docker
     plan: free
     region: singapore

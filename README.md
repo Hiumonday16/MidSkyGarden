@@ -1,8 +1,8 @@
-# Vườn Lưng Trời
+# MidSkyGarden (Vườn Lưng Trời)
 
 Game nông trại 2D trên web: trồng cây trong chậu, giao đơn hàng, đập chậu, ghép chậu và leo 100 tầng mây cùng bạn bè.
 
-Chơi tại https://vuon-lung-troi.onrender.com (server miễn phí, lần mở đầu có thể chờ khoảng một phút).
+Chơi tại https://midskygarden.onrender.com (server miễn phí, lần mở đầu có thể chờ khoảng một phút).
 
 - 18 loại cây, 100 tầng mây, mỗi tầng 8 ô. Trời chuyển từ bình minh tới đêm trong 24 phút.
 - 16 mẫu chậu, 4 độ hiếm, 16 cấp. Nâng cấp bằng Gold và Bụi Mây, hoặc bằng phôi.

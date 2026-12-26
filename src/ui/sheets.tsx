@@ -203,7 +203,7 @@ export function SettingsSheet({ close }: { close: () => void }) {
   const copy = async () => {
     const st = s.stats;
     const text = [
-      `Vườn Lưng Trời · báo cáo chơi thử M6 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
+      `MidSkyGarden · báo cáo chơi thử M6 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
       `Thời gian từ lúc bắt đầu: ${Math.round((Date.now() - st.startedAt) / 60000)} phút (tốc độ hiện tại x${s.clock.speed})`,
       `Cấp ${s.level}, ${s.tiers} tầng, ${s.gold} Gold, ${s.dust} Bụi Mây`,
       `Thu hoạch ${st.harvests}, bán ${st.sold}, kiếm ${st.goldEarned} Gold`,
