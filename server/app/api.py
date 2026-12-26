@@ -6,11 +6,12 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import delete, select, text
 
-from . import rules
+from . import rules, social
 from .models import ActionRequest, Ledger, Player, Pot, Session, db
 
 api = Blueprint('api', __name__, url_prefix='/api')
 COOKIE = 'vlt_session'
+ACTIONS = {**rules.ACTIONS, **social.ACTIONS}
 _rng = secrets.SystemRandom().random
 
 
@@ -65,12 +66,48 @@ def current_player(lock=False) -> Player | None:
         return None
     q = select(Player).join(Session, Session.player_id == Player.id).where(Session.token_hash == _hash(token))
     if lock:  # hai yêu cầu cùng lúc của một người chơi phải xếp hàng
-        q = q.with_for_update(of=Player)
+        q = q.with_for_update(of=Player, key_share=True)
     return db.session.scalar(q)
 
 
 def _reply(p: Player, **extra):
-    return jsonify({'state': state_json(p, now_ms()), 'player': str(p.id)[:6], **extra})
+    return jsonify({'state': state_json(p, now_ms()), 'player': str(p.id)[:6], 'account': social.account_json(p),
+                    'google': current_app.config['GOOGLE_CLIENT_ID'], **extra})
+
+
+def _enter(p: Player):
+    """Mở vườn đã có."""
+    rules.tick(p, now_ms(), _rng)
+    social.score(p)
+    p.last_seen_at = datetime.now(timezone.utc)
+    old = datetime.now(timezone.utc) - timedelta(days=1)
+    db.session.execute(delete(ActionRequest).where(ActionRequest.player_id == p.id, ActionRequest.at < old))
+
+
+def _create() -> Player:
+    p = rules.new_player()
+    rules.tick(p, now_ms(), _rng)
+    db.session.add(p)
+    db.session.flush()
+    social.score(p)
+    db.session.add(Ledger(player_id=p.id, reason='start', gold=p.gold, dust=p.dust))
+    return p
+
+
+def _sign_in(p: Player):
+    """Cấp phiên mới cho máy này, bỏ phiên cũ."""
+    _drop_session()
+    token = secrets.token_urlsafe(32)
+    db.session.add(Session(token_hash=_hash(token), player_id=p.id))
+    db.session.commit()
+    r = _reply(p, news=social.news_json(p))
+    r.set_cookie(COOKIE, token, max_age=365 * 86400, httponly=True, samesite='Lax', secure=current_app.config['SECURE_COOKIE'])
+    return r
+
+
+def _drop_session():
+    if token := request.cookies.get(COOKIE):
+        db.session.execute(delete(Session).where(Session.token_hash == _hash(token)))
 
 
 @api.before_request
@@ -97,9 +134,9 @@ def state():
     p = current_player(lock=True)
     if not p:
         return jsonify({'error': 'Chưa có vườn'}), 401
-    rules.tick(p, now_ms(), _rng)  # sang ngày mới thì có nhiệm vụ mới
+    _enter(p)  # sang ngày mới thì có nhiệm vụ mới
     db.session.commit()
-    return _reply(p)
+    return _reply(p, news=social.news_json(p))
 
 
 @api.post('/auth/guest')
@@ -107,26 +144,90 @@ def guest():
     """Vào game: có vườn rồi thì mở lại, chưa có thì tạo mới. `fresh` để bắt đầu lại bằng vườn khác."""
     body = request.get_json(silent=True)
     fresh = isinstance(body, dict) and body.get('fresh') is True
-    p = None if fresh else current_player(lock=True)
-    if p:
-        rules.tick(p, now_ms(), _rng)
-        p.last_seen_at = datetime.now(timezone.utc)
-        old = datetime.now(timezone.utc) - timedelta(days=1)
-        db.session.execute(delete(ActionRequest).where(ActionRequest.player_id == p.id, ActionRequest.at < old))
+    p = current_player(lock=True)
+    if p and not (fresh and not p.google_sub):  # vườn đã gắn tài khoản thì không bỏ đi được
+        _enter(p)
         db.session.commit()
-        return _reply(p)
+        return _reply(p, news=social.news_json(p))
+    return _sign_in(_create())
 
-    p = rules.new_player()
-    rules.tick(p, now_ms(), _rng)
-    db.session.add(p)
-    db.session.flush()
-    token = secrets.token_urlsafe(32)
-    db.session.add(Session(token_hash=_hash(token), player_id=p.id))
-    db.session.add(Ledger(player_id=p.id, reason='start', gold=p.gold, dust=p.dust))
+
+def verify_google(credential: str) -> str:
+    """Kiểm tra vé đăng nhập với khóa công khai của Google, trả về mã số người dùng. Không đọc Gmail."""
+    from google.auth.transport.requests import Request
+    from google.oauth2 import id_token
+    return id_token.verify_oauth2_token(credential, Request(), current_app.config['GOOGLE_CLIENT_ID'], clock_skew_in_seconds=10)['sub']
+
+
+@api.post('/auth/google')
+def google():
+    """Đăng nhập. Tài khoản mới thì nhận luôn vườn đang chơi; tài khoản đã có vườn thì mở vườn đó."""
+    body = request.get_json(silent=True)
+    credential = body.get('credential') if isinstance(body, dict) else None
+    if not current_app.config['GOOGLE_CLIENT_ID'] or not isinstance(credential, str) or len(credential) > 8000:
+        return jsonify({'error': 'Không đăng nhập được'}), 400
+    try:
+        sub = verify_google(credential)
+    except Exception:  # vé sai, hết hạn, hoặc cấp cho trang khác
+        current_app.logger.warning('Đăng nhập Google thất bại', exc_info=True)
+        return jsonify({'error': 'Google không xác nhận được đăng nhập này'}), 403
+
+    here = current_player(lock=True)
+    owner = db.session.scalar(select(Player).where(Player.google_sub == sub).with_for_update(key_share=True))
+    if owner is None:
+        owner = here if here and not here.google_sub else _create()
+        owner.google_sub = sub
+        db.session.flush()
+    elif here and here is not owner and not here.google_sub and here.harvests and body.get('switch') is not True:
+        def brief(p):
+            return {'level': p.level, 'tiers': p.tiers, 'gold': p.gold}
+        return jsonify({'choose': {'here': brief(here), 'account': brief(owner)}})
+    _enter(owner)
+    return _sign_in(owner)
+
+
+@api.post('/auth/logout')
+def logout():
+    _drop_session()
     db.session.commit()
-    r = _reply(p)
-    r.set_cookie(COOKIE, token, max_age=365 * 86400, httponly=True, samesite='Lax', secure=current_app.config['SECURE_COOKIE'])
+    r = jsonify({'ok': True})
+    r.delete_cookie(COOKIE, httponly=True, samesite='Lax', secure=current_app.config['SECURE_COOKIE'])
     return r
+
+
+# ---- Trang nhiều người ----
+def _page(build):
+    p = current_player()
+    return jsonify(build(p)) if p else (jsonify({'error': 'Chưa có vườn'}), 401)
+
+
+@api.get('/board')
+def board():
+    return _page(social.board_json)
+
+
+@api.get('/market')
+def market():
+    crop = request.args.get('crop')
+    return _page(lambda p: social.market_json(p, crop if crop in rules.CROPS else None))
+
+
+@api.get('/friends')
+def friends():
+    return _page(social.friends_json)
+
+
+@api.get('/garden')
+def garden():
+    """Xem vườn người khác. Chỉ gửi những gì nhìn thấy được ngoài vườn."""
+    p = social.visit(current_player(), request.args.get('code'), request.args.get('name'))
+    if not p:
+        return jsonify({'error': 'Vườn này không mở cho khách'}), 404
+    s = state_json(p, now_ms())
+    placed = {x['pot'] for x in s['slots']}
+    s |= {'gold': 0, 'dust': 0, 'xp': 0, 'produce': {}, 'orders': [], 'discovered': [],
+          'pots': [{**x, 'fails': 0, 'locked': False} for x in s['pots'] if x['id'] in placed]}
+    return jsonify({'state': s, 'name': p.name or 'Khách', 'value': rules.garden_value(p)})
 
 
 @api.post('/actions')
@@ -136,7 +237,7 @@ def action():
         return jsonify({'error': 'Thiếu Idempotency-Key'}), 400
     a = request.get_json(silent=True)
     try:
-        name = rules.check(a)
+        name = rules.check(a, ACTIONS)
     except rules.BadRequest as e:
         return jsonify({'error': str(e)}), 400
 
@@ -148,13 +249,14 @@ def action():
         return _reply(p, result=done.result)
 
     gold, dust, now = p.gold, p.dust, now_ms()
-    result = rules.apply(p, a, now, _rng, current_app.config['GAME_SPEED'])
+    result = rules.apply(p, a, now, _rng, current_app.config['GAME_SPEED'], ACTIONS)
     p.last_seen_at = datetime.now(timezone.utc)
     db.session.flush()  # chậu mới có id sau bước này
     if isinstance(result.get('pot'), Pot):
         result['pot'] = pot_json(result['pot'])
     if (p.gold, p.dust) != (gold, dust):
         db.session.add(Ledger(player_id=p.id, reason=name, gold=p.gold - gold, dust=p.dust - dust))
+    social.score(p)
     db.session.add(ActionRequest(player_id=p.id, key=key, result=result))
     db.session.commit()
     return _reply(p, result=result)

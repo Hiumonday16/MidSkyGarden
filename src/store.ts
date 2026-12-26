@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { applyAction, type Action, type ResultOf } from './core/actions';
 import { gameNow, newGame, SAVE_VERSION, setSpeed, tick, type GameState } from './core/game';
+import type { Account, Brief, News, SocialAction, SocialResult } from './core/social';
 import * as remote from './remote';
 
 /** Bản online: server giữ vườn và quyết định kết quả. Bản offline: chạy luật ngay trong trình duyệt. */
@@ -25,6 +26,10 @@ const offlineTick = () => tick(state, gameNow(state, Date.now()), Math.random);
 if (!ONLINE) offlineTick();
 let revision = 0;
 let player = '';
+let account: Account = { signedIn: false, name: null, code: null, swaps: 0 };
+let news: News = { sales: 0, requests: 0 };
+let googleId = '';
+let guest: remote.Garden | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 const listeners = new Set<() => void>();
 
@@ -38,6 +43,9 @@ function accept(r: remote.Reply) {
   // Đếm giờ từ lúc nhận được, nên đồng hồ máy chỉnh sai cũng không ảnh hưởng.
   state = { ...r.state, clock: { ...r.state.clock, real: Date.now() } };
   player = r.player;
+  account = r.account;
+  googleId = r.google;
+  if (r.news) news = r.news;
   commit();
 }
 
@@ -50,13 +58,37 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
 
 export const store = {
   get state() { return state; },
+  /** Vườn đang hiện trên màn hình: của mình, hoặc của người đang ghé thăm. */
+  get shown() { return guest?.state ?? state; },
+  get visiting() { return guest; },
+  get account() { return account; },
+  get news() { return news; },
+  get googleId() { return googleId; },
   get revision() { return revision; },
   /** Mã ngắn để đối chiếu với báo cáo trên server. */
   get player() { return player; },
-  now: () => gameNow(state, Date.now()),
+  now: () => gameNow(guest?.state ?? state, Date.now()),
   async start() { if (ONLINE) accept(await remote.enter(false)); },
   /** Lấy lại vườn từ server, dùng khi quay lại tab. */
   refresh: () => (ONLINE ? enqueue(async () => accept(await remote.state())).catch(() => {}) : Promise.resolve(offlineTick()).then(commit)),
+  async visit(by: Parameters<typeof remote.garden>[0]) {
+    const g = await remote.garden(by);
+    guest = { ...g, state: { ...g.state, clock: { ...g.state.clock, real: Date.now() } } };
+    commit();
+  },
+  leave() { guest = null; commit(); },
+  /** Trả về hai vườn nếu người chơi phải chọn; null là đã đăng nhập xong. */
+  signIn: (credential: string, swap = false) => enqueue(async (): Promise<{ here: Brief; account: Brief } | null> => {
+    const r = await remote.google(credential, swap);
+    if ('choose' in r) return r.choose;
+    accept(r);
+    return null;
+  }),
+  async social<A extends SocialAction>(action: A): Promise<SocialResult<A>> {
+    const r = await store.do(action as unknown as Action) as SocialResult<A>;
+    if (r.ok && action.type === 'collect') news = { ...news, sales: 0 };
+    return r;
+  },
   async do<A extends Action>(action: A): Promise<ResultOf<A>> {
     if (!ONLINE) {
       const r = applyAction(state, action, gameNow(state, Date.now()), Math.random);

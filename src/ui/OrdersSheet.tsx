@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { DAY_OFFSET_HOURS, QUESTS, VALUE_TIERS, cropDef } from '../core/config';
+import { DAY_OFFSET_HOURS, QUESTS, RARITIES, VALUE_TIERS, cropDef, potDef } from '../core/config';
 import * as G from '../core/game';
+import { sfx } from '../sound';
 import { useGame } from '../store';
 import { levelUp } from './App';
 import { CropImg, act, duration, fmt, useBusy, useNow } from './bits';
 import { toast } from './toast';
 
 const GUESTS = [['🐰', 'Thỏ Mây'], ['🐻', 'Gấu Nâu'], ['🦊', 'Cáo Nhỏ'], ['🐱', 'Mèo Lười'], ['🐸', 'Ếch Xanh'], ['🐼', 'Gấu Trúc'], ['🦉', 'Cú Đêm'], ['🐿️', 'Sóc Nâu']];
-const prize = (gold: number, dust: number, xp = 0) => [`🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, xp && `${fmt(xp)} XP`].filter(Boolean).join(' · ');
+const prize = (gold: number, dust: number, xp = 0) => [gold && `🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, xp && `${fmt(xp)} XP`].filter(Boolean).join(' · ');
 
 export function OrdersSheet() {
   const s = useGame();
@@ -51,7 +52,7 @@ export function OrdersSheet() {
                   : <button disabled={busy} onClick={() => setDropping(o.id)}>Bỏ</button>)}
                 <button className="primary" disabled={busy || !ready} onClick={() => run(async () => {
                   const r = await act({ type: 'deliver', order: o.id });
-                  if (r) { toast(`${name} cảm ơn bạn! +${prize(r.gold, r.dust)}`, 'good'); levelUp(r.levelUps); }
+                  if (r) { sfx('coin'); toast(`${name} cảm ơn bạn! +${prize(r.gold, r.dust)}`, 'good'); levelUp(r.levelUps); }
                 })}>Giao</button>
               </div>
             </li>
@@ -65,10 +66,10 @@ export function OrdersSheet() {
           const done = Math.min(q.goal, s.daily[q.id]), claimed = s.daily.claimed.includes(q.id);
           return (
             <li key={q.id} className="row">
-              <span className="grow"><b>{q.name}</b><small>{prize(q.gold, q.dust)}</small><span className="meter"><i style={{ width: `${(done / q.goal) * 100}%` }} /></span></span>
+              <span className="grow"><b>{q.name}</b><small>{q.pot === undefined ? prize(q.gold * s.tiers, q.dust) : `🪴 Một chậu ${RARITIES[q.pot].name} ngẫu nhiên`}</small><span className="meter"><i style={{ width: `${(done / q.goal) * 100}%` }} /></span></span>
               <button className={done >= q.goal && !claimed ? 'primary' : ''} disabled={busy || claimed || done < q.goal} onClick={() => run(async () => {
                 const r = await act({ type: 'claim', quest: q.id });
-                if (r) toast(`+${prize(r.gold, r.dust)}`, 'good');
+                if (r) { sfx('coin'); toast(r.pot ? `Nhận chậu ${potDef(r.pot.def).name}` : `+${prize(r.gold, r.dust)}`, 'good'); }
               })}>{claimed ? 'Đã nhận' : done >= q.goal ? 'Nhận' : `${done}/${q.goal}`}</button>
             </li>
           );

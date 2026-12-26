@@ -56,31 +56,87 @@ export function drawShelf(width: number, scale: number, dpr: number) {
   return cv;
 }
 
-/** Tranh nền của một tầng, phủ kín khung và mờ dần ở mép trên, mép dưới. */
-export function drawBackdrop(tier: number, width: number, height: number) {
-  const [x, y, w, h] = FRAMES[`sky-${tier}`];
+/** Bốn buổi trong ngày: hình, màu trời trên và dưới, màu phủ lên mây và kệ. */
+export const PHASES = [
+  { art: 'sky-3', top: '#7d5cc6', low: '#ffc9b5', tint: 0xffe4e4 },
+  { art: 'sky-0', top: '#46b2f6', low: '#c4e6fc', tint: 0xffffff },
+  { art: 'sky-1', top: '#c6628f', low: '#fbc7a4', tint: 0xffe3d2 },
+  { art: 'sky-2', top: '#121a4f', low: '#5a4fa8', tint: 0xb9b4ee },
+];
+/** Một vòng 24 phút, tính bằng phút lúc mỗi buổi kết thúc. Tính theo giờ chung nên ai cũng thấy cùng một bầu trời. */
+const ENDS = [3, 12, 16, 24], FADE = 1.3;
+export function skyMix(ms: number) {
+  const m = (ms / 60_000) % 24, i = ENDS.findIndex((e) => m < e), left = ENDS[i] - m;
+  const w = [0, 0, 0, 0], next = left < FADE ? 1 - left / FADE : 0;
+  w[i] = 1 - next; w[(i + 1) % 4] += next;
+  return w;
+}
+
+/** Cả bầu trời của một buổi, vừa khung màn hình: màu chuyển và dải tranh mờ dần hai mép. */
+export function drawSky(phase: number, width: number, height: number) {
+  const p = PHASES[phase], [x, y, w, h] = FRAMES[p.art];
   const [cv, c] = canvas(width, height);
-  const k = Math.max(width / w, height / h), sw = width / k, sh = height / k;
-  c.drawImage(sheet, x + (w - sw) * 0.86, y + (h - sh) * (tier === 2 ? 0.2 : 0.55), sw, sh, 0, 0, cv.width, cv.height);
-  c.globalCompositeOperation = 'destination-in';
-  const g = c.createLinearGradient(0, 0, 0, cv.height);
-  g.addColorStop(0, 'transparent'); g.addColorStop(tier === 2 ? 0.1 : 0.28, '#000'); g.addColorStop(0.62, '#000'); g.addColorStop(1, 'transparent');
-  c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height);
+  const g = c.createLinearGradient(0, 0, 0, height);
+  g.addColorStop(0.05, p.top); g.addColorStop(0.8, p.low);
+  c.fillStyle = g; c.fillRect(0, 0, width, height);
+  const ph = Math.min(height, Math.max(width * 0.56, height * 0.55));
+  const [strip, s] = canvas(width, ph);
+  const k = Math.max(width / w, ph / h), sw = width / k, sh = ph / k;
+  s.drawImage(sheet, x + (w - sw) * 0.86, y + (h - sh) / 2, sw, sh, 0, 0, width, ph);
+  s.globalCompositeOperation = 'destination-in';
+  const m = s.createLinearGradient(0, 0, 0, ph);
+  m.addColorStop(0, 'transparent'); m.addColorStop(0.25, '#000'); m.addColorStop(0.7, '#000'); m.addColorStop(1, 'transparent');
+  s.fillStyle = m; s.fillRect(0, 0, width, ph);
+  c.drawImage(strip, 0, (height - ph) * 0.42);
   return cv;
 }
 
-/** Màu trời phía sau: trên và dưới của từng tầng, tầng 1 ở dưới cùng. */
-const SKY = [['#46b2f6', '#c4e6fc'], ['#c6628f', '#fbc7a4'], ['#121a4f', '#5a4fa8']];
-export function drawSky(height: number, tierTop: number[], tierH: number) {
-  const [cv, c] = canvas(4, Math.min(2048, height));
-  const g = c.createLinearGradient(0, 0, 0, cv.height);
-  for (let t = SKY.length - 1; t >= 0; t--) {
-    g.addColorStop(Math.max(0, (tierTop[t] + tierH * 0.02) / height), SKY[t][0]);
-    g.addColorStop(Math.min(1, (tierTop[t] + tierH * 0.86) / height), SKY[t][1]);
+// ---- Chậu ----
+/** Bề rộng thân chậu trong hình gốc, để mọi mẫu lên màn hình to bằng nhau. */
+const BASE = 270, LEVEL_BASE = 193;
+const RINGS: [from: number, ring: string, face: string, ink: string][] = [
+  [14, '#e58bd0', '#fff6fd', '#5b2a6b'], [11, '#3f8fe0', '#eaf6ff', '#173a6b'], [8, '#e0a126', '#fff3cf', '#5a3208'], [5, '#8d9bb0', '#f4f7fb', '#2f3a4c'], [1, '#a5613a', '#f6e4c8', '#4a2713'],
+];
+/** Mẫu có hình riêng từng cấp thì dùng hình đó; mẫu khác thì gắn huy hiệu số, từ +8 có thêm vầng sáng. */
+export function drawPot(def: string, plus: number, width: number) {
+  const own = `pot-${def}-${plus}`;
+  if (FRAMES[own]) return drawArt(own, (width * FRAMES[own][2]) / LEVEL_BASE);
+  const name = `pot-${def}`, pot = drawArt(name, (width * FRAMES[name][2]) / BASE);
+  if (!plus) return pot;
+  const pad = plus >= 8 ? width * 0.1 : 0;
+  const [cv, c] = canvas(pot.width + pad * 2, pot.height + pad);
+  const [, ring, face, ink] = RINGS.find(([from]) => plus >= from)!;
+  if (pad) {
+    const [glow, gc] = canvas(cv.width, cv.height);
+    gc.drawImage(pot, pad, pad);
+    gc.globalCompositeOperation = 'source-in'; gc.fillStyle = ring; gc.fillRect(0, 0, cv.width, cv.height);
+    c.filter = `blur(${(pad * 0.42).toFixed(1)}px)`;
+    for (let i = 0; i < (plus >= 14 ? 3 : 2); i++) c.drawImage(glow, 0, 0);
+    c.filter = 'none';
   }
-  c.fillStyle = g; c.fillRect(0, 0, 4, cv.height);
+  c.drawImage(pot, pad, pad);
+  const x = cv.width / 2, y = pad + pot.height * 0.66, r = width * 0.17;
+  c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#3a2418'; c.fill();
+  c.beginPath(); c.arc(x, y, r * 0.93, 0, 7);
+  if (plus >= 14) {
+    const g = c.createConicGradient(0, x, y);
+    ['#ff8fa3', '#ffd166', '#8ce99a', '#74c7ff', '#c79bff', '#ff8fa3'].forEach((col, i) => g.addColorStop(i / 5, col));
+    c.fillStyle = g;
+  } else c.fillStyle = ring;
+  c.fill();
+  c.beginPath(); c.arc(x, y, r * 0.72, 0, 7); c.fillStyle = face; c.fill();
+  c.fillStyle = ink; c.font = `900 ${r * (plus > 9 ? 0.95 : 1.15)}px "Nunito Variable", sans-serif`;
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(plus), x, y + r * 0.06);
   return cv;
 }
+export function potUrl(def: string, plus: number) {
+  const key = `${def}+${plus}`;
+  if (!urls.has(key)) urls.set(key, drawPot(def, plus, 220).toDataURL());
+  return urls.get(key)!;
+}
+
+/** Bụi hoa chưa có hình mầm riêng nên mượn mầm cẩm tú cầu. */
+export const plantArt = (crop: string, stage: string) => (FRAMES[`${crop}-${stage}`] ? `${crop}-${stage}` : `hydrangea-${stage}`);
 
 /** Bình tưới và giọt nước vẽ bằng code vì chưa có trong bộ hình. */
 export function drawCan(px: number) {

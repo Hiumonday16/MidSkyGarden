@@ -1,0 +1,345 @@
+"""Phần có nhiều người chơi: tên, link vườn, Sạp Mây, đổi chậu mù, bạn bè, xếp hạng.
+
+Mỗi hành động chỉ sửa tài sản của người gọi và một dòng trong bảng chung, không khóa vườn của người khác,
+nên hai người giao dịch với nhau cùng lúc không bị kẹt.
+"""
+import math
+import re
+import secrets
+import unicodedata
+from datetime import datetime, timezone
+
+from sqlalchemy import delete, func, select, tuple_
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
+
+from . import rules
+from .models import Listing, Player, Relation, Report, Stack, SwapPot, db
+from .rules import Refused
+
+MIN_PCT, MAX_PCT, KEEP_PCT = 70, 130, 95  # giá so với bán nhanh; người bán nhận 95%
+MAX_LISTINGS, MAX_AMOUNT = 8, 999
+SWAPS_PER_DAY = 3
+MAX_RELATIONS = 100
+BOARD_SIZE = 20
+RESERVED = ('admin', 'quản trị', 'quan tri', 'vườn lưng trời', 'midskygarden')
+
+
+def member(p: Player) -> None:
+    if not p.google_sub:
+        raise Refused('Đăng nhập Google để dùng phần này')
+    if not p.name:
+        raise Refused('Đặt tên người chơi trước')
+
+
+def score(p: Player) -> None:
+    """Các con số để xếp hạng."""
+    p.wealth = p.gold + rules.garden_value(p)
+    best = max(rules.live(p), key=lambda x: (rules.rarity(x), x.plus), default=None)
+    p.best_score = rules.rarity(best) * 100 + best.plus if best else 0
+    p.best_pot = best.definition if best else None
+
+
+def by_name(name: str) -> Player:
+    p = db.session.scalar(select(Player).where(func.lower(Player.name) == func.lower(name)))
+    if p is None:
+        raise Refused('Không tìm thấy người chơi này')
+    return p
+
+
+# ---- Tên và link vườn ----
+def set_name(p, a, now, rng, speed):
+    if not p.google_sub:
+        raise Refused('Đăng nhập Google để đặt tên')
+    name = ' '.join(unicodedata.normalize('NFC', a['name']).split())
+    if not re.fullmatch(r'[^\W_]+( [^\W_]+)*', name) or not 3 <= len(name) <= 20:
+        raise Refused('Tên dài 3–20 ký tự, chỉ gồm chữ, số và dấu cách')
+    if any(w in name.lower() for w in RESERVED):
+        raise Refused('Tên này không dùng được')
+    try:
+        with db.session.begin_nested():
+            p.name = name
+    except IntegrityError:
+        raise Refused('Tên này đã có người dùng') from None
+    return {}
+
+
+def share(p, a, now, rng, speed):
+    """Tắt rồi bật lại thì link cũ không còn dùng được."""
+    if not a['on']:
+        p.share_code = None
+    elif not p.share_code:
+        p.share_code = secrets.token_urlsafe(9)
+    return {}
+
+
+# ---- Sạp Mây ----
+def add_stack(p, crop, n):
+    if crop not in p.stacks:
+        p.stacks[crop] = Stack(item=crop, amount=0)
+    p.stacks[crop].amount += n
+
+
+def price_range(crop: str) -> tuple[int, int]:
+    base = rules.CROPS[crop]['price']
+    return max(1, -(-base * MIN_PCT // 100)), max(1, base * MAX_PCT // 100)
+
+
+def open_listing(listing_id) -> Listing:
+    x = db.session.scalar(select(Listing).where(Listing.id == listing_id).with_for_update(key_share=True))
+    if x is None or x.status != 'open':
+        raise Refused('Món này không còn trên sạp')
+    return x
+
+
+def list_item(p, a, now, rng, speed):
+    member(p)
+    low, high = price_range(a['crop'])
+    if not low <= a['price'] <= high:
+        raise Refused(f'Giá mỗi quả phải từ {low} đến {high} Gold')
+    if not 1 <= a['amount'] <= MAX_AMOUNT:
+        raise Refused(f'Mỗi lần bày từ 1 đến {MAX_AMOUNT} quả')
+    mine = db.session.scalar(select(func.count()).select_from(Listing).where(Listing.seller_id == p.id, Listing.status == 'open'))
+    if mine >= MAX_LISTINGS:
+        raise Refused(f'Sạp chỉ có {MAX_LISTINGS} chỗ')
+    stack = p.stacks.get(a['crop'])
+    if stack is None or stack.amount < a['amount']:
+        raise Refused('Không đủ nông sản')
+    stack.amount -= a['amount']
+    db.session.add(Listing(seller_id=p.id, crop=a['crop'], amount=a['amount'], price=a['price'], status='open'))
+    return {}
+
+
+def unlist(p, a, now, rng, speed):
+    x = open_listing(a['id'])
+    if x.seller_id != p.id:
+        raise Refused('Đây không phải hàng của bạn')
+    x.status = 'closed'
+    add_stack(p, x.crop, x.amount)
+    return {}
+
+
+def purchase(p, a, now, rng, speed):
+    member(p)
+    x = open_listing(a['id'])
+    if x.seller_id == p.id:
+        raise Refused('Đây là hàng của bạn')
+    rules.pay(p, x.amount * x.price)
+    x.status, x.buyer_id, x.sold_at = 'sold', p.id, datetime.now(timezone.utc)
+    add_stack(p, x.crop, x.amount)
+    return {'crop': x.crop, 'amount': x.amount}
+
+
+def income(x: Listing) -> int:
+    return x.amount * x.price * KEEP_PCT // 100
+
+
+def sold(p: Player):
+    return select(Listing).where(Listing.seller_id == p.id, Listing.status == 'sold')
+
+
+def collect(p, a, now, rng, speed):
+    rows = db.session.scalars(sold(p).with_for_update()).all()
+    if not rows:
+        raise Refused('Chưa có tiền bán hàng để nhận')
+    gold = sum(map(income, rows))
+    for x in rows:
+        x.status = 'closed'
+    p.gold += gold
+    p.gold_earned += gold
+    return {'gold': gold}
+
+
+# ---- Đổi chậu mù ----
+def swap(p, a, now, rng, speed):
+    """Đưa một chậu +0, nhận một chậu cùng độ hiếm nhưng khác mẫu. Ưu tiên chậu người khác đã bỏ vào."""
+    pot = rules.find_pot(p, a['pot'])
+    if not rules.is_free(p, pot):
+        raise Refused('Chậu đang đặt trong vườn hoặc đã khóa')
+    if pot.plus:
+        raise Refused('Chỉ đổi được chậu +0')
+    if p.daily_swaps >= SWAPS_PER_DAY:
+        raise Refused('Hôm nay đã đổi đủ 3 lần')
+    r = rules.rarity(pot)
+    found = db.session.scalar(
+        select(SwapPot).where(SwapPot.rarity == r, SwapPot.definition != pot.definition, SwapPot.giver_id != p.id)
+        .order_by(func.random()).limit(1).with_for_update(skip_locked=True))
+    if found:
+        got = found.definition
+        db.session.delete(found)
+    else:
+        others = [d for d, x in rules.POTS.items() if x['rarity'] == r and d != pot.definition]
+        got = others[math.floor(rng() * len(others))]
+    db.session.add(SwapPot(rarity=r, definition=pot.definition, giver_id=p.id))
+    rules.consume(pot)
+    p.daily_swaps += 1
+    is_new = got not in rules.discovered(p)
+    return {'pot': rules.add_pot(p, got), 'isNew': is_new}
+
+
+# ---- Bạn bè ----
+def relation(a, b) -> Relation | None:
+    return db.session.get(Relation, (a, b))
+
+
+def relate(p, other, kind):
+    if other.id == p.id:
+        raise Refused('Đây là tên của bạn')
+    row = relation(p.id, other.id)
+    if row:
+        row.kind = kind
+        return
+    n = db.session.scalar(select(func.count()).select_from(Relation).where(Relation.player_id == p.id))
+    if n >= MAX_RELATIONS:
+        raise Refused(f'Danh sách đã đủ {MAX_RELATIONS} người')
+    db.session.add(Relation(player_id=p.id, other_id=other.id, kind=kind))
+
+
+def befriend(p, a, now, rng, speed):
+    """Gửi hoặc nhận lời mời. Người đã chặn mình thì không thấy lời mời, và mình không biết là bị chặn."""
+    member(p)
+    relate(p, by_name(a['name']), 'friend')
+    return {}
+
+
+def unfriend(p, a, now, rng, speed):
+    o = by_name(a['name'])
+    pairs = tuple_(Relation.player_id, Relation.other_id).in_([(p.id, o.id), (o.id, p.id)])
+    db.session.execute(delete(Relation).where(pairs, Relation.kind == 'friend'))
+    return {}
+
+
+def block(p, a, now, rng, speed):
+    member(p)
+    o = by_name(a['name'])
+    relate(p, o, 'block')
+    db.session.execute(delete(Relation).where(Relation.player_id == o.id, Relation.other_id == p.id, Relation.kind == 'friend'))
+    return {}
+
+
+def unblock(p, a, now, rng, speed):
+    o = by_name(a['name'])
+    db.session.execute(delete(Relation).where(Relation.player_id == p.id, Relation.other_id == o.id, Relation.kind == 'block'))
+    return {}
+
+
+def report(p, a, now, rng, speed):
+    member(p)
+    o = by_name(a['name'])
+    if o.id == p.id:
+        raise Refused('Đây là tên của bạn')
+    if db.session.get(Report, (p.id, o.id)):
+        raise Refused('Bạn đã báo cáo người này rồi')
+    db.session.add(Report(player_id=p.id, other_id=o.id, name=o.name))
+    return {}
+
+
+def _text(v):
+    return isinstance(v, str) and 0 < len(v) <= 60 and '\0' not in v
+
+
+_CROP = rules._one_of(rules.CROPS)
+_BIG = lambda v: rules._int(v) and v < 2**31  # noqa: E731
+ACTIONS = {
+    'name': (set_name, {'name': _text}),
+    'share': (share, {'on': lambda v: isinstance(v, bool)}),
+    'list': (list_item, {'crop': _CROP, 'amount': _BIG, 'price': _BIG}),
+    'unlist': (unlist, {'id': rules._int}),
+    'purchase': (purchase, {'id': rules._int}),
+    'collect': (collect, {}),
+    'swap': (swap, {'pot': rules._int}),
+    'befriend': (befriend, {'name': _text}),
+    'unfriend': (unfriend, {'name': _text}),
+    'block': (block, {'name': _text}),
+    'unblock': (unblock, {'name': _text}),
+    'report': (report, {'name': _text}),
+}
+
+
+# ---- Các trang chỉ đọc ----
+def account_json(p: Player) -> dict:
+    return {'signedIn': bool(p.google_sub), 'name': p.name, 'code': p.share_code, 'swaps': max(0, SWAPS_PER_DAY - p.daily_swaps)}
+
+
+def news_json(p: Player) -> dict:
+    """Số để hiện chấm báo: tiền bán hàng chờ nhận và lời mời kết bạn."""
+    return {'sales': sum(map(income, db.session.scalars(sold(p)))), 'requests': len(incoming(p))}
+
+
+def _blocked(p: Player):
+    """Những người mình chặn hoặc đã chặn mình."""
+    return (select(Relation.other_id).where(Relation.player_id == p.id, Relation.kind == 'block')
+            .union(select(Relation.player_id).where(Relation.other_id == p.id, Relation.kind == 'block')))
+
+
+def board_json(p: Player) -> dict:
+    ranked = (Player.google_sub.is_not(None), Player.name.is_not(None))
+    keys = {'level': (Player.level, Player.xp), 'wealth': (Player.wealth,), 'pot': (Player.best_score,)}
+    out = {}
+    for k, cols in keys.items():
+        rows = db.session.scalars(select(Player).where(*ranked).order_by(*(c.desc() for c in cols), Player.created_at).limit(BOARD_SIZE)).all()
+        mine = None
+        if p.google_sub and p.name:
+            ahead = tuple_(*cols) > tuple_(*(getattr(p, c.key) for c in cols))
+            mine = db.session.scalar(select(func.count()).select_from(Player).where(*ranked, ahead)) + 1
+        out[k] = {'mine': mine, 'top': [{
+            'name': x.name, 'me': x.id == p.id, 'level': x.level, 'tiers': x.tiers, 'wealth': x.wealth,
+            'pot': x.best_pot, 'plus': x.best_score % 100, 'code': x.share_code,
+        } for x in rows]}
+    return out
+
+
+def listing_json(x: Listing, seller=None) -> dict:
+    return {'id': x.id, 'crop': x.crop, 'amount': x.amount, 'price': x.price, 'status': x.status, 'seller': seller}
+
+
+def market_json(p: Player, crop: str | None) -> dict:
+    q = (select(Listing, Player.name).join(Player, Player.id == Listing.seller_id)
+         .where(Listing.status == 'open', Listing.seller_id != p.id, Listing.seller_id.not_in(_blocked(p))))
+    if crop:
+        q = q.where(Listing.crop == crop)
+    offers = db.session.execute(q.order_by(Listing.price if crop else Listing.id.desc()).limit(40)).all()
+    mine = db.session.scalars(select(Listing).where(Listing.seller_id == p.id, Listing.status != 'closed').order_by(Listing.id)).all()
+    return {'offers': [listing_json(x, name) for x, name in offers], 'mine': [listing_json(x) for x in mine]}
+
+
+def incoming(p: Player):
+    """Người đã mời mình mà mình chưa trả lời; đã chặn thì không hiện."""
+    back = aliased(Relation)
+    return db.session.scalars(
+        select(Player).join(Relation, Relation.player_id == Player.id)
+        .outerjoin(back, (back.player_id == p.id) & (back.other_id == Player.id))
+        .where(Relation.other_id == p.id, Relation.kind == 'friend', back.player_id.is_(None)).order_by(Relation.at)).all()
+
+
+def is_friend(p: Player, o: Player) -> bool:
+    rows = (relation(p.id, o.id), relation(o.id, p.id))
+    return all(r is not None and r.kind == 'friend' for r in rows)
+
+
+def friends_json(p: Player) -> dict:
+    back = aliased(Relation)
+    rows = db.session.execute(
+        select(Player, Relation.kind, back.kind).join(Relation, Relation.other_id == Player.id)
+        .outerjoin(back, (back.player_id == Player.id) & (back.other_id == p.id))
+        .where(Relation.player_id == p.id).order_by(Player.level.desc())).all()
+
+    def card(x):
+        return {'name': x.name, 'level': x.level, 'tiers': x.tiers}
+    return {
+        'friends': [{**card(x), 'seen': int(x.last_seen_at.timestamp() * 1000)} for x, k, b in rows if k == b == 'friend'],
+        'sent': [card(x) for x, k, b in rows if k == 'friend' and b != 'friend'],
+        'incoming': [card(x) for x in incoming(p)],
+        'blocked': [card(x) for x, k, _ in rows if k == 'block'],
+    }
+
+
+def visit(me: Player | None, code: str | None, name: str | None) -> Player | None:
+    """Có link thì ai cũng xem được; không có link thì chỉ bạn bè xem được."""
+    if code:
+        return db.session.scalar(select(Player).where(Player.share_code == code))
+    if name and me:
+        o = db.session.scalar(select(Player).where(func.lower(Player.name) == func.lower(name)))
+        if o and is_friend(me, o):
+            return o
+    return None

@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { COMMON_POT_PRICE, CROPS, DECOR, POTS, TIERS, cropDef, potDef } from '../core/config';
+import { COMMON_POT_PRICE, CROPS, DECOR, POTS, SLOTS_PER_TIER, TIERS, cropDef, potDef } from '../core/config';
 import * as G from '../core/game';
 import { ONLINE, bus, store, useGame } from '../store';
+import { sfx, sound } from '../sound';
+import { AccountSettings } from './Account';
 import type { Sheet } from './App';
 import { Art, CropImg, PotCard, PotImg, RarityTag, act, duration, fmt, pct, useBusy, useNow } from './bits';
 import { toast } from './toast';
@@ -15,10 +17,12 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
   const pot = G.findPot(s, slot.pot);
 
   if (!pot) {
-    const free = s.pots.filter((p) => !G.isPlaced(s, p.id));
+    const free = s.pots.filter((p) => !G.isPlaced(s, p.id)).sort((a, b) => G.potBonus(b) - G.potBonus(a));
+    const holes = s.slots.filter((x) => x.pot === null).length;
     return free.length ? (
       <>
-        <p>Chọn chậu để đặt vào ô này.</p>
+        {holes > 1 && <button className="primary" disabled={busy} onClick={() => run(async () => { if (await act({ type: 'fill' })) close(); })}>Đặt chậu tốt nhất vào {Math.min(holes, free.length)} ô trống</button>}
+        <p>Hoặc chọn một chậu cho ô này.</p>
         <div className="grid">
           {free.map((p) => <PotCard key={p.id} pot={p} disabled={busy} onClick={() => run(() => act({ type: 'place', slot: ix, pot: p.id }))} />)}
         </div>
@@ -35,7 +39,7 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
   return (
     <>
       <div className="row">
-        <PotImg def={pot.def} size={64} />
+        <PotImg def={pot.def} plus={pot.plus} size={64} />
         <div className="grow">
           <b>{potDef(pot.def).name}{pot.plus ? ` +${pot.plus}` : ''}</b> <RarityTag def={pot.def} />
           <div className="muted">{pct(G.potBonus(pot))} cơ hội thu gấp đôi</div>
@@ -59,13 +63,13 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
       ) : (
         <>
           <ul className="list">
-            {CROPS.map((c) => {
+            {[...CROPS.filter((c) => G.cropUnlocked(s, c.id)).reverse(), ...CROPS.filter((c) => !G.cropUnlocked(s, c.id)).slice(0, 2)].map((c) => {
               const unlocked = G.cropUnlocked(s, c.id);
               const cost = G.seedCost(s, c.id);
               return (
                 <li key={c.id}>
                   <button className="crop" disabled={busy || !unlocked || s.gold < cost}
-                    onClick={() => run(async () => { if (await act({ type: 'plant', slots: [ix], crop: c.id })) { onPlant(c.id); close(); } })}>
+                    onClick={() => run(async () => { if (await act({ type: 'plant', slots: [ix], crop: c.id })) { sfx('plant'); onPlant(c.id); close(); } })}>
                     <span className="big">{unlocked ? <CropImg crop={c.id} /> : '🔒'}</span>
                     <span className="grow"><b>{c.name}</b>
                       <small>{unlocked ? `${duration(c.minutes * 60_000)} · bán ${fmt(c.price)} · ${c.xp} XP · ✨\u00a0${(c.dust * 100).toLocaleString('vi-VN')}%` : `Cần cấp ${c.level}, tầng ${c.tier}`}</small>
@@ -93,13 +97,13 @@ export function TierSheet({ close }: { close: () => void }) {
   return (
     <>
       <h3>Tầng {s.tiers + 1} · {t.name}</h3>
-      <p>Thêm 6 ô đặt chậu và cây mới: {crops.map((c) => c.name).join(', ')}.</p>
+      <p>Thêm {SLOTS_PER_TIER} ô đặt chậu{crops.length ? ` và cây mới: ${crops.map((c) => c.name).join(', ')}` : ''}.</p>
       <ul className="checks">
         <li>{okLevel ? '✅' : '⬜'} Cấp {t.level} (bạn đang cấp {s.level})</li>
         <li>{okGold ? '✅' : '⬜'} {fmt(t.gold)} Gold (bạn có {fmt(s.gold)})</li>
       </ul>
       <button className="primary" disabled={busy || !okLevel || !okGold}
-        onClick={() => run(async () => { if (await act({ type: 'tier' })) { toast(`Đã mở ${t.name}!`, 'good'); close(); } })}>
+        onClick={() => run(async () => { if (await act({ type: 'tier' })) { sfx('level'); toast(`Đã mở tầng ${s.tiers + 1}!`, 'good'); close(); } })}>
         Mở tầng
       </button>
     </>
@@ -113,7 +117,7 @@ export function BagSheet() {
   const [busy, run] = useBusy();
   const sell = (a: { type: 'sell'; crop: string; amount: number } | { type: 'sellAll' }) => run(async () => {
     const r = await act(a);
-    if (r) toast(`+${fmt(r.gold)} Gold`, 'good');
+    if (r) { sfx('coin'); toast(`+${fmt(r.gold)} Gold`, 'good'); }
   });
   const need: Record<string, number> = {};
   for (const o of s.orders) for (const i of o.items) need[i.crop] = (need[i.crop] ?? 0) + i.n;
@@ -139,6 +143,7 @@ export function ShopSheet({ close }: { close: () => void }) {
   const s = useGame();
   const [busy, run] = useBusy();
   const [tab, setTab] = useState<'pots' | 'decor'>('pots');
+  const buy = (def: string, n: number) => run(async () => { if (await act({ type: 'buy', def, n })) { sfx('coin'); toast(`Đã mua ${n > 1 ? `${n} ` : ''}${potDef(def).name}`, 'good'); } });
   const tabs = (
     <div className="seg">
       <button aria-pressed={tab === 'pots'} onClick={() => setTab('pots')}>Chậu</button>
@@ -181,9 +186,8 @@ export function ShopSheet({ close }: { close: () => void }) {
             <PotImg def={p.id} />
             <span className="grow"><b>{p.name}</b><small>Đang có {s.pots.filter((x) => x.def === p.id).length}</small></span>
             <button aria-label={`Mua ${p.name}`} disabled={busy || s.gold < COMMON_POT_PRICE}
-              onClick={() => run(async () => { if (await act({ type: 'buy', def: p.id })) toast(`Đã mua ${p.name}`, 'good'); })}>
-              🪙 {fmt(COMMON_POT_PRICE)}
-            </button>
+              onClick={() => buy(p.id, 1)}>🪙 {fmt(COMMON_POT_PRICE)}</button>
+            {s.gold >= COMMON_POT_PRICE * 10 && <button aria-label={`Mua 10 ${p.name}`} disabled={busy} onClick={() => buy(p.id, 10)}>×10</button>}
           </li>
         ))}
       </ul>
@@ -194,11 +198,12 @@ export function ShopSheet({ close }: { close: () => void }) {
 export function SettingsSheet({ close }: { close: () => void }) {
   const s = useGame();
   const [confirm, setConfirm] = useState(false);
+  const [, redraw] = useState(0);
   const [busy, run] = useBusy();
   const copy = async () => {
     const st = s.stats;
     const text = [
-      `Vườn Lưng Trời · báo cáo chơi thử M3 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
+      `Vườn Lưng Trời · báo cáo chơi thử M6 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
       `Thời gian từ lúc bắt đầu: ${Math.round((Date.now() - st.startedAt) / 60000)} phút (tốc độ hiện tại x${s.clock.speed})`,
       `Cấp ${s.level}, ${s.tiers} tầng, ${s.gold} Gold, ${s.dust} Bụi Mây`,
       `Thu hoạch ${st.harvests}, bán ${st.sold}, kiếm ${st.goldEarned} Gold`,
@@ -212,7 +217,10 @@ export function SettingsSheet({ close }: { close: () => void }) {
   return (
     <>
       {ONLINE ? (
-        <p className="muted">Vườn được lưu trên server (mã {store.player}). Hãy chơi bằng cùng một trình duyệt để mở lại đúng vườn này.</p>
+        <>
+          <AccountSettings />
+          <p className="muted">Mã vườn {store.player}.{!store.account.signedIn && ' Chưa đăng nhập thì chỉ mở lại được vườn này bằng đúng trình duyệt này.'}</p>
+        </>
       ) : <>
       <h3>Tốc độ thời gian</h3>
       <div className="seg">
@@ -224,10 +232,18 @@ export function SettingsSheet({ close }: { close: () => void }) {
       </div>
       <p className="muted">Chỉ có trong bản offline. Tiến trình được lưu trong trình duyệt này.</p>
       </>}
+      <h3>Âm thanh</h3>
+      <div className="row">
+        {([['fx', 'Hiệu ứng'], ['music', 'Nhạc nền']] as const).map(([k, name]) => (
+          <button key={k} className="grow" role="switch" aria-checked={sound.settings[k]} onClick={() => { sound.set({ [k]: !sound.settings[k] }); redraw((x) => x + 1); }}>
+            {sound.settings[k] ? '🔊' : '🔇'} {name}: {sound.settings[k] ? 'bật' : 'tắt'}
+          </button>
+        ))}
+      </div>
       <h3>Sau khi chơi</h3>
       <button onClick={copy}>Sao chép báo cáo chơi thử</button>
-      <h3>Chơi lại</h3>
-      {confirm
+      {!store.account.signedIn && <h3>Chơi lại</h3>}
+      {store.account.signedIn ? null : confirm
         ? <div className="row"><span className="grow">Xóa toàn bộ tiến trình?</span>
             <button onClick={() => setConfirm(false)}>Giữ lại</button>
             <button className="danger" disabled={busy} onClick={() => run(async () => {

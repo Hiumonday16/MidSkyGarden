@@ -1,42 +1,42 @@
 // Kiểm tra cân bằng dài hạn bằng người chơi ảo. Xem bảng số: npm run balance
 import { expect, it } from 'vitest';
-import { CROPS } from './config';
-import { PROFILES, report } from './sim';
+import { CROPS, POTS } from './config';
+import { PROFILES, simulate } from './sim';
 
-const [light, steady, heavy] = PROFILES.map((p) => report(p));
-/** Trồng cho mọi đơn, kể cả đơn không lời bằng cây dài. Người thật nằm đâu đó giữa hai kiểu. */
-const orderly = { ...report(PROFILES[1], 60, 5, { allOrders: true }), name: 'Đều, nhận mọi đơn' };
+const [light, steady, heavy] = [120, 120, 60].map((days, i) => simulate(PROFILES[i], days, 7));
 
 it('in bảng cân bằng', () => {
-  const albumFirst = { ...report(PROFILES[1], 60, 5, { saveForGoal: false }), name: 'Đều, làm bộ sưu tập trước' };
-  console.log([light, steady, heavy, albumFirst, orderly].map((r) => JSON.stringify(r)).join('\n'));
-  expect(albumFirst.goalA).toBeLessThanOrEqual(30);
+  [light, steady, heavy].forEach((r, i) => {
+    console.log(`${PROFILES[i].name}\n${[1, 3, 7, 14, 30, 60, 90, 120].filter((d) => r.at[d]).map((d) => `${d}: ${JSON.stringify(r.at[d])}`).join('\n')}`);
+    console.log('ngày mở tầng 2,3,5,10,15,20,25,30:', [2, 3, 5, 10, 15, 20, 25, 30].map((t) => r.tierDay[t]).join(' '));
+  });
 });
 
-it('người chơi đều đạt mục tiêu A trong 3–4 tuần, các nhóm khác không quá lệch', () => {
-  // Mục tiêu A: 3 tầng, bộ chậu cơ bản (Thường và Tốt), 3 chậu +7
-  expect(steady.goalA).toBeGreaterThanOrEqual(19);
-  expect(steady.goalA).toBeLessThanOrEqual(28);
-  expect(orderly.goalA).toBeGreaterThanOrEqual(19);
-  expect(orderly.goalA).toBeLessThanOrEqual(28);
-  expect(light.goalA).toBeLessThanOrEqual(42);
-  expect(heavy.goalA).toBeGreaterThanOrEqual(8); // 4 giờ mỗi ngày
+it('lên tầng đều tay: nhanh lúc đầu, chậm dần, không ai đứng yên', () => {
+  expect(steady.tierDay[2]).toBeLessThanOrEqual(5);
+  expect(steady.tierDay[3]).toBeGreaterThanOrEqual(6);
+  expect(steady.tierDay[3]).toBeLessThanOrEqual(12);
+  expect(steady.tierDay[5]).toBeLessThanOrEqual(30);
+  expect(steady.tierDay[10]).toBeGreaterThanOrEqual(50);
+  expect(steady.tierDay[10]).toBeLessThanOrEqual(100);
+  expect(light.at[120].tiers).toBeGreaterThanOrEqual(7);
+  expect(heavy.at[60].tiers).toBeLessThan(30); // còn rất xa tầng 100
 });
 
-it('sau mục tiêu A vẫn còn việc để làm', () => {
-  expect(steady.seven18).toBeGreaterThan(steady.goalA + 14);
-  expect(steady.left30).toBeLessThan(steady.in30 * 0.1); // Gold không bị ứ
+it('Gold không bị ứ, luôn còn chỗ để tiêu', () => {
+  for (const [r, d] of [[light, 120], [steady, 120], [heavy, 60]] as const) expect(r.at[d].gold).toBeLessThan(r.at[d].goldIn * 0.25);
+  expect(steady.at[60].album).toBeGreaterThanOrEqual(POTS.length - 1); // người chơi ảo đặt cả chậu hiếm vào vườn nên có thể thiếu mẫu cuối
 });
 
 it('Bụi Mây không lệch quá xa giữa người chơi ít và nhiều', () => {
-  expect(heavy.dust30 / light.dust30).toBeLessThan(5);
+  expect(heavy.at[30].dustIn / light.at[30].dustIn).toBeLessThan(10);
 });
 
-it('cà rốt không dẫn đầu mặt nào, cây dài lời hơn mỗi lần trồng', () => {
+it('cà rốt không dẫn đầu mặt nào; cây mở sau lời hơn cây cũ cùng thời lượng', () => {
   const [carrot, ...rest] = CROPS;
   for (const f of [(c: typeof carrot) => c.price - c.seed, (c: typeof carrot) => c.xp, (c: typeof carrot) => c.dust]) {
     const perHour = (c: typeof carrot) => (f(c) * 60) / c.minutes;
     expect(Math.max(...rest.map(perHour))).toBeGreaterThan(perHour(carrot));
   }
-  rest.forEach((c, i) => expect(c.price - c.seed).toBeGreaterThan(CROPS[i].price - CROPS[i].seed));
+  for (const a of CROPS) for (const b of CROPS) if (b.tier > a.tier && b.minutes >= a.minutes) expect(b.price - b.seed, `${b.id} so với ${a.id}`).toBeGreaterThan(a.price - a.seed);
 });

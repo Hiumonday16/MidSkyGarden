@@ -94,8 +94,8 @@ def test_fast_clock_is_consistent(app, client, monkeypatch):
 def test_same_key_runs_once(app, client):
     s = start(client)
     pid = give(app, s, gold=1000)
-    first = act(client, 'khoa-giong-nhau', type='buy', **{'def': 'clay'}).json
-    again = act(client, 'khoa-giong-nhau', type='buy', **{'def': 'clay'}).json
+    first = act(client, 'khoa-giong-nhau', type='buy', n=1, **{'def': 'clay'}).json
+    again = act(client, 'khoa-giong-nhau', type='buy', n=1, **{'def': 'clay'}).json
     assert first['result'] == again['result'] and again['state']['gold'] == 850
     assert len(again['state']['pots']) == len(s['pots']) + 1
     assert_ledger(app, pid)
@@ -115,7 +115,7 @@ def parallel(app, client, calls):
 
 def test_parallel_same_key(app, client):
     pid = give(app, start(client), gold=1000)
-    out = parallel(app, client, [{'key': 'cung-mot-lan-bam', 'type': 'buy', 'def': 'clay'}] * 8)
+    out = parallel(app, client, [{'key': 'cung-mot-lan-bam', 'type': 'buy', 'def': 'clay', 'n': 1}] * 8)
     assert all(r == out[0] for r in out)
     assert client.get('/api/state').json['state']['gold'] == 850
     assert_ledger(app, pid)
@@ -123,7 +123,7 @@ def test_parallel_same_key(app, client):
 
 def test_parallel_spend_never_overdraws(app, client):
     pid = give(app, start(client), gold=450)
-    out = parallel(app, client, [{'type': 'buy', 'def': 'clay'}] * 8)
+    out = parallel(app, client, [{'type': 'buy', 'def': 'clay', 'n': 1}] * 8)
     assert sum(r['ok'] for r in out) == 3
     assert client.get('/api/state').json['state']['gold'] == 0
     assert_ledger(app, pid)
@@ -145,11 +145,11 @@ def test_parallel_fuse_consumes_pair_once(app, client):
 def test_ledger_after_long_play(app, client):
     s = start(client)
     pid = give(app, s, gold=200_000, dust=500, level=12)
-    for a in [{'type': 'tier'}, {'type': 'tier'}, {'type': 'buy', 'def': 'pine'}, {'type': 'recycle', 'pot': s['pots'][-1]['id']},
-              {'type': 'plant', 'slots': list(range(18)), 'crop': 'moonflower'}, {'type': 'water', 'slots': [0]}] + [{'type': 'enhance', 'pot': s['pots'][0]['id']}] * 15:
+    for a in [{'type': 'tier'}, {'type': 'tier'}, {'type': 'buy', 'def': 'pine', 'n': 1}, {'type': 'recycle', 'pot': s['pots'][-1]['id']},
+              {'type': 'plant', 'slots': list(range(24)), 'crop': 'moonflower'}, {'type': 'water', 'slots': [0]}] + [{'type': 'enhance', 'pot': s['pots'][0]['id']}] * 15:
         act(client, **a)
     now = client.get('/api/state').json['state']
-    assert now['tiers'] == 3 and len(now['slots']) == 18 and now['pots'][0]['plus'] >= 3
+    assert now['tiers'] == 3 and len(now['slots']) == 24 and now['pots'][0]['plus'] >= 3
     assert_ledger(app, pid)
 
 
@@ -164,7 +164,7 @@ def stock(app, pid, items):
 
 def test_orders_and_quests(app, client):
     s = start(client)
-    pid = give(app, s, gold=1000)
+    pid = give(app, s, gold=3000)
     assert [o['place'] for o in s['orders']] == [0, 1, 2, 3]
     assert start(client)['orders'] == s['orders']  # mở lại game không đổi được đơn
     for o in s['orders'][1:]:
@@ -175,7 +175,7 @@ def test_orders_and_quests(app, client):
     assert r['result']['ok'] and r['state']['stats']['delivered'] == 3 and r['state']['daily']['claimed'] == ['deliver']
     assert act(client, type='claim', quest='deliver').json['result']['ok'] is False
     assert act(client, type='discard', order=s['orders'][0]['id']).json['result']['ok'] is True
-    assert act(client, type='decor', **{'def': 'rose'}).json['state']['decor'] == ['rose']
+    assert act(client, type='decor', **{'def': 'orange'}).json['state']['decor'] == ['orange']
     assert_ledger(app, pid)
 
 
@@ -196,7 +196,8 @@ def test_cannot_touch_others(app, client):
     theirs = start(other)
     pot = theirs['pots'][-1]['id']
     for a in [{'type': 'enhance', 'pot': pot}, {'type': 'recycle', 'pot': pot}, {'type': 'place', 'slot': 5, 'pot': pot},
-              {'type': 'fuse', 'a': mine['pots'][-1]['id'], 'b': pot}]:
+              {'type': 'fuse', 'a': mine['pots'][-1]['id'], 'b': pot}, {'type': 'forge', 'pot': mine['pots'][0]['id'], 'fodder': [pot]},
+              {'type': 'forge', 'pot': pot, 'fodder': [mine['pots'][-1]['id']]}, {'type': 'swap', 'pot': pot}]:
         assert act(client, **a).json['result'] == {'ok': False, 'error': 'Không tìm thấy chậu'}
     assert other.get('/api/state').json['state']['pots'] == theirs['pots']
 
@@ -204,7 +205,8 @@ def test_cannot_touch_others(app, client):
 @pytest.mark.parametrize('body', [
     0, [], 'x', {}, {'type': 'hack'}, {'type': ['plant']}, {'type': 'plant', 'slots': [], 'crop': 'carrot'}, {'type': 'plant', 'slots': [0], 'crop': 'vàng'},
     {'type': 'plant', 'slots': [True], 'crop': 'carrot'}, {'type': 'sell', 'crop': 'carrot', 'amount': 1.5}, {'type': 'sell', 'crop': 'carrot', 'amount': '9'},
-    {'type': 'enhance'}, {'type': 'enhance', 'pot': 2**80}, {'type': 'buy', 'def': {}}, {'type': 'harvest', 'slots': [0] * 101},
+    {'type': 'forge', 'pot': 1, 'fodder': 2}, {'type': 'list', 'crop': 'carrot', 'amount': 2**40, 'price': 4}, {'type': 'name', 'name': ''}, {'type': 'share', 'on': 1},
+    {'type': 'enhance'}, {'type': 'enhance', 'pot': 2**80}, {'type': 'buy', 'def': {}}, {'type': 'harvest', 'slots': [0] * 801},
     {'type': 'water', 'slot': 0}, {'type': 'decor', 'def': 'clay'}, {'type': 'claim', 'quest': 'x'}, {'type': 'deliver', 'order': '1'},
 ])
 def test_bad_input_is_rejected(client, body):

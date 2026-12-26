@@ -1,0 +1,29 @@
+// Hành động giữa nhiều người chơi, chỉ có ở bản online. Luật nằm ở server/app/social.py.
+import type { Pot, Result } from './game';
+
+export type SocialAction =
+  | { type: 'name'; name: string }
+  | { type: 'share'; on: boolean }
+  | { type: 'list'; crop: string; amount: number; price: number }
+  | { type: 'unlist'; id: number }
+  | { type: 'purchase'; id: number }
+  | { type: 'collect' }
+  | { type: 'swap'; pot: number }
+  | { type: 'befriend' | 'unfriend' | 'block' | 'unblock' | 'report'; name: string };
+
+interface Results { purchase: { crop: string; amount: number }; collect: { gold: number }; swap: { pot: Pot; isNew: boolean } }
+export type SocialResult<A extends SocialAction> = Result<A['type'] extends keyof Results ? Results[A['type']] : object>;
+
+/** Giá bày ở Sạp Mây so với bán nhanh, và phần người bán nhận được (phần trăm). */
+export const MARKET = { min: 70, max: 130, keep: 95, slots: 8 };
+export const priceRange = (base: number) => [Math.max(1, Math.ceil((base * MARKET.min) / 100)), Math.max(1, Math.floor((base * MARKET.max) / 100))] as const;
+
+export interface Account { signedIn: boolean; name: string | null; code: string | null; swaps: number }
+export interface News { sales: number; requests: number }
+export interface Listing { id: number; crop: string; amount: number; price: number; status: 'open' | 'sold'; seller: string | null }
+export interface Ranked { name: string; me: boolean; level: number; tiers: number; wealth: number; pot: string | null; plus: number; code: string | null }
+export interface Board { mine: number | null; top: Ranked[] }
+export type BoardKind = 'level' | 'wealth' | 'pot';
+export interface Neighbor { name: string; level: number; tiers: number; seen?: number }
+export interface Friends { friends: Neighbor[]; sent: Neighbor[]; incoming: Neighbor[]; blocked: Neighbor[] }
+export interface Brief { level: number; tiers: number; gold: number }

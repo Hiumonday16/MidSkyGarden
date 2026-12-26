@@ -13,9 +13,11 @@ export type Action =
   | { type: 'tier' }
   | { type: 'sell'; crop: string; amount: number }
   | { type: 'sellAll' }
-  | { type: 'buy'; def: string }
+  | { type: 'fill' }
+  | { type: 'buy'; def: string; n: number }
   | { type: 'lock'; pot: number }
   | { type: 'enhance'; pot: number }
+  | { type: 'forge'; pot: number; fodder: number[] }
   | { type: 'fuse'; a: number; b: number }
   | { type: 'recycle'; pot: number }
   | { type: 'decor'; def: string }
@@ -29,10 +31,10 @@ export interface Results {
   water: { watered: number[] }; place: object; take: object; tier: object; lock: object;
   sell: { gold: number }; sellAll: { gold: number };
   buy: { pot: Pot }; recycle: { dust: number };
-  enhance: { success: boolean; plus: number };
+  enhance: { success: boolean; plus: number }; forge: { success: boolean; plus: number }; fill: { placed: number };
   fuse: { pot: Pot; upgraded: boolean; isNew: boolean; refund: number };
   decor: object; discard: object;
-  deliver: { gold: number; dust: number; levelUps: number }; claim: { gold: number; dust: number };
+  deliver: { gold: number; dust: number; levelUps: number }; claim: { gold: number; dust: number; pot?: Pot };
 }
 export type ResultOf<A extends Action> = Result<Results[A['type']]>;
 
@@ -70,15 +72,17 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     case 'take': return G.removePot(s, a.slot);
     case 'tier': return G.unlockTier(s);
     case 'sell': return G.sell(s, a.crop, a.amount);
-    case 'buy': return G.buyPot(s, a.def);
+    case 'buy': return G.buyPot(s, a.def, a.n);
+    case 'fill': return G.fillSlots(s);
     case 'lock': return G.toggleLock(s, a.pot);
     case 'enhance': return G.enhance(s, a.pot, rng);
+    case 'forge': return G.forge(s, a.pot, a.fodder, rng);
     case 'fuse': return G.fuse(s, a.a, a.b, rng);
     case 'recycle': return G.recycle(s, a.pot);
     case 'decor': return G.buyDecor(s, a.def);
     case 'deliver': return G.deliver(s, a.order, now, rng);
     case 'discard': return G.discard(s, a.order, now, rng);
-    case 'claim': return G.claim(s, a.quest);
+    case 'claim': return G.claim(s, a.quest, rng);
   }
 }
 

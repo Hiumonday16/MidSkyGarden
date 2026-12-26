@@ -8,7 +8,7 @@ import pytest
 
 from app import rules
 from app.api import pot_json
-from app.models import Player
+from app.models import Player, Pot, Stack
 
 GOLDEN = json.loads((Path(__file__).parent / 'golden.json').read_text(encoding='utf-8'))
 
@@ -25,6 +25,9 @@ def test_matches_typescript(trace):
     with_ids(p, ids)
     for k, v in trace['boost'].items():
         setattr(p, k, v)
+    if trace['stock']:
+        for c in rules.CROPS:
+            p.stacks[c] = Stack(item=c, amount=trace['stock'])
     for i, step in enumerate(trace['log']):
         rolls = iter(step['rolls'])
         got = rules.apply(p, step['action'], step['now'], lambda: next(rolls))
@@ -43,22 +46,33 @@ def test_matches_typescript(trace):
         for s in f['slots']]
     assert [{'id': o.seq, 'place': o.place, 'items': o.items, 'gold': o.gold, 'xp': o.xp, 'dust': o.dust, 'at': o.arrives_ms}
             for o in rules.open_orders(p)] == f['orders']
-    assert {'day': p.daily_day, 'harvest': p.daily_harvest, 'deliver': p.daily_deliver, 'claimed': p.daily_claimed} == f['daily']
+    assert {'day': p.daily_day, 'harvest': p.daily_harvest, 'deliver': p.daily_deliver, 'enhance': p.daily_enhance, 'claimed': p.daily_claimed} == f['daily']
     assert {d.definition for d in p.decor} == set(f['decor'])
     st = f['stats']
     assert (p.harvests, p.sold, p.gold_earned, p.enhances, p.enhance_fails, p.fusions, p.recycles, p.delivered) == tuple(
         st[k] for k in ('harvests', 'sold', 'goldEarned', 'enhances', 'enhanceFails', 'fusions', 'recycles', 'delivered'))
 
 
-@pytest.mark.parametrize('plus,fails', [(3, 0), (4, 0), (5, 0), (6, 0), (6, 3)])
+@pytest.mark.parametrize('plus,fails', [(3, 0), (6, 0), (9, 0), (12, 2), (15, 0), (15, 9)])
 def test_published_rates(plus, fails):
     """100.000 lượt đập phải lệch không quá 1 điểm phần trăm so với tỷ lệ công bố."""
     p, rng, wins, n = rules.new_player(), random.Random(plus * 10 + fails), 0, 100_000
     pot = p.pots[0]
     pot.id = 1
     p.gold = p.dust = 10**12
-    rate = rules.B['enhance'][plus]['rate'] + fails * rules.B['pityStep']
+    rate = rules.B['enhance'][plus]['rate'] * (1 + fails * rules.B['pityStep'])
     for _ in range(n):
         pot.plus, pot.fails = plus, fails
         wins += rules.enhance(p, {'pot': 1}, 0, rng.random, 1)['success']
     assert abs(wins / n - rate) < 0.01
+
+
+@pytest.mark.parametrize('plus,fodder,rate', [(0, 1, 1), (1, 1, 150 / 163), (3, 2, 300 / 480), (6, 3, 450 / 2550)])
+def test_published_forge_rates(plus, fodder, rate):
+    p, rng, wins, n = rules.new_player(), random.Random(plus), 0, 20_000
+    for _ in range(n):
+        p.pots = [Pot(id=i, definition='clay', plus=0, fails=0, locked=False) for i in range(1, fodder + 2)]
+        p.pots[0].plus = plus
+        wins += rules.forge(p, {'pot': 1, 'fodder': list(range(2, fodder + 2))}, 0, rng.random, 1)['success']
+        assert len(rules.live(p)) == 1
+    assert abs(wins / n - rate) < 0.012

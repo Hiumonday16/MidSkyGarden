@@ -17,6 +17,7 @@ MAX_PLUS = len(B['enhance'])
 DECOR = {d['id']: d for d in B['decor']}
 QUESTS = {q['id']: q for q in B['quests']}
 O = B['orders']
+F = B['forge']
 SPECIAL = O['count']  # vị trí của đơn đặc biệt
 
 
@@ -61,7 +62,7 @@ def pot_bonus(pot: Pot) -> float:
 
 
 def enhance_rate(pot: Pot) -> float:
-    return min(1, B['enhance'][pot.plus]['rate'] + pot.fails * B['pityStep'])
+    return min(1, B['enhance'][pot.plus]['rate'] * (1 + pot.fails * B['pityStep']))
 
 
 def xp_to_next(level: int) -> int:
@@ -93,8 +94,8 @@ def pay(p: Player, gold: int) -> None:
 def new_player() -> Player:
     p = Player(gold=B['startGold'], dust=B['startDust'], level=1, xp=0, tiers=1, harvests=0, sold=0, gold_earned=0,
                enhances=0, enhance_fails=0, fusions=0, recycles=0, delivered=0, order_seq=0,
-               daily_day=0, daily_harvest=0, daily_deliver=0, daily_claimed=[])
-    starters = [x['id'] for x in B['pots'] if x['rarity'] == 0]
+               daily_day=0, daily_harvest=0, daily_deliver=0, daily_enhance=0, daily_claimed=[], daily_swaps=0)
+    starters = [x['id'] for x in B['pots'][:B['starterPots']]]
     for d in starters + B['startSpares']:
         add_pot(p, d)
     for i in range(B['slotsPerTier']):
@@ -204,6 +205,20 @@ def place(p, a, now, rng, speed):
     return {}
 
 
+def fill(p, a, now, rng, speed):
+    """Đặt chậu rảnh tốt nhất vào mọi ô trống."""
+    used = {s.pot.id for s in p.slots if s.pot is not None}
+    free = sorted((x for x in live(p) if not x.locked and x.id not in used), key=lambda x: (-pot_bonus(x), x.id))
+    placed = 0
+    for slot in p.slots:
+        if slot.pot is None and placed < len(free):
+            slot.pot = free[placed]
+            placed += 1
+    if not placed:
+        raise Refused('Không có ô trống hoặc chậu rảnh')
+    return {'placed': placed}
+
+
 def take(p, a, now, rng, speed):
     slot = slot_at(p, a['slot'])
     if slot is None or slot.pot is None:
@@ -256,7 +271,11 @@ def sell_all(p, a, now, rng, speed):
 def buy(p, a, now, rng, speed):
     if POTS[a['def']]['rarity'] != 0:
         raise Refused('Cửa hàng chỉ bán chậu Thường')
-    pay(p, B['commonPotPrice'])
+    if not 1 <= a['n'] <= 50:
+        raise Refused('Số lượng không hợp lệ')
+    pay(p, B['commonPotPrice'] * a['n'])
+    for _ in range(a['n'] - 1):
+        add_pot(p, a['def'])
     return {'pot': add_pot(p, a['def'])}
 
 
@@ -280,10 +299,48 @@ def enhance(p, a, now, rng, speed):
     p.gold -= cost['gold']
     p.dust -= cost['dust']
     p.enhances += 1
+    p.daily_enhance += 1
     if success:
         pot.plus, pot.fails = pot.plus + 1, 0
     else:
         pot.fails += 1
+        p.enhance_fails += 1
+    return {'success': success, 'plus': pot.plus}
+
+
+def forge_price(pot: Pot) -> int:
+    """Giá của một chậu khi dùng làm phôi."""
+    return F['price'][rarity(pot)] + sum(F['need'][:pot.plus]) * F['keepPct'] // 100
+
+
+def forge_rate(pot: Pot, fodder: list[Pot]) -> float:
+    need = F['need'][pot.plus] * F['rarityPct'][rarity(pot)]
+    return min(F['cap'][pot.plus], sum(map(forge_price, fodder)) * 100 / need)
+
+
+def forge(p, a, now, rng, speed):
+    """Đập bằng phôi: phôi luôn mất, trượt thì chậu chính giữ nguyên cấp."""
+    pot, ids = find_pot(p, a['pot']), a['fodder']
+    if pot.plus >= MAX_PLUS:
+        raise Refused('Chậu đã đạt cấp tối đa')
+    if not 1 <= len(ids) <= F['maxFodder']:
+        raise Refused(f"Bỏ vào từ 1 đến {F['maxFodder']} phôi")
+    if len({a['pot'], *ids}) != len(ids) + 1:
+        raise Refused('Mỗi chậu chỉ dùng được một lần')
+    fodder = []
+    for i in ids:
+        x = find_pot(p, i)
+        if not is_free(p, x):
+            raise Refused('Phôi đang đặt trong vườn hoặc đã khóa')
+        fodder.append(x)
+    success = rng() < forge_rate(pot, fodder)
+    for x in fodder:
+        consume(x)
+    p.enhances += 1
+    p.daily_enhance += 1
+    if success:
+        pot.plus, pot.fails = pot.plus + 1, 0
+    else:
         p.enhance_fails += 1
     return {'success': success, 'plus': pot.plus}
 
@@ -370,7 +427,8 @@ def make_order(p: Player, place: int, at: int, rng) -> None:
         size = next(x['max'] for x in O['sizes'] if c['minutes'] <= x['minutes'])
         most = min(O['max'], size + rank + (O['special']['extra'] if special else 0))
         n = O['min'] + math.floor(rng() * (most - O['min'] + 1))
-        items.append({'crop': c['id'], 'n': (n + 1) // 2 if len(crops) > 1 and not special else n})
+        grow = 1 + (p.tiers - 1) // O['growTiers']
+        items.append({'crop': c['id'], 'n': ((n + 1) // 2 if len(crops) > 1 and not special else n) * grow})
     pct = B['valueTiers'][rank]['pct'] + (O['special']['pct'] if special else 0)
     price = sum(CROPS[i['crop']]['price'] * i['n'] for i in items)
     xp = sum(CROPS[i['crop']]['xp'] * i['n'] for i in items)
@@ -391,7 +449,8 @@ def tick(p: Player, now: int, rng) -> None:
         if i not in places:
             make_order(p, i, now, rng)
     if p.daily_day != day_of(now):
-        p.daily_day, p.daily_harvest, p.daily_deliver, p.daily_claimed = day_of(now), 0, 0, []
+        p.daily_day, p.daily_harvest, p.daily_deliver, p.daily_enhance, p.daily_swaps = day_of(now), 0, 0, 0, 0
+        p.daily_claimed = []
         if SPECIAL not in places:
             make_order(p, SPECIAL, now, rng)
 
@@ -437,12 +496,16 @@ def claim(p, a, now, rng, speed):
     q = QUESTS[a['quest']]
     if q['id'] in p.daily_claimed:
         raise Refused('Đã nhận thưởng hôm nay')
-    if {'harvest': p.daily_harvest, 'deliver': p.daily_deliver}[q['id']] < q['goal']:
+    if {'harvest': p.daily_harvest, 'deliver': p.daily_deliver, 'enhance': p.daily_enhance}[q['id']] < q['goal']:
         raise Refused('Chưa hoàn thành nhiệm vụ')
     p.daily_claimed = [*p.daily_claimed, q['id']]
-    p.gold += q['gold']
+    gold = q['gold'] * p.tiers
+    p.gold += gold
     p.dust += q['dust']
-    return {'gold': q['gold'], 'dust': q['dust']}
+    if q['pot'] is None:
+        return {'gold': gold, 'dust': q['dust']}
+    pool = [x['id'] for x in B['pots'] if x['rarity'] == q['pot']]
+    return {'gold': gold, 'dust': q['dust'], 'pot': add_pot(p, pool[math.floor(rng() * len(pool))])}
 
 
 # ---- Kiểm tra dữ liệu gửi lên ----
@@ -451,7 +514,11 @@ def _int(v):
 
 
 def _slots(v):
-    return isinstance(v, list) and 0 < len(v) <= 100 and all(map(_int, v))
+    return isinstance(v, list) and 0 < len(v) <= B['slotsPerTier'] * len(B['tiers']) and all(map(_int, v))
+
+
+def _pots(v):
+    return isinstance(v, list) and len(v) <= 10 and all(map(_int, v))
 
 
 def _one_of(table):
@@ -467,9 +534,11 @@ ACTIONS = {
     'tier': (tier, {}),
     'sell': (sell, {'crop': _one_of(CROPS), 'amount': _int}),
     'sellAll': (sell_all, {}),
-    'buy': (buy, {'def': _one_of(POTS)}),
+    'buy': (buy, {'def': _one_of(POTS), 'n': _int}),
+    'fill': (fill, {}),
     'lock': (lock, {'pot': _int}),
     'enhance': (enhance, {'pot': _int}),
+    'forge': (forge, {'pot': _int, 'fodder': _pots}),
     'fuse': (fuse, {'a': _int, 'b': _int}),
     'recycle': (recycle, {'pot': _int}),
     'decor': (buy_decor, {'def': _one_of(DECOR)}),
@@ -479,22 +548,22 @@ ACTIONS = {
 }
 
 
-def check(action) -> str:
+def check(action, actions=ACTIONS) -> str:
     """Trả về tên hành động, hoặc báo BadRequest nếu thiếu hay sai kiểu trường nào."""
     name = action.get('type') if isinstance(action, dict) else None
-    if not isinstance(name, str) or name not in ACTIONS:
+    if not isinstance(name, str) or name not in actions:
         raise BadRequest('Hành động không tồn tại')
-    for field, valid in ACTIONS[name][1].items():
+    for field, valid in actions[name][1].items():
         if not valid(action.get(field)):
             raise BadRequest(f'Trường {field} không hợp lệ')
     return name
 
 
-def apply(p: Player, action: dict, now: int, rng, speed: int = 1) -> dict:
+def apply(p: Player, action: dict, now: int, rng, speed: int = 1, actions=ACTIONS) -> dict:
     """Chạy một hành động. Bị từ chối thì tài sản không thay đổi."""
-    name = check(action)
+    name = check(action, actions)
     tick(p, now, rng)
     try:
-        return {'ok': True, **ACTIONS[name][0](p, action, now, rng, speed)}
+        return {'ok': True, **actions[name][0](p, action, now, rng, speed)}
     except Refused as e:
         return {'ok': False, 'error': str(e)}

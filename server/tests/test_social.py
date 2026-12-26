@@ -1,0 +1,244 @@
+"""Tài khoản Google, Sạp Mây, đổi chậu mù, bạn bè, xếp hạng, link vườn."""
+import uuid
+
+import pytest
+from sqlalchemy import func, select
+
+from app import api, social
+from app.models import Listing, Player, Pot, Session, SwapPot, db
+from test_api import act, assert_ledger, give, parallel, start, stock
+
+
+@pytest.fixture(autouse=True)
+def fake_google(app, monkeypatch):
+    """Vé giả có dạng 'g:<mã>'. Bản thật do thư viện của Google kiểm tra chữ ký."""
+    def verify(credential):
+        if not credential.startswith('g:'):
+            raise ValueError('vé sai')
+        return credential[2:]
+    monkeypatch.setitem(app.config, 'GOOGLE_CLIENT_ID', 'test')
+    monkeypatch.setattr(api, 'verify_google', verify)
+
+
+def login(c, sub, **extra):
+    return c.post('/api/auth/google', json={'credential': f'g:{sub}', **extra})
+
+
+def member(app, name=None, **values):
+    c = app.test_client()
+    s = start(c)
+    login(c, uuid.uuid4().hex)
+    name = name or 'N' + uuid.uuid4().hex[:12]
+    assert act(c, type='name', name=name).json['result'] == {'ok': True}
+    return c, name, give(app, s, **values)
+
+
+def say(c, **a):
+    return act(c, **a).json['result']
+
+
+def test_first_login_keeps_guest_garden(app, client):
+    s, sub = start(client), uuid.uuid4().hex
+    old = client.get_cookie(api.COOKIE).value
+    act(client, type='plant', slots=[0], crop='carrot')
+    r = login(client, sub).json
+    assert r['account']['signedIn'] and [p['id'] for p in r['state']['pots']] == [p['id'] for p in s['pots']]
+    assert client.get_cookie(api.COOKIE).value != old
+    with app.app_context():  # phiên cũ không dùng được nữa
+        assert db.session.get(Session, api._hash(old)) is None
+    phone = app.test_client()  # máy khác thấy đúng vườn đó
+    assert login(phone, sub).json['state']['slots'][0]['plant']['crop'] == 'carrot'
+
+
+def test_login_asks_before_leaving_a_played_garden(app, client):
+    sub = uuid.uuid4().hex
+    mine = start(client)
+    login(client, sub)
+    other = app.test_client()
+    guest = start(other)
+    give(app, guest, harvests=5)
+    r = login(other, sub).json
+    assert set(r['choose']) == {'here', 'account'} and 'state' not in r
+    assert other.get('/api/state').json['state']['pots'][0]['id'] == guest['pots'][0]['id']  # chưa đổi gì
+    assert login(other, sub, switch=True).json['state']['pots'][0]['id'] == mine['pots'][0]['id']
+
+
+def test_other_google_account_gets_its_own_garden(client):
+    a = start(client)
+    login(client, uuid.uuid4().hex)
+    b = login(client, uuid.uuid4().hex).json['state']
+    assert a['pots'][0]['id'] != b['pots'][0]['id']
+
+
+def test_bad_tickets_and_logout(app, client):
+    s = start(client)
+    assert client.post('/api/auth/google', json={'credential': 'xấu'}).status_code == 403
+    assert client.post('/api/auth/google', json={}).status_code == 400
+    assert not client.get('/api/state').json['account']['signedIn']
+    login(client, uuid.uuid4().hex)
+    fresh = client.post('/api/auth/guest', json={'fresh': True}).json['state']
+    assert fresh['pots'][0]['id'] == s['pots'][0]['id']  # đã có tài khoản thì không bỏ vườn được
+    client.post('/api/auth/logout', json={})
+    assert client.get('/api/state').status_code == 401
+    app.config['GOOGLE_CLIENT_ID'] = ''
+    assert login(client, 'x').status_code == 400
+
+
+def test_real_verifier_rejects_garbage(app, monkeypatch):
+    monkeypatch.undo()
+    app.config['GOOGLE_CLIENT_ID'] = 'test'
+    try:
+        r = app.test_client().post('/api/auth/google', json={'credential': 'khong.phai.ve'})
+    finally:
+        app.config['GOOGLE_CLIENT_ID'] = ''
+    assert r.status_code == 403
+
+
+def test_names(app, client):
+    start(client)
+    assert 'Đăng nhập' in say(client, type='name', name='Mây')['error']
+    c, name, _ = member(app)
+    login(client, uuid.uuid4().hex)
+    for bad in ('ab', 'a' * 21, 'a<b>c', 'Admin 1', '   ', 'a_b_c'):
+        assert not say(client, type='name', name=bad)['ok']
+    assert say(client, type='name', name=name.upper())['error'] == 'Tên này đã có người dùng'
+    good = 'Vườn ' + uuid.uuid4().hex[:8]
+    assert say(client, type='name', name=f'  {good} ')['ok'] and client.get('/api/state').json['account']['name'] == good
+
+
+def test_market_moves_goods_and_money(app):
+    seller, name, sid = member(app)
+    buyer, _, bid = member(app, gold=1000)
+    stock(app, sid, [{'crop': 'pumpkin', 'n': 10}])
+    assert not say(seller, type='list', crop='pumpkin', amount=5, price=62)['ok']
+    assert not say(seller, type='list', crop='pumpkin', amount=5, price=118)['ok']
+    assert not say(seller, type='list', crop='pumpkin', amount=11, price=90)['ok']
+    assert say(seller, type='list', crop='pumpkin', amount=10, price=90)['ok']
+    assert seller.get('/api/state').json['state']['produce']['pumpkin'] == 0
+    x = seller.get('/api/market').json['mine'][0]
+    assert say(seller, type='purchase', id=x['id'])['error'] == 'Đây là hàng của bạn'
+    offers = buyer.get('/api/market?crop=pumpkin').json['offers']
+    assert any(o['id'] == x['id'] and o['seller'] == name for o in offers)
+    assert not say(buyer, type='unlist', id=x['id'])['ok']
+    out = parallel(app, buyer, [{'type': 'purchase', 'id': x['id']}] * 6)
+    assert sum(r['ok'] for r in out) == 1
+    s = buyer.get('/api/state').json['state']
+    assert (s['gold'], s['produce']['pumpkin']) == (100, 10)
+    assert not say(seller, type='unlist', id=x['id'])['ok']
+    assert seller.get('/api/state').json['news']['sales'] == 855
+    out = parallel(app, seller, [{'type': 'collect'}] * 6)
+    assert sum(r['ok'] for r in out) == 1
+    assert seller.get('/api/state').json['state']['gold'] == 200 + 855
+    assert_ledger(app, sid)
+    assert_ledger(app, bid)
+
+
+def test_market_two_buyers_one_item_and_cancel(app):
+    seller, _, sid = member(app)
+    a, b = member(app, gold=500)[0], member(app, gold=500)[0]
+    stock(app, sid, [{'crop': 'carrot', 'n': 20}])
+    for _ in range(2):
+        say(seller, type='list', crop='carrot', amount=10, price=4)
+    one, two = (x['id'] for x in seller.get('/api/market').json['mine'])
+    assert [say(c, type='purchase', id=one)['ok'] for c in (a, b)] == [True, False]
+    assert say(seller, type='unlist', id=two)['ok'] and not say(b, type='purchase', id=two)['ok']
+    assert seller.get('/api/state').json['state']['produce']['carrot'] == 10
+    with app.app_context():
+        assert db.session.get(Listing, two).status == 'closed'
+
+
+def test_market_limits(app, client):
+    start(client)
+    assert 'Đăng nhập' in say(client, type='list', crop='carrot', amount=1, price=4)['error']
+    c, _, pid = member(app)
+    stock(app, pid, [{'crop': 'carrot', 'n': 20}])
+    assert [say(c, type='list', crop='carrot', amount=1, price=4)['ok'] for _ in range(9)] == [True] * 8 + [False]
+    assert not say(c, type='list', crop='carrot', amount=0, price=4)['ok']
+
+
+def test_blind_swap(app, client):
+    s = start(client)
+    pid = give(app, s, gold=5000)
+    kinds = {p['id']: p['def'] for p in s['pots']}
+    spare = s['pots'][-1]['id']
+    assert not say(client, type='swap', pot=s['pots'][0]['id'])['ok']  # đang đặt trong vườn
+    r = say(client, type='swap', pot=spare)
+    assert r['ok'] and r['pot']['def'] != kinds[spare] and r['pot']['plus'] == 0
+    assert not say(client, type='swap', pot=spare)['ok']
+    assert say(client, type='swap', pot=r['pot']['id'])['ok']
+    last = say(client, type='buy', n=2, **{'def': 'clay'})['pot']['id']
+    assert client.get('/api/state').json['account']['swaps'] == 1
+    assert say(client, type='swap', pot=last)['ok']
+    assert say(client, type='swap', pot=last - 1)['error'] == 'Hôm nay đã đổi đủ 3 lần'
+    with app.app_context():
+        assert db.session.scalar(select(func.count()).select_from(SwapPot).where(SwapPot.giver_id == pid)) == 3
+        assert db.session.scalar(select(func.count()).select_from(Pot).where(Pot.player_id == pid, Pot.consumed_at.is_(None))) == len(s['pots']) + 2
+
+
+def test_friends(app):
+    (a, an, _), (b, bn, _) = member(app), member(app)
+    assert not say(a, type='befriend', name=an)['ok'] and not say(a, type='befriend', name='không có ai')['ok']
+    assert say(a, type='befriend', name=bn.lower())['ok']
+    assert [x['name'] for x in b.get('/api/friends').json['incoming']] == [an]
+    assert b.get('/api/state').json['news']['requests'] == 1
+    assert a.get(f'/api/garden?name={bn}').status_code == 404  # chưa là bạn
+    say(b, type='befriend', name=an)
+    assert [x['name'] for x in a.get('/api/friends').json['friends']] == [bn]
+    assert a.get(f'/api/garden?name={bn}').json['name'] == bn
+    assert say(b, type='block', name=an)['ok']
+    f = a.get('/api/friends').json
+    assert not f['friends'] and a.get(f'/api/garden?name={bn}').status_code == 404
+    say(a, type='befriend', name=bn)
+    assert b.get('/api/friends').json['incoming'] == []  # đã chặn thì không thấy lời mời
+    say(b, type='unblock', name=an)
+    assert [x['name'] for x in b.get('/api/friends').json['incoming']] == [an]
+    say(b, type='unfriend', name=an)
+    assert a.get('/api/friends').json['sent'] == []
+    assert say(a, type='report', name=bn)['ok'] and not say(a, type='report', name=bn)['ok']
+
+
+def test_blocked_seller_is_hidden(app):
+    (a, an, aid), (b, _, _) = member(app), member(app)
+    stock(app, aid, [{'crop': 'carrot', 'n': 1}])
+    say(a, type='list', crop='carrot', amount=1, price=3)
+
+    def seen():
+        return an in [o['seller'] for o in b.get('/api/market').json['offers']]
+    assert seen()
+    say(b, type='block', name=an)
+    assert not seen()
+
+
+def test_board(app, client):
+    start(client)
+    top, name, _ = member(app, level=900, gold=10**14)
+    second = member(app, level=899)[0]
+    say(top, type='water', slots=[0])  # một hành động bất kỳ để tính lại điểm
+    top.get('/api/state')
+    second.get('/api/state')
+    b = second.get('/api/board').json
+    assert b['level']['top'][0]['name'] == name and b['level']['mine'] == 2
+    assert b['wealth']['top'][0]['name'] == name and b['pot']['top']
+    assert client.get('/api/board').json['level']['mine'] is None  # khách không được xếp hạng
+    with app.app_context():
+        assert all(db.session.scalar(select(Player).where(Player.name == x['name'])).google_sub for x in b['level']['top'])
+
+
+def test_public_garden_shows_only_the_garden(app, client):
+    s = start(client)
+    act(client, type='plant', slots=[0], crop='carrot')
+    code = act(client, type='share', on=True).json['account']['code']
+    r = app.test_client().get(f'/api/garden?code={code}')
+    v = r.json['state']
+    assert v['slots'][0]['plant']['crop'] == 'carrot' and v['slots'][0]['pot'] == s['pots'][0]['id']
+    assert v['gold'] == v['dust'] == 0 and v['produce'] == {} and len(v['pots']) == 4  # chậu trong kho không lộ
+    assert set(r.json) == {'state', 'name', 'value'} and 'Set-Cookie' not in r.headers
+    act(client, type='share', on=False)
+    assert app.test_client().get(f'/api/garden?code={code}').status_code == 404
+    assert app.test_client().get('/api/garden').status_code == 404
+
+
+def test_price_range_is_never_empty():
+    for c in social.rules.CROPS:
+        low, high = social.price_range(c)
+        assert 0 < low <= social.rules.CROPS[c]['price'] <= high

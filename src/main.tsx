@@ -5,17 +5,19 @@ import { App } from './ui/App';
 import { Loading } from './ui/Loading';
 import { loadArt } from './game/art';
 import { startGarden } from './game/GardenScene';
-import { store } from './store';
+import { ONLINE, store } from './store';
 
 const root = createRoot(document.getElementById('ui')!);
+// Link vườn công khai dạng /?vuon=MÃ: chỉ xem, không tạo vườn mới cho khách ghé qua.
+const code = ONLINE ? new URLSearchParams(location.search).get('vuon') : null;
 for (;;) {
   root.render(<Loading />);
-  try { await Promise.all([store.start(), loadArt()]); break; } catch (e) {
-    await new Promise<void>((retry) => root.render(<Loading error={(e as Error).message} retry={retry} />));
+  try { await Promise.all([code ? store.visit({ code }) : store.start(), loadArt()]); break; } catch (e) {
+    await new Promise<void>((retry) => root.render(<Loading error={(e as Error).message} retry={retry} home={!!code} />));
   }
 }
 root.render(<App />);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) void store.refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !store.visiting) void store.refresh(); });
 
 // Phaser vẽ chữ lên canvas nên phải đợi font tải xong.
 await Promise.race([

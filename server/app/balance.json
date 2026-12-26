@@ -59,6 +59,126 @@
    "dust": 1,
    "level": 11,
    "tier": 3
+  },
+  {
+   "id": "tulip",
+   "minutes": 10,
+   "seed": 15,
+   "price": 42,
+   "xp": 24,
+   "dust": 0.08,
+   "level": 16,
+   "tier": 4
+  },
+  {
+   "id": "daisy",
+   "minutes": 30,
+   "seed": 30,
+   "price": 105,
+   "xp": 68,
+   "dust": 0.22,
+   "level": 21,
+   "tier": 5
+  },
+  {
+   "id": "lavender",
+   "minutes": 90,
+   "seed": 60,
+   "price": 230,
+   "xp": 150,
+   "dust": 0.6,
+   "level": 26,
+   "tier": 6
+  },
+  {
+   "id": "rose",
+   "minutes": 240,
+   "seed": 120,
+   "price": 470,
+   "xp": 310,
+   "dust": 1,
+   "level": 31,
+   "tier": 7
+  },
+  {
+   "id": "hydrangea",
+   "minutes": 480,
+   "seed": 180,
+   "price": 780,
+   "xp": 520,
+   "dust": 1,
+   "level": 36,
+   "tier": 8
+  },
+  {
+   "id": "lotus",
+   "minutes": 20,
+   "seed": 40,
+   "price": 120,
+   "xp": 70,
+   "dust": 0.16,
+   "level": 41,
+   "tier": 9
+  },
+  {
+   "id": "bush-violet",
+   "minutes": 60,
+   "seed": 90,
+   "price": 290,
+   "xp": 190,
+   "dust": 0.45,
+   "level": 51,
+   "tier": 12
+  },
+  {
+   "id": "bush-rose",
+   "minutes": 180,
+   "seed": 180,
+   "price": 660,
+   "xp": 430,
+   "dust": 1,
+   "level": 61,
+   "tier": 15
+  },
+  {
+   "id": "bush-meadow",
+   "minutes": 480,
+   "seed": 300,
+   "price": 1400,
+   "xp": 900,
+   "dust": 1,
+   "level": 76,
+   "tier": 20
+  },
+  {
+   "id": "bush-cosmos",
+   "minutes": 45,
+   "seed": 150,
+   "price": 460,
+   "xp": 290,
+   "dust": 0.4,
+   "level": 91,
+   "tier": 25
+  },
+  {
+   "id": "bush-hydrangea",
+   "minutes": 240,
+   "seed": 400,
+   "price": 1500,
+   "xp": 950,
+   "dust": 1,
+   "level": 106,
+   "tier": 30
+  },
+  {
+   "id": "bush-daisy",
+   "minutes": 600,
+   "seed": 700,
+   "price": 3000,
+   "xp": 1900,
+   "dust": 1,
+   "level": 136,
+   "tier": 40
   }
  ],
  "pots": [
@@ -79,6 +199,10 @@
    "rarity": 0
   },
   {
+   "id": "slate",
+   "rarity": 0
+  },
+  {
    "id": "indigo",
    "rarity": 1
   },
@@ -88,6 +212,10 @@
   },
   {
    "id": "peach",
+   "rarity": 1
+  },
+  {
+   "id": "wisteria",
    "rarity": 1
   },
   {
@@ -103,11 +231,19 @@
    "rarity": 2
   },
   {
+   "id": "jade",
+   "rarity": 2
+  },
+  {
    "id": "crescent",
    "rarity": 3
   },
   {
    "id": "rainbow",
+   "rarity": 3
+  },
+  {
+   "id": "ruby",
    "rarity": 3
   }
  ],
@@ -140,10 +276,398 @@
   },
   {
    "level": 11,
-   "gold": 40000
+   "gold": 15000
+  },
+  {
+   "level": 16,
+   "gold": 43000
+  },
+  {
+   "level": 21,
+   "gold": 92000
+  },
+  {
+   "level": 26,
+   "gold": 160000
+  },
+  {
+   "level": 31,
+   "gold": 260000
+  },
+  {
+   "level": 36,
+   "gold": 390000
+  },
+  {
+   "level": 41,
+   "gold": 560000
+  },
+  {
+   "level": 46,
+   "gold": 760000
+  },
+  {
+   "level": 51,
+   "gold": 1000000
+  },
+  {
+   "level": 55,
+   "gold": 1280000
+  },
+  {
+   "level": 59,
+   "gold": 1600000
+  },
+  {
+   "level": 63,
+   "gold": 1970000
+  },
+  {
+   "level": 67,
+   "gold": 2390000
+  },
+  {
+   "level": 71,
+   "gold": 2860000
+  },
+  {
+   "level": 75,
+   "gold": 3380000
+  },
+  {
+   "level": 79,
+   "gold": 3950000
+  },
+  {
+   "level": 83,
+   "gold": 4590000
+  },
+  {
+   "level": 87,
+   "gold": 5280000
+  },
+  {
+   "level": 91,
+   "gold": 6030000
+  },
+  {
+   "level": 94,
+   "gold": 6850000
+  },
+  {
+   "level": 97,
+   "gold": 7730000
+  },
+  {
+   "level": 100,
+   "gold": 8680000
+  },
+  {
+   "level": 103,
+   "gold": 9690000
+  },
+  {
+   "level": 106,
+   "gold": 10800000
+  },
+  {
+   "level": 109,
+   "gold": 11900000
+  },
+  {
+   "level": 112,
+   "gold": 13200000
+  },
+  {
+   "level": 115,
+   "gold": 14500000
+  },
+  {
+   "level": 118,
+   "gold": 15900000
+  },
+  {
+   "level": 121,
+   "gold": 17300000
+  },
+  {
+   "level": 124,
+   "gold": 18900000
+  },
+  {
+   "level": 127,
+   "gold": 20500000
+  },
+  {
+   "level": 130,
+   "gold": 22200000
+  },
+  {
+   "level": 133,
+   "gold": 24000000
+  },
+  {
+   "level": 136,
+   "gold": 25900000
+  },
+  {
+   "level": 139,
+   "gold": 27800000
+  },
+  {
+   "level": 142,
+   "gold": 29900000
+  },
+  {
+   "level": 145,
+   "gold": 32000000
+  },
+  {
+   "level": 148,
+   "gold": 34300000
+  },
+  {
+   "level": 151,
+   "gold": 36600000
+  },
+  {
+   "level": 154,
+   "gold": 39000000
+  },
+  {
+   "level": 157,
+   "gold": 41500000
+  },
+  {
+   "level": 160,
+   "gold": 44200000
+  },
+  {
+   "level": 163,
+   "gold": 46900000
+  },
+  {
+   "level": 166,
+   "gold": 49700000
+  },
+  {
+   "level": 169,
+   "gold": 52600000
+  },
+  {
+   "level": 172,
+   "gold": 55600000
+  },
+  {
+   "level": 175,
+   "gold": 58800000
+  },
+  {
+   "level": 178,
+   "gold": 62000000
+  },
+  {
+   "level": 181,
+   "gold": 65400000
+  },
+  {
+   "level": 184,
+   "gold": 68800000
+  },
+  {
+   "level": 187,
+   "gold": 72400000
+  },
+  {
+   "level": 190,
+   "gold": 76000000
+  },
+  {
+   "level": 193,
+   "gold": 79800000
+  },
+  {
+   "level": 196,
+   "gold": 83700000
+  },
+  {
+   "level": 199,
+   "gold": 87700000
+  },
+  {
+   "level": 202,
+   "gold": 91900000
+  },
+  {
+   "level": 205,
+   "gold": 96100000
+  },
+  {
+   "level": 208,
+   "gold": 100000000
+  },
+  {
+   "level": 211,
+   "gold": 105000000
+  },
+  {
+   "level": 214,
+   "gold": 110000000
+  },
+  {
+   "level": 217,
+   "gold": 114000000
+  },
+  {
+   "level": 220,
+   "gold": 119000000
+  },
+  {
+   "level": 223,
+   "gold": 124000000
+  },
+  {
+   "level": 226,
+   "gold": 129000000
+  },
+  {
+   "level": 229,
+   "gold": 135000000
+  },
+  {
+   "level": 232,
+   "gold": 140000000
+  },
+  {
+   "level": 235,
+   "gold": 145000000
+  },
+  {
+   "level": 238,
+   "gold": 151000000
+  },
+  {
+   "level": 241,
+   "gold": 157000000
+  },
+  {
+   "level": 244,
+   "gold": 163000000
+  },
+  {
+   "level": 247,
+   "gold": 169000000
+  },
+  {
+   "level": 250,
+   "gold": 175000000
+  },
+  {
+   "level": 253,
+   "gold": 181000000
+  },
+  {
+   "level": 256,
+   "gold": 188000000
+  },
+  {
+   "level": 259,
+   "gold": 194000000
+  },
+  {
+   "level": 262,
+   "gold": 201000000
+  },
+  {
+   "level": 265,
+   "gold": 208000000
+  },
+  {
+   "level": 268,
+   "gold": 215000000
+  },
+  {
+   "level": 271,
+   "gold": 222000000
+  },
+  {
+   "level": 274,
+   "gold": 229000000
+  },
+  {
+   "level": 277,
+   "gold": 237000000
+  },
+  {
+   "level": 280,
+   "gold": 244000000
+  },
+  {
+   "level": 283,
+   "gold": 252000000
+  },
+  {
+   "level": 286,
+   "gold": 260000000
+  },
+  {
+   "level": 289,
+   "gold": 268000000
+  },
+  {
+   "level": 292,
+   "gold": 276000000
+  },
+  {
+   "level": 295,
+   "gold": 284000000
+  },
+  {
+   "level": 298,
+   "gold": 293000000
+  },
+  {
+   "level": 301,
+   "gold": 301000000
+  },
+  {
+   "level": 304,
+   "gold": 310000000
+  },
+  {
+   "level": 307,
+   "gold": 319000000
+  },
+  {
+   "level": 310,
+   "gold": 328000000
+  },
+  {
+   "level": 313,
+   "gold": 337000000
+  },
+  {
+   "level": 316,
+   "gold": 347000000
+  },
+  {
+   "level": 319,
+   "gold": 356000000
+  },
+  {
+   "level": 322,
+   "gold": 366000000
+  },
+  {
+   "level": 325,
+   "gold": 376000000
+  },
+  {
+   "level": 328,
+   "gold": 386000000
   }
  ],
- "slotsPerTier": 6,
+ "slotsPerTier": 8,
  "enhance": [
   {
    "rate": 1,
@@ -157,32 +681,130 @@
   },
   {
    "rate": 1,
-   "gold": 250,
+   "gold": 200,
    "dust": 3
   },
   {
-   "rate": 0.8,
-   "gold": 800,
-   "dust": 5
+   "rate": 0.95,
+   "gold": 350,
+   "dust": 4
   },
   {
-   "rate": 0.6,
-   "gold": 2500,
+   "rate": 0.9,
+   "gold": 600,
+   "dust": 6
+  },
+  {
+   "rate": 0.8,
+   "gold": 900,
    "dust": 8
   },
   {
-   "rate": 0.45,
-   "gold": 6000,
-   "dust": 12
+   "rate": 0.7,
+   "gold": 1400,
+   "dust": 11
   },
   {
-   "rate": 0.3,
-   "gold": 12000,
-   "dust": 18
+   "rate": 0.6,
+   "gold": 2100,
+   "dust": 15
+  },
+  {
+   "rate": 0.5,
+   "gold": 3000,
+   "dust": 20
+  },
+  {
+   "rate": 0.42,
+   "gold": 4300,
+   "dust": 27
+  },
+  {
+   "rate": 0.35,
+   "gold": 6100,
+   "dust": 36
+  },
+  {
+   "rate": 0.28,
+   "gold": 8300,
+   "dust": 48
+  },
+  {
+   "rate": 0.22,
+   "gold": 11000,
+   "dust": 64
+  },
+  {
+   "rate": 0.17,
+   "gold": 14500,
+   "dust": 85
+  },
+  {
+   "rate": 0.12,
+   "gold": 18000,
+   "dust": 110
+  },
+  {
+   "rate": 0.08,
+   "gold": 22000,
+   "dust": 140
   }
  ],
- "pityStep": 0.1,
+ "pityStep": 0.25,
  "plusBonus": 0.05,
+ "forge": {
+  "maxFodder": 3,
+  "need": [
+   150,
+   163,
+   270,
+   480,
+   825,
+   1425,
+   2550,
+   4350,
+   7500,
+   12750,
+   21750,
+   36750,
+   63000,
+   106500,
+   180000,
+   300000
+  ],
+  "cap": [
+   1,
+   0.98,
+   0.96,
+   0.94,
+   0.92,
+   0.9,
+   0.86,
+   0.82,
+   0.78,
+   0.74,
+   0.7,
+   0.65,
+   0.6,
+   0.55,
+   0.5,
+   0.45
+  ],
+  "price": [
+   150,
+   400,
+   1250,
+   6000
+  ],
+  "rarityPct": [
+   100,
+   125,
+   150,
+   200
+  ],
+  "keepPct": 80
+ },
+ "starterPots": 4,
  "fuseFee": [
   100,
   500,
@@ -221,6 +843,7 @@
   ],
   "recentCrops": 4,
   "twoCropsRate": 0.4,
+  "growTiers": 4,
   "xpPct": 20,
   "special": {
    "extra": 2,
@@ -246,8 +869,16 @@
    "pct": 45
   },
   {
-   "value": 120000,
+   "value": 200000,
    "pct": 50
+  },
+  {
+   "value": 1000000,
+   "pct": 55
+  },
+  {
+   "value": 10000000,
+   "pct": 60
   }
  ],
  "potValues": [
@@ -258,39 +889,14 @@
  ],
  "decor": [
   {
-   "id": "rose",
-   "price": 500,
-   "tier": 1
-  },
-  {
-   "id": "violet",
-   "price": 1000,
-   "tier": 1
-  },
-  {
-   "id": "hydrangea",
-   "price": 2000,
-   "tier": 2
-  },
-  {
-   "id": "meadow",
-   "price": 4000,
-   "tier": 2
-  },
-  {
    "id": "orange",
-   "price": 7000,
-   "tier": 3
+   "price": 2000,
+   "tier": 1
   },
   {
    "id": "apple",
-   "price": 11000,
-   "tier": 3
-  },
-  {
-   "id": "daisy",
-   "price": 15000,
-   "tier": 3
+   "price": 8000,
+   "tier": 2
   },
   {
    "id": "sakura",
@@ -303,13 +909,22 @@
    "id": "harvest",
    "goal": 10,
    "gold": 50,
-   "dust": 2
+   "dust": 2,
+   "pot": null
   },
   {
    "id": "deliver",
    "goal": 3,
    "gold": 100,
-   "dust": 3
+   "dust": 3,
+   "pot": null
+  },
+  {
+   "id": "enhance",
+   "goal": 3,
+   "gold": 0,
+   "dust": 0,
+   "pot": 1
   }
  ],
  "dayOffsetHours": 7

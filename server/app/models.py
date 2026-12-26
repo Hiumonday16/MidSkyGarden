@@ -23,7 +23,8 @@ Time = Annotated[datetime, mapped_column(DateTime(timezone=True))]
 
 class Player(db.Model):
     __tablename__ = 'players'
-    __table_args__ = (CheckConstraint('gold >= 0', name='gold'), CheckConstraint('dust >= 0', name='dust'))
+    __table_args__ = (CheckConstraint('gold >= 0', name='gold'), CheckConstraint('dust >= 0', name='dust'),
+                      Index('uq_players_name', text('lower(name)'), unique=True))
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     created_at: Mapped[Time] = mapped_column(server_default=func.now())
     last_seen_at: Mapped[Time] = mapped_column(server_default=func.now())
@@ -46,6 +47,16 @@ class Player(db.Model):
     daily_harvest: Mapped[int] = mapped_column(default=0, server_default='0')
     daily_deliver: Mapped[int] = mapped_column(default=0, server_default='0')
     daily_claimed: Mapped[list] = mapped_column(JSONB, default=list, server_default='[]')
+    daily_enhance: Mapped[int] = mapped_column(default=0, server_default='0')
+    daily_swaps: Mapped[int] = mapped_column(default=0, server_default='0')
+    # Tài khoản. Chỉ giữ mã số Google cấp, không lưu Gmail. Khách chưa đăng nhập thì để trống.
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
+    name: Mapped[str | None] = mapped_column(String(20))
+    share_code: Mapped[str | None] = mapped_column(String(16), unique=True)  # có mã thì ai có link cũng xem được vườn
+    # Tính lại sau mỗi hành động để xếp hạng nhanh.
+    wealth: Mapped[int] = mapped_column(BigInteger, default=0, server_default='0')
+    best_score: Mapped[int] = mapped_column(default=0, server_default='0')  # độ hiếm * 100 + cấp
+    best_pot: Mapped[str | None] = mapped_column(String(32))
 
     # Chỉ nạp chậu còn dùng được. Chậu đã ghép hoặc tái chế vẫn nằm trong bảng để tra cứu.
     pots: Mapped[list['Pot']] = relationship(
@@ -61,7 +72,7 @@ class Player(db.Model):
 
 class Pot(db.Model):
     __tablename__ = 'pots'
-    __table_args__ = (CheckConstraint('plus BETWEEN 0 AND 7', name='plus'),)
+    __table_args__ = (CheckConstraint('plus BETWEEN 0 AND 16', name='plus'),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), index=True)
     definition: Mapped[str] = mapped_column(String(32))
@@ -156,3 +167,53 @@ class ActionRequest(db.Model):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     result: Mapped[dict] = mapped_column(JSONB)
     at: Mapped[Time] = mapped_column(server_default=func.now(), index=True)
+
+
+class Listing(db.Model):
+    """Hàng bày ở Sạp Mây. Nông sản rời kho ngay khi bày; tiền bán nằm ở đây tới khi người bán vào nhận."""
+    __tablename__ = 'listings'
+    __table_args__ = (
+        CheckConstraint("status IN ('open', 'sold', 'closed')", name='status'),
+        CheckConstraint('amount > 0 AND price > 0', name='positive'),
+        Index('ix_listings_open', 'crop', 'price', postgresql_where=text("status = 'open'")),
+        Index('ix_listings_seller', 'seller_id', 'status'),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    seller_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'))
+    buyer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('players.id'))
+    crop: Mapped[str] = mapped_column(String(32))
+    amount: Mapped[int]
+    price: Mapped[int] = mapped_column(BigInteger)  # giá mỗi quả
+    status: Mapped[str] = mapped_column(String(16), default='open')
+    created_at: Mapped[Time] = mapped_column(server_default=func.now())
+    sold_at: Mapped[Time | None]
+
+
+class SwapPot(db.Model):
+    """Chậu đang chờ trong hộp đổi chậu mù."""
+    __tablename__ = 'swap_pots'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    rarity: Mapped[int] = mapped_column(index=True)
+    definition: Mapped[str] = mapped_column(String(32))
+    giver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'))
+    given_at: Mapped[Time] = mapped_column(server_default=func.now())
+
+
+class Relation(db.Model):
+    """Hai người cùng có dòng 'friend' với nhau thì là bạn; mới một chiều thì là lời mời."""
+    __tablename__ = 'relations'
+    __table_args__ = (CheckConstraint("kind IN ('friend', 'block')", name='kind'),
+                      CheckConstraint('player_id <> other_id', name='self'))
+    player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True)
+    other_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True, index=True)
+    kind: Mapped[str] = mapped_column(String(8))
+    at: Mapped[Time] = mapped_column(server_default=func.now())
+
+
+class Report(db.Model):
+    """Báo cáo tên không phù hợp. Xem bằng lệnh `flask reports`."""
+    __tablename__ = 'reports'
+    player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True)
+    other_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True)
+    name: Mapped[str] = mapped_column(String(20))
+    at: Mapped[Time] = mapped_column(server_default=func.now())

@@ -1,8 +1,14 @@
 # Vườn Lưng Trời
 
-Game nông trại 2D trên web: trồng cây trong chậu, giao đơn hàng, đập chậu, ghép chậu, trang trí và leo tầng mây.
+Game nông trại 2D trên web: trồng cây trong chậu, giao đơn hàng, đập chậu, ghép chậu và leo 100 tầng mây cùng bạn bè.
 
-Đang ở mốc **M3 – đủ vòng lặp chơi**: đơn hàng, nhiệm vụ ngày, giá trị vườn, trang trí. Game có hai bản dùng chung giao diện:
+Chơi tại https://vuon-lung-troi.onrender.com (server miễn phí, lần mở đầu có thể chờ khoảng một phút).
+
+- 18 loại cây, 100 tầng mây, mỗi tầng 8 ô. Trời chuyển từ bình minh tới đêm trong 24 phút.
+- 16 mẫu chậu, 4 độ hiếm, 16 cấp. Nâng cấp bằng Gold và Bụi Mây, hoặc bằng phôi.
+- Đăng nhập Google để giữ vườn trên mọi máy; bảng xếp hạng, Sạp Mây, đổi chậu mù, bạn bè, link vườn công khai.
+
+Game có hai bản dùng chung giao diện:
 
 - **Online:** server Flask và PostgreSQL giữ vườn, tính giờ và quyết định mọi kết quả.
 - **Offline:** chạy hoàn toàn trong trình duyệt, để thử nhanh và chỉnh cân bằng.
@@ -24,7 +30,7 @@ Chạy `npm run build:online` rồi `npm run server` thì http://localhost:5000 
 ```
 npm test               # luật chơi và cân bằng
 npm run test:server    # luật trên server, API, gửi lặp, gửi cùng lúc
-npm run balance        # mô phỏng kinh tế 30 ngày
+npm run balance        # mô phỏng kinh tế 60–120 ngày
 npm run sync           # sau khi sửa config.ts hoặc luật chơi: cập nhật bảng số và ván mẫu cho server
 ```
 
@@ -42,8 +48,10 @@ Luật chơi có hai bản: TypeScript (offline, mô phỏng) và Python (server
 | `src/game/`, `src/ui/` | Khu vườn (Phaser 4) và các bảng (React) |
 | `src/assets/atlas.webp` | Toàn bộ hình của game trong một file, do `tools/cut_art.py` cắt từ hình gốc trong `image/` (không nằm trong git) |
 | `server/app/rules.py` | Luật chơi chạy thật trên server |
+| `server/app/social.py` | Phần nhiều người chơi: tên, Sạp Mây, đổi chậu mù, bạn bè, xếp hạng, xem vườn |
+| `src/sound.ts` | Nhạc nền và hiệu ứng âm thanh, tạo bằng Web Audio |
 | `server/app/models.py` | Các bảng dữ liệu và ràng buộc |
-| `server/app/api.py` | API, phiên khách, chống gửi lặp |
+| `server/app/api.py` | API, phiên khách, đăng nhập Google, chống gửi lặp |
 | `server/migrations/` | Thay đổi cấu trúc database (Alembic) |
 
 ## Đưa lên mạng
@@ -54,11 +62,33 @@ Luật chơi có hai bản: TypeScript (offline, mô phỏng) và Python (server
 | --- | --- |
 | `DATABASE_URL` | Địa chỉ PostgreSQL (bắt buộc, không ghi vào code) |
 | `GAME_SPEED` | Tốc độ thời gian, mặc định 1. Đổi khi đang có cây thì cây đã trồng vẫn giữ giờ chín cũ |
+| `GOOGLE_CLIENT_ID` | Mã OAuth của Google để bật đăng nhập. Để trống thì game chỉ có chế độ khách |
 | `PORT` | Cổng, nơi đặt server thường tự đặt |
 
 Xem tiến độ người chơi thử (đặt `DATABASE_URL` trước): `server\py.cmd -m flask --app app:create_app report`
 
-Trước khi mở cho người lạ: thêm đăng ký tài khoản, giới hạn số lần tạo vườn và sao lưu database.
+Các tên bị người chơi báo cáo: `server\py.cmd -m flask --app app:create_app reports`
+
+### Bật đăng nhập Google
+
+1. Vào https://console.cloud.google.com, tạo một project.
+2. Mở **Google Auth Platform**, điền tên game và email hỗ trợ, chọn đối tượng **External**, rồi bấm **Publish app**.
+3. Vào **Clients**, tạo client loại **Web application**. Ở **Authorized JavaScript origins** thêm địa chỉ web của game
+   (và `http://localhost`, `http://localhost:5000` nếu muốn thử trên máy). Không cần redirect URI hay client secret.
+4. Chép Client ID (kết thúc bằng `.apps.googleusercontent.com`) vào biến `GOOGLE_CLIENT_ID`.
+
+Server chỉ lưu mã số Google cấp cho mỗi người, không lưu Gmail.
+
+Trước khi mở cho người lạ: giới hạn số lần tạo vườn và sao lưu database.
+
+## Cân bằng
+
+- **Mở tầng:** tầng n cần khoảng 2.500 × (n−1)^2,6 Gold. Người chơi đều 3 lượt mỗi ngày mở tầng 3 sau khoảng 8 ngày, tầng 5 sau 18 ngày,
+  tầng 10 sau 2 tháng. Tầng 100 là mục tiêu rất dài hạn.
+- **Đập bằng Gold:** +1 đến +3 chắc chắn, giảm dần còn 8% ở +16. Mỗi lần trượt cộng thêm một phần tư tỷ lệ gốc.
+- **Đập bằng phôi:** tối đa 3 phôi, tỷ lệ = tổng giá trị phôi ÷ giá trị cần của cấp, có trần theo cấp (từ 100% xuống 45%).
+  Phôi +0 cho chậu +0 là 100%, cho chậu +1 là 92%. Phôi cùng cấp cùng độ hiếm luôn chạm trần. Chậu chính càng hiếm thì cần càng nhiều.
+- Trượt thì chậu luôn giữ nguyên cấp.
 
 ## Khác với plan 1.2
 
@@ -67,11 +97,14 @@ Trước khi mở cho người lạ: thêm đăng ký tài khoản, giới hạn
 - Tặng sẵn 2 chậu Đất Nung trong kho để ghép thử sớm.
 - Hạt giống tính tiền ngay khi trồng, không cần mua trước vào kho.
 - Hết Gold thì cà rốt miễn phí, để người chơi không bị kẹt.
-- Có sẵn 3 tầng mây.
+- Có 100 tầng mây, mỗi tầng 8 ô (plan: 3 tầng, 6 ô).
+- Chậu có 16 cấp (plan: 7) và 16 mẫu. Bốn mẫu Gốm Khói, Tử Đằng, Ngọc Lục, Hồng Ngọc đang dùng hình pha màu tạm.
+- Các bụi hoa là cây trồng, không còn là đồ trang trí.
+- Đăng nhập bằng Google thay cho email và mật khẩu.
 - Bắt đầu với 200 Gold. Cây chín nhanh hơn plan 25–50% (cà rốt 30 giây, hoa trăng 6 giờ), giá và tỷ lệ Bụi Mây chỉnh theo.
 - Giao đơn xong thì 5 phút sau có khách mới, bỏ đơn thì chờ 10 phút (plan: 15 phút).
 - Đơn chỉ hỏi 4 loại cây mở gần nhất. Cây càng lâu chín thì đơn cần càng ít.
-- Giá trị vườn có 5 mốc, khách trả cao hơn bán nhanh từ 30% đến 50%.
+- Giá trị vườn có 7 mốc, khách trả cao hơn bán nhanh từ 30% đến 60%. Cứ thêm 4 tầng thì đơn đặt nhiều thêm một lần nữa.
 - Mỗi món trang trí có chỗ cố định trong vườn, mua một lần.
 - Nhiệm vụ hướng dẫn là các dòng gợi ý trên màn hình, chưa có phần thưởng riêng.
 - Đập chậu, ghép chậu và tái chế đã chạy trên server, sớm hơn mốc M2.

@@ -6,7 +6,7 @@ from flask import Flask, send_from_directory
 from flask_migrate import Migrate
 from sqlalchemy import select
 
-from .models import Player, db
+from .models import Player, Report, db
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -26,6 +26,7 @@ def create_app(**config) -> Flask:
         SQLALCHEMY_ENGINE_OPTIONS={'pool_pre_ping': True},
         MAX_CONTENT_LENGTH=16 * 1024,
         GAME_SPEED=int(os.environ.get('GAME_SPEED', '1')),
+        GOOGLE_CLIENT_ID=os.environ.get('GOOGLE_CLIENT_ID', '').strip(),  # công khai, để trống thì ẩn nút đăng nhập
         # Mặc định bật; chỉ tắt khi chạy trên máy mình bằng http.
         SECURE_COOKIE=os.environ.get('SECURE_COOKIE', '1') != '0',
         DIST=os.environ.get('DIST_DIR', str(ROOT / 'dist-online')),
@@ -51,7 +52,7 @@ def create_app(**config) -> Flask:
     @app.after_request
     def headers(r):
         r.headers.setdefault('X-Content-Type-Options', 'nosniff')
-        r.headers.setdefault('Referrer-Policy', 'no-referrer')
+        r.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')  # nút Google cần biết tên miền
         r.headers.setdefault('X-Frame-Options', 'DENY')
         return r
 
@@ -63,5 +64,11 @@ def create_app(**config) -> Flask:
             best = max((x.plus for x in p.pots), default=0)
             click.echo(f'{str(p.id)[:6]}  {p.created_at:%d/%m %H:%M}  {p.last_seen_at:%d/%m %H:%M}  {p.level:>3} {p.tiers:>4} {p.gold:>7} '
                        f'{p.dust:>4} {p.harvests:>10} {p.delivered:>4} {p.enhances:>4} {p.fusions:>5} {len(p.found):>4}  +{best}')
+
+    @app.cli.command('reports')
+    def reports():
+        """Các tên bị người chơi báo cáo."""
+        for r in db.session.scalars(select(Report).order_by(Report.at.desc())):
+            click.echo(f'{r.at:%d/%m %H:%M}  {str(r.other_id)[:6]}  {r.name}')
 
     return app
