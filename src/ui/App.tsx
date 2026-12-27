@@ -139,6 +139,10 @@ function Garden() {
   useEffect(() => { document.title = ready.length ? `(${ready.length} cây chín) MidSkyGarden` : 'MidSkyGarden · Vườn Lưng Trời'; }, [ready.length]);
   const today = G.dayOf(now);
   useEffect(() => { if (today !== store.state.daily.day) void store.refresh(); }, [today]);
+  // Người làm vừa đi xong một vòng thì lấy lại vườn, để cây trên màn hình khớp với server. Chưa khớp thì 20 giây sau thử lại.
+  const { speed } = s.clock, round = s.extra.helpers.jobs.some((j) => !j.done && now >= j.at + HELP.round * 60_000 + 1000 * speed);
+  const beat = round ? Math.floor(now / (20_000 * speed)) : 0;
+  useEffect(() => { if (beat) void store.refresh(); }, [beat]);
   const crop = cropDef(lastCrop);
   const hint = guide(s);
   const go = (n: Sheet) => setSheet((cur) => (cur?.kind === n.kind ? null : n));
