@@ -22,6 +22,8 @@ it('server dùng đúng bảng số trong config.ts', async () => {
     mutants: C.MUTANTS.map(({ id, rate, times, beauty }) => ({ id, rate, times, beauty })), events: C.EVENTS,
     shop: C.SHOP, awnings: C.AWNINGS.map((x) => x.id), signs: C.SIGNS, hellos: C.HELLOS,
     achievements: C.ACHIEVEMENTS.map(({ id, goals, title }) => ({ id, goals, title })), achPrizes: C.ACH_PRIZES.map(prize), albumPot: C.ALBUM_POT,
+    featured: C.FEATURED, gemPot: C.GEM_POT, gemCrop: C.GEM_CROP, play: C.PLAY, journey: C.JOURNEY.map((c) => ({ tasks: c.tasks, prize: prize(c.prize) })),
+    helpers: C.HELPERS, help: C.HELP,
     newExtra: G.newExtra(),
   };
   for (const l of [2, 7, 30]) expect(C.xpToNext(l)).toBe(data.xpFactor * l * l);
@@ -59,17 +61,26 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
       () => ({ type: 'rack', ix: Math.floor(pick() * 4) }), () => ({ type: 'checkin' }), () => ({ type: 'achieve', id: one(C.ACHIEVEMENTS).id }), () => ({ type: 'gift' }),
       () => ({ type: 'stand', ix: Math.floor(pick() * 5), pot: pick() < 0.3 ? null : pot() }), () => ({ type: 'shelf', ix: Math.floor(pick() * 5), item: pick() < 0.3 ? null : item() }),
       () => ({ type: 'addStand' }), () => ({ type: 'greet' }), () => ({ type: 'greet' }), () => ({ type: 'stock', item: item(), amount: 1 }),
+      () => ({ type: 'gemPot', def: one(C.POTS).id }), () => ({ type: 'gemCrop', crop: one(C.CROPS).id }), () => ({ type: 'gemCrop', crop: one(G.nextCrops(s)).id }),
+      () => ({ type: 'play', score: Math.floor(pick() * 60) - 2 }), () => ({ type: 'chapter' }), () => ({ type: 'chapter' }), () => ({ type: 'dismiss', tier: Math.floor(pick() * 4) }), () => ({ type: 'buyHelper', who: one(C.HELPERS).id }),
+      ...Array(4).fill(() => { const h = one(C.HELPERS); return { type: 'hire', who: h.id, tier: Math.floor(pick() * (s.tiers + 1)), crop: h.plant && pick() < 0.95 ? one(C.CROPS.filter((c) => G.cropUnlocked(s, c.id) || pick() < 0.05)).id : null, seeds: h.plant || pick() < 0.05 ? Math.floor(pick() * 90) : 0 }; }) as (() => Action)[],
       () => ({ type: 'look', avatar: pick() < 0.5 ? `crop:${one(C.CROPS).id}` : `pot:${one(C.POTS).id}`, title: pick() < 0.7 ? one(G.titlesOf(s)) : one(C.ACHIEVEMENTS).title,
         awning: one(C.AWNINGS).id, sign: one(C.SIGNS), hello: pick() < 0.9 ? one(C.HELLOS) : 'Xin chào' }),
     ];
     const action = one(moves)();
     const rolls: number[] = [];
     const result = structuredClone(applyAction(s, action, now, () => { const v = roll(); rolls.push(v); return v; }));
-    return { now, action, rolls, result, after: [s.gold, s.dust, s.gems, s.level, s.xp, s.tiers, s.pots.length, s.orderSeq, G.gardenValue(s), G.beauty(s), s.extra.shop.till] };
+    return { now, action, rolls, result, after: [s.gold, s.dust, s.gems, s.level, s.xp, s.tiers, s.pots.length, s.orderSeq, G.gardenValue(s), G.beauty(s), s.extra.shop.till, s.extra.helpers.n] };
   });
   const { clock, version, nextPotId, ...final } = s;
   return { boost, stock, log, final };
 }
+
+/** Mọi loại hành động; thêm loại mới mà quên ghi ở đây thì TypeScript báo lỗi. */
+const KINDS: Record<Action['type'], 1> = {
+  plant: 1, harvest: 1, water: 1, place: 1, take: 1, tier: 1, stock: 1, stockAll: 1, wish: 1, fill: 1, buy: 1, lock: 1, enhance: 1, forge: 1, fuse: 1, recycle: 1, decor: 1, deliver: 1,
+  discard: 1, claim: 1, rack: 1, checkin: 1, achieve: 1, gift: 1, stand: 1, shelf: 1, addStand: 1, greet: 1, gemPot: 1, gemCrop: 1, play: 1, chapter: 1, hire: 1, dismiss: 1, buyHelper: 1, look: 1,
+};
 
 it('ván mẫu cho server chơi lại', async () => {
   const traces = [
@@ -78,7 +89,8 @@ it('ván mẫu cho server chơi lại', async () => {
     trace(3, 1200, { gold: 90_000, dust: 400, gems: 400, level: 6 }, 40),
   ];
   const seen = new Set(traces.flatMap((t) => t.log.filter((l) => l.result.ok).map((l) => l.action.type)));
-  expect(seen.size).toBe(29); // hành động nào cũng có lần thành công
+  const all = Object.keys(KINDS);
+  expect(all.filter((k) => !seen.has(k as Action['type']))).toEqual([]); // hành động nào cũng có lần thành công
   const text = '[\n' + traces.map((t) => `{"boost":${JSON.stringify(t.boost)},"stock":${t.stock},"final":${JSON.stringify(t.final)},"log":[\n${t.log.map((l) => JSON.stringify(l)).join(',\n')}\n]}`).join(',\n') + '\n]\n';
   await expect(text).toMatchFileSnapshot('../../server/tests/golden.json');
 });

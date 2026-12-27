@@ -26,6 +26,8 @@ def pot_json(p: Pot) -> dict:
 def extra_json(p: Player, at) -> dict:
     x = rules.with_defaults(p.extra)
     x['shop']['since'] = at(x['shop']['since']) if x['shop']['since'] else 0
+    for j in x['helpers']['jobs']:
+        j['at'], j['until'] = at(j['at']), at(j['until'])
     return x
 
 
@@ -84,7 +86,10 @@ def _reply(p: Player, **extra):
 
 def _enter(p: Player):
     """Mở vườn đã có."""
+    before = p.gold
     rules.tick(p, now_ms(), _rng, current_app.config['GAME_SPEED'])
+    if p.gold != before:  # người làm vườn hết ca, tiền hạt giống thừa trả lại
+        db.session.add(Ledger(player_id=p.id, reason='seeds-back', gold=p.gold - before, dust=0, gems=0))
     social.score(p)
     p.last_seen_at = datetime.now(timezone.utc)
     old = datetime.now(timezone.utc) - timedelta(days=1)
@@ -261,6 +266,7 @@ def garden():
     x, blank = s['extra'], rules.with_defaults(None)
     blank['shop'] |= {k: x['shop'][k] for k in ('goods', 'stands', 'shelves', 'served', 'awning', 'sign', 'hello')}
     blank['look'] = x['look']
+    blank['helpers']['jobs'] = [{**j, 'got': {}, 'seeds': 0} for j in x['helpers']['jobs'] if not j['done']]
     placed = {v['pot'] for v in s['slots']} | set(x['shop']['stands'])
     s |= {'gold': 0, 'dust': 0, 'gems': 0, 'xp': 0, 'produce': {}, 'orders': [], 'discovered': [], 'extra': blank,
           'pots': [{**x, 'fails': 0, 'locked': False} for x in s['pots'] if x['id'] in placed]}
@@ -291,7 +297,7 @@ def action():
     db.session.flush()  # chậu mới có id sau bước này
     if isinstance(result.get('pot'), Pot):
         result['pot'] = pot_json(result['pot'])
-    if name == 'wish' and result['ok']:
+    if name in ('wish', 'redeem') and result['ok']:
         result['pots'] = [pot_json(x) for x in result['pots']]
     gold, dust, gems = (new - old for new, old in zip((p.gold, p.dust, p.gems), before))
     if gold or dust or gems:

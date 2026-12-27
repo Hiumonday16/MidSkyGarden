@@ -1,10 +1,10 @@
 // Người chơi ảo để đo cân bằng. Không có trong bản phát hành.
 // Các con số chọn sao cho mỗi nhóm luôn còn việc để làm và Gold không bị ứ.
-import { ACHIEVEMENTS, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, MAX_PLUS, POTS, cropDef, potDef } from './config';
+import { ACHIEVEMENTS, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, HELP, MAX_PLUS, POTS, cropDef, helperDef, potDef } from './config';
 import * as G from './game';
 
 const MIN = 60_000;
-export interface Profile { name: string; /** Phút nghỉ sau mỗi lượt chơi. */ gaps: number[]; /** Phút chơi mỗi lượt. */ active: number }
+export interface Profile { name: string; /** Phút nghỉ sau mỗi lượt chơi. */ gaps: number[]; /** Phút chơi mỗi lượt. */ active: number; /** Có thuê người làm trước khi nghỉ hay không. */ helpers?: string[] }
 export const PROFILES: Profile[] = [
   { name: 'Ít (2 x 5 phút)', gaps: [660, 770], active: 5 },
   { name: 'Đều (3 x 8 phút)', gaps: [300, 360, 756], active: 8 },
@@ -15,7 +15,7 @@ function lcg(seed: number) { return () => (seed = (seed * 1664525 + 1013904223) 
 
 export interface Day { tiers: number; level: number; gold: number; goldIn: number; dustIn: number; best: number; avgPlus: number; album: number; delivered: number; /** Phần thu từ quầy hàng. */ tips: number; /** Tiền hàng còn nằm trên quầy lúc hết ngày. */ stocked: number; gems: number }
 
-export function simulate({ gaps, active }: Profile, days: number, seed: number) {
+export function simulate({ gaps, active, helpers = [] }: Profile, days: number, seed: number) {
   const rng = lcg(seed);
   const s = G.newGame(0);
   let now = 0, day = 1, goldIn = 0, dustIn = 0, counted = 0, budget = 0, tips = 0;
@@ -81,11 +81,27 @@ export function simulate({ gaps, active }: Profile, days: number, seed: number) 
     });
   };
 
+  const hire = () => {
+    for (const j of [...s.extra.helpers.jobs]) if (j.done) G.dismiss(s, j.tier);
+    const used = new Set(s.extra.helpers.jobs.map((j) => j.tier));
+    for (const who of helpers) {
+      const h = helperDef(who), tier = Array.from({ length: s.tiers }, (_, i) => i).find((t) => !used.has(t)), n = G.roundsOf(who);
+      if (tier === undefined || G.helperRoom(s) <= used.size) return;
+      if (h.gems && !s.extra.helpers.owned.includes(who)) s.extra.helpers.owned.push(who);
+      const per = (c: (typeof CROPS)[number]) => (c.price - c.seed) / Math.ceil(c.minutes / HELP.round);
+      const crop = h.plant ? CROPS.filter((c) => G.cropUnlocked(s, c.id)).sort((a, b) => per(b) - per(a))[0] : null;
+      const seeds = crop ? 8 * Math.floor((n - 1) / Math.ceil(crop.minutes / HELP.round) + 1) : 0;
+      if (h.pick && !h.plant) s.slots.slice(tier * 8, tier * 8 + 8).forEach((x) => { if (x.plant && x.plant.readyAt > now + h.hours * 60 * MIN) used.add(-1); });
+      if (G.hire(s, who, tier, crop?.id ?? null, seeds, now, rng).ok) used.add(tier);
+    }
+  };
+
   const at: Record<number, Day> = {}, tierDay: number[] = [0, 1];
   for (; day <= days; day++) {
     for (const gap of gaps) {
       for (let m = 0; m < active; m++, now += MIN) { collect(); if (m % 5 === 0) spend(); plant(active - m, true); }
       collect(); spend(); plant(gap, false);
+      if (helpers.length) hire();
       now += gap * MIN;
     }
     while (tierDay.length <= s.tiers) tierDay.push(day);

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { COMMON_POT_PRICE, DAY_OFFSET_HOURS, RACK_PRICE, RARITIES, STARS, STAR_CUT, CROPS, DECOR, POTS, SLOTS_PER_TIER, TIERS, cropDef, potDef } from '../core/config';
+import { useEffect, useState } from 'react';
+import { COMMON_POT_PRICE, GEM_POT, DAY_OFFSET_HOURS, RACK_PRICE, RARITIES, STARS, STAR_CUT, CROPS, DECOR, POTS, SLOTS_PER_TIER, TIERS, cropDef, potDef } from '../core/config';
 import * as G from '../core/game';
 import { ONLINE, bus, store, useGame } from '../store';
 import { sfx, sound } from '../sound';
@@ -64,16 +64,23 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
       ) : (
         <>
           <ul className="list">
-            {[...CROPS.filter((c) => G.cropUnlocked(s, c.id)).reverse(), ...CROPS.filter((c) => !G.cropUnlocked(s, c.id)).slice(0, 2)].map((c) => {
+            {[...CROPS.filter((c) => G.cropUnlocked(s, c.id)).reverse(), ...G.nextCrops(s)].map((c) => {
               const unlocked = G.cropUnlocked(s, c.id);
               const cost = G.seedCost(s, c.id), stars = G.stars(s, c.id);
+              if (!unlocked) return (
+                <li key={c.id} className="crop locked">
+                  <span className="big"><CropImg crop={c.id} /></span>
+                  <span className="grow"><b>{c.name}</b><small>Mở ở cấp {c.level}, tầng {c.tier}. {duration(G.growMs(s, c.id))}, bán {fmt(c.price)}</small></span>
+                  <GemBuy price={G.gemCropPrice(c.id)} label={`Mở sớm ${c.name}`} onBuy={async () => { if (await act({ type: 'gemCrop', crop: c.id })) { sfx('level'); toast(`Đã mở khóa ${c.name}`, 'good'); } }}>Mở sớm</GemBuy>
+                </li>
+              );
               return (
                 <li key={c.id}>
-                  <button className="crop" disabled={busy || !unlocked || s.gold < cost}
+                  <button className="crop" disabled={busy || s.gold < cost}
                     onClick={() => run(async () => { if (await act({ type: 'plant', slots: [ix], crop: c.id })) { sfx('plant'); onPlant(c.id); close(); } })}>
-                    <span className="big">{unlocked ? <CropImg crop={c.id} /> : '🔒'}</span>
+                    <span className="big"><CropImg crop={c.id} /></span>
                     <span className="grow"><b>{c.name}</b>{stars > 0 && <span className="stars" aria-label={`${stars} sao thành thạo`}>{'★'.repeat(stars)}</span>}
-                      <small>{unlocked ? `${duration(G.growMs(s, c.id))} · bán ${fmt(c.price)} · ${c.xp} XP · ✨\u00a0${(c.dust * 100).toLocaleString('vi-VN')}%` : `Cần cấp ${c.level}, tầng ${c.tier}`}</small>
+                      <small>{`${duration(G.growMs(s, c.id))} · bán ${fmt(c.price)} · ${c.xp} XP · ✨\u00a0${(c.dust * 100).toLocaleString('vi-VN')}%`}</small>
                     </span>
                     <span>{cost ? `🪙 ${fmt(cost)}` : 'Miễn phí'}</span>
                   </button>
@@ -85,6 +92,20 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
         </>
       )}
     </>
+  );
+}
+
+/** Nút mua bằng Kim Cương, bấm hai lần mới mua để không tiêu nhầm. */
+export function GemBuy({ price, label, onBuy, children }: { price: number; label: string; onBuy: () => Promise<unknown>; children?: React.ReactNode }) {
+  const s = useGame();
+  const [sure, setSure] = useState(false);
+  const [busy, run] = useBusy();
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
+  return (
+    <button className={`gems ${sure ? 'sure' : ''}`} aria-label={`${label}, ${fmt(price)} Kim Cương`} disabled={busy || s.gems < price}
+      onClick={() => (sure ? run(async () => { await onBuy(); setSure(false); }) : setSure(true))}>
+      {sure ? 'Mua thật?' : children}<span>💎 {fmt(price)}</span>
+    </button>
   );
 }
 
@@ -132,12 +153,13 @@ export function BagSheet({ openStall }: { openStall: () => void }) {
 export function ShopSheet({ close }: { close: () => void }) {
   const s = useGame();
   const [busy, run] = useBusy();
-  const [tab, setTab] = useState<'pots' | 'decor'>('pots');
+  const [tab, setTab] = useState<'pots' | 'gems' | 'decor'>('pots');
   const now = useNow(1000);
   const buy = (def: string, n: number) => run(async () => { if (await act({ type: 'buy', def, n })) { sfx('coin'); toast(`Đã mua ${n > 1 ? `${n} ` : ''}${potDef(def).name}`, 'good'); } });
   const tabs = (
     <div className="seg">
       <button aria-pressed={tab === 'pots'} onClick={() => setTab('pots')}>Chậu</button>
+      <button aria-pressed={tab === 'gems'} onClick={() => setTab('gems')}>💎 Kim Cương</button>
       <button aria-pressed={tab === 'decor'} onClick={() => setTab('decor')}>Trang trí</button>
     </div>
   );
@@ -165,6 +187,27 @@ export function ShopSheet({ close }: { close: () => void }) {
           );
         })}
       </ul>
+    </>
+  );
+  if (tab === 'gems') return (
+    <>
+      {tabs}
+      <div className="row"><p className="grow">Chọn đúng mẫu chậu bạn thích.</p><b>💎 {fmt(s.gems)}</b></div>
+      {GEM_POT.map((price, r) => ({ price, r })).reverse().map(({ price, r }) => (
+        <div key={r} className="shelfline">
+          <h3>{RARITIES[r].name}</h3>
+          <div className="rack">
+            {POTS.filter((p) => p.rarity === r).map((p) => (
+              <div key={p.id} className="pot-card" style={{ '--rarity': RARITIES[r].color } as React.CSSProperties}>
+                {!s.discovered.includes(p.id) && <i className="new">Mới</i>}
+                <PotImg def={p.id} size={72} /><span className="pot-name">{p.name}</span>
+                <GemBuy price={price} label={`Mua ${p.name}`} onBuy={async () => { if (await act({ type: 'gemPot', def: p.id })) { sfx('coin'); toast(`Đã mua ${p.name}`, 'good'); } }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      <small>Chậu Thần Thoại chỉ có từ ước nguyện, ghép chậu và thành tích. Muốn mở sớm một loại cây thì chạm vào ô trống rồi chọn cây có nút 💎.</small>
     </>
   );
   const midnight = (G.dayOf(now) + 1) * 86_400_000 - DAY_OFFSET_HOURS * 3_600_000;
@@ -209,7 +252,7 @@ export function SettingsSheet({ close }: { close: () => void }) {
   const copy = async () => {
     const st = s.stats;
     const text = [
-      `MidSkyGarden · báo cáo chơi thử M9 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
+      `MidSkyGarden · báo cáo chơi thử M11 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
       `Thời gian từ lúc bắt đầu: ${Math.round((Date.now() - st.startedAt) / 60000)} phút (tốc độ hiện tại x${s.clock.speed})`,
       `Cấp ${s.level}, ${s.tiers} tầng, ${s.gold} Gold, ${s.dust} Bụi Mây`,
       `Thu hoạch ${st.harvests}, bán ${st.sold}, kiếm ${st.goldEarned} Gold`,

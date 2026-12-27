@@ -225,6 +225,14 @@ class Heart(db.Model):
     taken: Mapped[bool] = mapped_column(default=False)
 
 
+class Redemption(db.Model):
+    """Mã quà đã nhận, mỗi vườn mỗi mã một lần. `code` là mã băm."""
+    __tablename__ = 'redemptions'
+    player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True)
+    code: Mapped[str] = mapped_column(String(32), primary_key=True, index=True)
+    at: Mapped[Time] = mapped_column(server_default=func.now())
+
+
 class Report(db.Model):
     """Báo cáo tên không phù hợp. Xem bằng lệnh `flask reports`."""
     __tablename__ = 'reports'

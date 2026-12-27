@@ -1,9 +1,10 @@
 // Bảng Hôm nay: điểm danh, nhiệm vụ, sự kiện và mục tiêu gần nhất.
+import { useState } from 'react';
 import { ACHIEVEMENTS, CHECKIN, DAY_OFFSET_HOURS, EVENTS, RARITIES, TIERS, potDef, type Prize } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
-import { useGame } from '../store';
-import { act, duration, fmt, itemName, prizeText, useBusy, useNow } from './bits';
+import { ONLINE, useGame } from '../store';
+import { act, social, duration, fmt, itemName, prizeText, useBusy, useNow } from './bits';
 import { toast } from './toast';
 
 export const EVENT_INFO: Record<G.EventKind, { icon: string; name: string; gift: string }> = {
@@ -28,6 +29,27 @@ export async function takeGift() {
 export const todayCalls = (s: G.GameState, now: number) => (s.extra.checkin.day !== s.daily.day ? 1 : 0) + (G.canGift(s, now) ? 1 : 0)
   + G.questsOf(s.daily.day).filter((q) => G.questDone(s, q) >= q.goal && !s.daily.claimed.includes(q.id)).length;
 export const achReady = (s: G.GameState) => ACHIEVEMENTS.filter((a) => G.achStep(s, a.id) < a.goals.length && G.metric(s, a.id) >= a.goals[G.achStep(s, a.id)]);
+
+/** Ô nhập mã quà. Mã nằm ở server nên bản offline không có. */
+function GiftCode() {
+  const [code, setCode] = useState('');
+  const [busy, run] = useBusy();
+  return (
+    <>
+      <h3>Mã quà tặng</h3>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); void run(async () => {
+        const r = await social({ type: 'redeem', code });
+        if (!r) return;
+        setCode('');
+        sfx('level');
+        toast(`Bạn nhận được ${prizeText(r)}${r.pots.length ? ` và ${r.pots.length} chậu` : ''}`, 'good');
+      }); }}>
+        <input className="grow" aria-label="Mã quà tặng" placeholder="Nhập mã" maxLength={32} autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} />
+        <button className="primary" disabled={busy || !code.trim()}>Nhận quà</button>
+      </form>
+    </>
+  );
+}
 
 export function TodaySheet({ openProfile }: { openProfile: () => void }) {
   const s = useGame();
@@ -91,6 +113,7 @@ export function TodaySheet({ openProfile }: { openProfile: () => void }) {
         {near && <li className="row"><span className="grow"><b>{near.a.icon} {near.a.name}</b><small>{fmt(near.have)}/{fmt(near.goal)} {near.a.unit}</small>
           <span className="meter"><i style={{ width: `${(near.have / near.goal) * 100}%` }} /></span></span><button onClick={openProfile}>Thành tích</button></li>}
       </ul>
+      {ONLINE && <GiftCode />}
     </>
   );
 }

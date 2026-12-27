@@ -1,9 +1,9 @@
 // Luật chơi thuần: không đụng DOM, không tự lấy giờ hay random, để sau này chuyển lên server.
 import {
   ACHIEVEMENTS, ACH_PRIZES, ALBUM_POT, AWNINGS, CHECKIN, COMMON_POT_PRICE, CROPS, DAY_OFFSET_HOURS, DECOR, DEFAULT_SPEED, ENHANCE, EVENTS,
-  FIRST_TITLE, FORGE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_UP_RATE, HELLOS, MAX_PLUS, MUTANTS, ORDERS, PITY_STEP, PLUS_BONUS, POTS, POT_VALUES,
+  FEATURED, FIRST_TITLE, FORGE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_UP_RATE, GEM_CROP, GEM_POT, HELLOS, HELP, HELPERS, JOURNEY, MAX_PLUS, MUTANTS, ORDERS, PITY_STEP, PLAY, PLUS_BONUS, POTS, POT_VALUES,
   QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, START_DUST, START_GEMS, START_GOLD, START_SPARES,
-  TIERS, TIER_GEMS, VALUE_TIERS, WATER_CUT, WHEELS, cropDef, decorDef, potDef, xpToNext, type Metric, type Prize, type QuestDef, type WheelId,
+  TIERS, TIER_GEMS, VALUE_TIERS, WATER_CUT, WHEELS, cropDef, decorDef, helperDef, potDef, xpToNext, type Metric, type Prize, type QuestDef, type WheelId,
 } from './config';
 
 export const SAVE_VERSION = 3;
@@ -31,7 +31,7 @@ export interface Shop {
 /** Các phần thêm từ M7 đến M9. Server giữ nguyên cả cụm này trong một cột JSON, nên hai bên phải giống nhau từng trường. */
 export interface Extra {
   /** Việc trong ngày ngoài ba việc ở `daily`. */
-  today: { water: number; fuse: number; greet: number; gifts: number };
+  today: { water: number; fuse: number; greet: number; gifts: number; plays: number };
   rack: { def: string; sold: boolean }[];
   /** Ngày điểm danh gần nhất và tổng số ngày đã điểm danh. */
   checkin: { day: number; n: number };
@@ -46,9 +46,20 @@ export interface Extra {
   /** Số lượt đã quay chưa gặp bậc được bảo đảm của mỗi vòng, và tổng số lượt đã quay. */
   wish: { gold: number; gem: number; n: number };
   look: { avatar: string; title: string };
+  /** Các loại cây đã mở sớm bằng Kim Cương. */
+  seeds: string[];
+  /** Tổng số lượt chơi hứng sao có thưởng; số chặng hành trình đã xong. */
+  plays: number; journey: number;
+  /** `owned` là người đã mua hẳn, `n` là tổng số việc đã làm giúp. */
+  helpers: { owned: string[]; jobs: Job[]; n: number };
+}
+/** Một ca làm ở một tầng. `at` là lúc đi vòng gần nhất; hết ca thì `done` và chờ người chơi xem kết quả. */
+export interface Job {
+  who: string; tier: number; crop: string | null; seeds: number; at: number; until: number; done: boolean;
+  got: Record<string, number>; planted: number; watered: number; xp: number;
 }
 export const newExtra = (): Extra => ({
-  today: { water: 0, fuse: 0, greet: 0, gifts: 0 },
+  today: { water: 0, fuse: 0, greet: 0, gifts: 0, plays: 0 },
   rack: [], checkin: { day: 0, n: 0 }, gift: 0, achieved: {}, grown: {}, mutants: 0,
   shop: {
     stands: Array(SHOP.stands).fill(null), shelves: Array(SHOP.shelves).fill(null), goods: [], since: 0, waiting: 0, till: 0, served: 0,
@@ -56,6 +67,7 @@ export const newExtra = (): Extra => ({
   },
   wish: { gold: 0, gem: 0, n: 0 },
   look: { avatar: `crop:${CROPS[0].id}`, title: FIRST_TITLE },
+  seeds: [], plays: 0, journey: 0, helpers: { owned: [], jobs: [], n: 0 },
 });
 export interface GameState {
   version: number;
@@ -122,7 +134,7 @@ export const itemPrice = (item: string) => cropDef(itemCrop(item)).price * (muta
 export const isItem = (item: string) => !!cropDef(itemCrop(item)) && (item === itemCrop(item) || item === `${itemCrop(item)}.${mutantOf(item)?.id}`);
 export const cropUnlocked = (s: GameState, id: string) => {
   const c = cropDef(id);
-  return s.level >= c.level && s.tiers >= c.tier;
+  return (s.level >= c.level && s.tiers >= c.tier) || s.extra.seeds.includes(id);
 };
 /** Hết sạch Gold thì cà rốt miễn phí, để không ai bị kẹt. */
 export const seedCost = (s: GameState, id: string) => {
@@ -259,6 +271,25 @@ export function buyPot(s: GameState, defId: string, n = 1): Result<{ pot: Pot }>
   s.gold -= COMMON_POT_PRICE * n;
   for (let i = 1; i < n; i++) addPot(s, defId);
   return { ok: true, pot: addPot(s, defId) };
+}
+
+const payGems = (s: GameState, n: number) => s.gems >= n && ((s.gems -= n), true);
+/** Mua đúng mẫu mình chọn bằng Kim Cương. */
+export function buyGemPot(s: GameState, defId: string): Result<{ pot: Pot }> {
+  const price = GEM_POT[potDef(defId).rarity];
+  if (price === undefined) return fail('Chậu Thần Thoại không bán');
+  if (!payGems(s, price)) return fail('Không đủ Kim Cương');
+  return { ok: true, pot: addPot(s, defId) };
+}
+/** Các loại cây được mở sớm lúc này, và giá. */
+export const nextCrops = (s: GameState) => CROPS.filter((c) => !cropUnlocked(s, c.id)).slice(0, GEM_CROP.ahead);
+export const gemCropPrice = (id: string) => GEM_CROP.base + GEM_CROP.perTier * cropDef(id).tier;
+export function buyGemCrop(s: GameState, id: string): Result {
+  if (cropUnlocked(s, id)) return fail('Bạn đã trồng được cây này');
+  if (!nextCrops(s).some((c) => c.id === id)) return fail(`Chỉ mở sớm được ${GEM_CROP.ahead} loại cây kế tiếp`);
+  if (!payGems(s, gemCropPrice(id))) return fail('Không đủ Kim Cương');
+  s.extra.seeds.push(id);
+  return { ok: true };
 }
 
 /** Mua một chậu trên quầy hôm nay. */
@@ -448,6 +479,7 @@ function makeOrder(s: GameState, place: number, at: number, rng: Rng): Order {
 /** Chạy trước mỗi hành động và khi vào game: đủ khách, và sang ngày mới thì có nhiệm vụ mới. */
 export function tick(s: GameState, now: number, rng: Rng) {
   settle(s, now);
+  work(s, now, rng);
   for (let i = 0; i < ORDERS.count; i++) if (!s.orders.some((o) => o.place === i)) s.orders.push(makeOrder(s, i, now, rng));
   const day = dayOf(now);
   if (s.daily.day !== day) {
@@ -540,6 +572,9 @@ export function metric(s: GameState, id: Metric): number {
     case 'served': return s.extra.shop.served;
     case 'days': return s.extra.checkin.n;
     case 'wishes': return s.extra.wish.n;
+    case 'level': return s.level;
+    case 'plays': return s.extra.plays;
+    case 'helped': return s.extra.helpers.n;
     default: return s.stats[id];
   }
 }
@@ -687,6 +722,12 @@ export function greet(s: GameState, now: number): Result<{ guests: number; gold:
 }
 
 // ---- Vòng quay ----
+export const weekOf = (day: number) => Math.floor((day + 3) / 7); // tuần bắt đầu từ thứ Hai
+/** Các chậu nổi bật của một vòng trong tuần, bậc cao đứng trước. */
+export const featured = (wheel: WheelId, day: number) => FEATURED.picks[wheel].map(([rarity, shift]) => {
+  const pool = POTS.filter((p) => p.rarity === rarity);
+  return pool[(weekOf(day) + shift) % pool.length].id;
+});
 /** Quay 1 hoặc 10 lượt. `isNew[i]` cho biết chậu thứ i là mẫu lần đầu có. */
 export function wish(s: GameState, wheel: WheelId, n: number, rng: Rng): Result<{ pots: Pot[]; isNew: boolean[] }> {
   if (n !== 1 && n !== 10) return fail('Số lượt không hợp lệ');
@@ -702,12 +743,124 @@ export function wish(s: GameState, wheel: WheelId, n: number, rng: Rng): Result<
     if (++count[wheel] >= w.pity.after) r = Math.max(r, w.pity.rarity);
     if (r >= w.pity.rarity) count[wheel] = 0;
     best = Math.max(best, r);
-    const pool = POTS.filter((p) => p.rarity === r), def = pool[Math.floor(rng() * pool.length)].id;
+    const pool = POTS.filter((p) => p.rarity === r).map((p) => p.id), star = featured(wheel, s.daily.day).find((id) => potDef(id).rarity === r), v = rng();
+    const def = !star ? pool[Math.floor(v * pool.length)] : v < FEATURED.share ? star : pool[Math.floor(((v - FEATURED.share) / (1 - FEATURED.share)) * pool.length)];
     isNew.push(!s.discovered.includes(def));
     pots.push(addPot(s, def));
   }
   count.n += n;
   return { ok: true, pots, isNew };
+}
+
+// ---- Hứng sao và hành trình ----
+export const xpNeed = (s: GameState) => xpToNext(s.level);
+export const medalOf = (score: number) => PLAY.medals.reduce((best, m, i) => (score >= m.score ? i : best), 0);
+/** Ghi một lượt hứng sao. Điểm do trình duyệt báo lên, nên thưởng có trần và giới hạn lượt mỗi ngày. */
+export function playGame(s: GameState, score: number): Result<{ medal: number; gold: number; dust: number; gems: number; xp: number; levelUps: number }> {
+  if (!(score >= 0)) return fail('Điểm không hợp lệ');
+  if (s.extra.today.plays >= PLAY.perDay) return fail('Hôm nay đã hết lượt có thưởng');
+  const medal = medalOf(score), m = PLAY.medals[medal], gold = m.gold * s.tiers, xp = Math.floor((xpToNext(s.level) * m.xpPct) / 100);
+  s.extra.today.plays++;
+  s.extra.plays++;
+  s.gold += gold;
+  s.dust += m.dust;
+  s.gems += m.gems;
+  return { ok: true, medal, gold, dust: m.dust, gems: m.gems, xp, levelUps: addXp(s, xp) };
+}
+export const chapterReady = (s: GameState) => !!JOURNEY[s.extra.journey]?.tasks.every(([id, goal]) => metric(s, id) >= goal);
+export function nextChapter(s: GameState, rng: Rng): Result<Won> {
+  const c = JOURNEY[s.extra.journey];
+  if (!c) return fail('Bạn đã đi hết hành trình');
+  if (!chapterReady(s)) return fail('Chưa xong các việc của chặng này');
+  s.extra.journey++;
+  return { ok: true, ...award(s, c.prize, rng) };
+}
+
+// ---- Người làm vườn ----
+const ROUND = HELP.round * 60_000;
+/** Số người được làm cùng lúc. */
+export const helperRoom = (s: GameState) => (s.tiers < HELP.from ? 0 : Math.min(HELPERS.length, 1 + Math.floor((s.tiers - HELP.from) / HELP.every)));
+export const helperReady = (s: GameState, id: string) => { const h = helperDef(id); return h.gems ? s.extra.helpers.owned.includes(id) : s.tiers >= h.tiers; };
+/** Số vòng trong một ca, tính cả vòng đầu ngay lúc giao việc. */
+export const roundsOf = (id: string) => (helperDef(id).hours * 60) / HELP.round + 1;
+export function helperFee(s: GameState, id: string) {
+  const k = SLOTS_PER_TIER * roundsOf(id) * helperDef(id).feePct;
+  return Math.max(0, ...CROPS.filter((c) => cropUnlocked(s, c.id)).map((c) => Math.floor(((c.price - c.seed) * k) / (100 * Math.ceil(c.minutes / HELP.round)))));
+}
+/** Làm các vòng đã tới giờ. Người làm hái không ra Bụi Mây hay đột biến, không tính nhiệm vụ và sao thành thạo. */
+function work(s: GameState, now: number, rng: Rng) {
+  for (const j of s.extra.helpers.jobs) {
+    if (j.done) continue;
+    const h = helperDef(j.who);
+    while (j.at + ROUND <= Math.min(now, j.until)) {
+      const t = (j.at += ROUND);
+      for (let ix = j.tier * SLOTS_PER_TIER; ix < (j.tier + 1) * SLOTS_PER_TIER; ix++) {
+        const slot = s.slots[ix];
+        if (h.pick && slot.plant && t >= slot.plant.readyAt) {
+          const crop = slot.plant.crop, bonus = potBonus(findPot(s, slot.pot)!), sure = Math.floor(bonus);
+          const n = 1 + sure + (rng() < bonus - sure ? 1 : 0), xp = Math.floor((cropDef(crop).xp * HELP.xpPct) / 100);
+          addItem(s, crop, n);
+          addXp(s, xp);
+          j.got[crop] = (j.got[crop] ?? 0) + n;
+          j.xp += xp;
+          s.extra.helpers.n++;
+          slot.plant = null;
+        }
+        if (h.plant && j.crop && j.seeds > 0 && slot.pot !== null && !slot.plant) {
+          j.seeds--;
+          j.planted++;
+          s.extra.helpers.n++;
+          slot.plant = { crop: j.crop, plantedAt: t, readyAt: t + growMs(s, j.crop), watered: false };
+        }
+        if (h.water && slot.plant && !slot.plant.watered && t < slot.plant.readyAt) {
+          slot.plant.readyAt = Math.floor(slot.plant.readyAt - (slot.plant.readyAt - t) * WATER_CUT);
+          slot.plant.watered = true;
+          j.watered++;
+          s.extra.helpers.n++;
+        }
+      }
+    }
+    if (now >= j.until) { j.done = true; refund(s, j); }
+  }
+}
+/** Trả lại tiền hạt giống chưa dùng. */
+function refund(s: GameState, j: Job) {
+  if (j.crop) s.gold += j.seeds * cropDef(j.crop).seed;
+  j.seeds = 0;
+}
+/** Giao một ca. Trả trước tiền thuê và tiền hạt giống. */
+export function hire(s: GameState, who: string, tier: number, crop: string | null, seeds: number, now: number, rng: Rng): Result {
+  const h = helperDef(who), all = s.extra.helpers;
+  if (!(tier >= 0 && tier < s.tiers)) return fail('Tầng này chưa mở');
+  if (!helperReady(s, who)) return fail(h.gems ? 'Bạn chưa có người này' : `Cần mở tầng ${h.tiers}`);
+  if (all.jobs.some((j) => !j.done && j.who === who)) return fail(`${h.name} đang làm ở tầng khác`);
+  if (all.jobs.some((j) => !j.done && j.tier === tier)) return fail('Tầng này đã có người làm');
+  if (all.jobs.filter((j) => !j.done).length >= helperRoom(s)) return fail('Đã đủ số người làm cùng lúc');
+  if (h.plant ? seeds < 0 || seeds > SLOTS_PER_TIER * roundsOf(who) || (seeds > 0 && !crop) : seeds !== 0 || crop !== null) return fail('Số hạt giống không hợp lệ');
+  if (crop && !cropUnlocked(s, crop)) return fail('Chưa mở khóa cây này');
+  const cost = helperFee(s, who) + (crop ? seeds * cropDef(crop).seed : 0);
+  if (s.gold < cost) return fail('Không đủ Gold');
+  s.gold -= cost;
+  all.jobs = all.jobs.filter((j) => !j.done || (j.who !== who && j.tier !== tier));
+  all.jobs.push({ who, tier, crop, seeds, at: now - ROUND, until: now + h.hours * 3_600_000, done: false, got: {}, planted: 0, watered: 0, xp: 0 });
+  work(s, now, rng);
+  return { ok: true };
+}
+/** Cho người làm ở một tầng về nghỉ, hoặc cất kết quả của ca đã xong. */
+export function dismiss(s: GameState, tier: number): Result {
+  const all = s.extra.helpers, j = all.jobs.find((x) => x.tier === tier);
+  if (!j) return fail('Tầng này không có người làm');
+  refund(s, j);
+  all.jobs = all.jobs.filter((x) => x !== j);
+  return { ok: true };
+}
+export function buyHelper(s: GameState, who: string): Result {
+  const h = helperDef(who);
+  if (!h.gems) return fail('Người này không bán');
+  if (s.extra.helpers.owned.includes(who)) return fail('Bạn đã có người này');
+  if (!payGems(s, h.gems)) return fail('Không đủ Kim Cương');
+  s.extra.helpers.owned.push(who);
+  return { ok: true };
 }
 
 /** Ảnh đại diện, danh hiệu và vẻ ngoài của tiệm: chỉ chọn trong những gì có sẵn. */

@@ -75,4 +75,11 @@ def create_app(**config) -> Flask:
         for r in db.session.scalars(select(Report).order_by(Report.at.desc())):
             click.echo(f'{r.at:%d/%m %H:%M}  {str(r.other_id)[:6]}  {r.name}')
 
+    @app.cli.command('code-hash')
+    @click.argument('code')
+    def code_hash(code):
+        """Mã băm để thêm một mã quà vào codes.py."""
+        from .codes import digest
+        click.echo(digest(code))
+
     return app

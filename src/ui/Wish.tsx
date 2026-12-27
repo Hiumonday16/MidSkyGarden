@@ -1,137 +1,185 @@
-// Vòng quay Gold và Kim Cương: quay vòng, sao băng đổi màu theo độ hiếm cao nhất, rồi mở từng chậu.
+// Ước nguyện: banner của tuần, rồi sao rơi, mây đỡ ngôi sao sáng nhất và người chơi hái nó xuống.
 import { useEffect, useRef, useState } from 'react';
-import { RARITIES, WHEELS, WISH_COLORS, potDef, type WheelId } from '../core/config';
+import { DAY_OFFSET_HOURS, FEATURED, POTS, RARITIES, WHEELS, WISH_COLORS, potDef, type WheelId } from '../core/config';
 import type { Pot } from '../core/game';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { bus, store, useGame } from '../store';
-import { PotImg, RarityTag, act, fmt, useBusy } from './bits';
+import { Art, PotImg, RarityTag, act, duration, fmt, useBusy, useNow } from './bits';
 import { toast } from './toast';
 
 const INFO = {
-  gold: { name: 'Vòng Gold', coin: '🪙', slices: [['clay', 0], ['mint', 1], ['pine', 0], ['bronze', 2], ['pebble', 0], ['bamboo', 1], ['slate', 0], ['crescent', 3], ['gear', 1], ['angel', 4]] },
-  gem: { name: 'Vòng Kim Cương', coin: '💎', slices: [['gear', 1], ['amethyst', 2], ['aquarium', 1], ['lava', 3], ['frost', 1], ['dragon', 2], ['mint', 1], ['neon', 4], ['bamboo', 1], ['candy', 3]] },
-} as const satisfies Record<WheelId, { name: string; coin: string; slices: readonly (readonly [string, number])[] }>;
-const SLICE = 36, SPIN_MS = 2200;
+  gem: { name: 'Lời ước trăng sao', coin: '💎', money: 'Kim Cương' },
+  gold: { name: 'Lời ước nắng mai', coin: '🪙', money: 'Gold' },
+} as const satisfies Record<WheelId, { name: string; coin: string; money: string }>;
+const FALL_MS = 2300, CATCH_MS = 3200;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const rarityOf = (p: Pot) => potDef(p.def).rarity;
 const canPay = (s: G.GameState, w: WheelId, n: number) => (w === 'gem' ? s.gems : s.gold) >= (n === 10 ? WHEELS[w].ten : WHEELS[w].cost);
 export const percent = (odd: number) => `${(odd / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
+export const wishReady = () => canPay(store.state, 'gem', 1);
 
-export interface WishShow { wheel: WheelId; n: number; pots: Pot[]; isNew: boolean[] }
+const Star = ({ color, size }: { color: string; size?: number }) => (
+  <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden>
+    <path d="M50 5c4 0 6 3 8 8l8 18c1 3 3 4 6 4l19 2c9 1 11 8 5 14L82 64c-2 2-3 4-2 7l4 18c2 9-4 13-12 8L55 88c-3-2-7-2-10 0l-17 9c-8 5-14 1-12-8l4-18c1-3 0-5-2-7L4 51c-6-6-4-13 5-14l19-2c3 0 5-1 6-4l8-18c2-5 4-8 8-8Z"
+      fill={color === 'rainbow' ? 'url(#seven)' : color} stroke="#fff" strokeWidth="4" strokeLinejoin="round" />
+    <path d="M42 30c-3 7-8 11-15 13" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" opacity=".8" />
+  </svg>
+);
 
 export function WishSheet() {
   const s = useGame();
+  const now = useNow(1000);
   const [wheel, setWheel] = useState<WheelId>('gem');
-  const [turn, setTurn] = useState(0);
-  const [busy, run] = useBusy();
-  const w = WHEELS[wheel], { coin, slices } = INFO[wheel], left = w.pity.after - s.extra.wish[wheel];
-  const ref = useRef(turn);
-
-  const spin = (n: number) => run(async () => {
-    const r = await act({ type: 'wish', wheel, n });
-    if (!r) return;
-    const best = Math.max(...r.pots.map(rarityOf)), at = slices.findIndex(([, k]) => k === best);
-    if (!calm()) { // dừng ở ô cùng màu với chậu hiếm nhất
-      const goal = 360 - (at + 0.5) * SLICE;
-      ref.current += 5 * 360 + ((goal - ref.current) % 360 + 360) % 360;
-      setTurn(ref.current);
-      sfx('spin');
-      await wait(SPIN_MS + 250);
-    }
-    bus.emit('wish', { wheel, n, pots: r.pots, isNew: r.isNew });
-  });
-  useEffect(() => bus.on('again', (n) => void spin(n)));
-
+  const w = WHEELS[wheel], { coin, name, money } = INFO[wheel], left = w.pity.after - s.extra.wish[wheel];
+  const day = G.dayOf(now), stars = G.featured(wheel, day), monday = (G.weekOf(day) + 1) * 7 - 3;
+  const each = (def: string) => { const r = potDef(def).rarity; return w.odds[r] * (FEATURED.share + (1 - FEATURED.share) / POTS.filter((p) => p.rarity === r).length); };
+  const [top, second] = stars.map(potDef);
   return (
     <div className="wishing">
-      <div className="seg">{(['gem', 'gold'] as const).map((id) => <button key={id} aria-pressed={id === wheel} disabled={busy} onClick={() => setWheel(id)}>{INFO[id].coin} {INFO[id].name}</button>)}</div>
-      <div className={`wheel ${wheel}`}>
-        <div className="disc" style={{ transform: `rotate(${turn}deg)`, transitionDuration: `${SPIN_MS}ms` }}>
-          {slices.map(([def, k], i) => (
-            <span key={def} style={{ transform: `rotate(${(i + 0.5) * SLICE}deg)`, '--slice': WISH_COLORS[k] === 'rainbow' ? undefined : WISH_COLORS[k] } as React.CSSProperties} className={k === 4 ? 'myth' : ''}><PotImg def={def} size={46} /></span>
-          ))}
+      <div className="banners">
+        {(['gem', 'gold'] as const).map((id) => (
+          <button key={id} className={`mini ${id}`} aria-pressed={id === wheel} onClick={() => setWheel(id)}><PotImg def={G.featured(id, day)[0]} size={44} /><span>{INFO[id].name}</span></button>
+        ))}
+      </div>
+      <div className={`banner ${wheel}`} key={wheel}>
+        <i className="beam" aria-hidden />
+        <div className="hero"><PotImg def={top.id} size={210} /></div>
+        <div className="side-pot"><PotImg def={second.id} size={96} /></div>
+        <div className="mist" aria-hidden><Art name="cloud-1" size={260} /><Art name="cloud-3" size={220} /><Art name="cloud-0" size={240} /></div>
+        <div className="banner-text">
+          <h3>{name}</h3>
+          <span>Nổi bật tuần này</span>
+          <b>{top.name}</b><RarityTag def={top.id} />
+          <b>{second.name}</b><RarityTag def={second.id} />
         </div>
-        <b className="hub" aria-hidden>{coin}</b>
-        <i className="pin" aria-hidden />
+        <small className="until">Đổi sau {duration((monday - day - 1) * 86_400_000 + (day + 1) * 86_400_000 - DAY_OFFSET_HOURS * 3_600_000 - now)}</small>
+      </div>
+      <div className="pity">
+        <span>Còn tối đa <b>{left}</b> lượt là chắc chắn có {RARITIES[w.pity.rarity].name} trở lên</span>
+        <span className="meter"><i style={{ width: `${(s.extra.wish[wheel] / w.pity.after) * 100}%` }} /></span>
       </div>
       <div className="pulls">
-        {[1, 10].map((n) => <button key={n} className={n === 10 ? 'primary charge' : ''} disabled={busy || !canPay(s, wheel, n)} onClick={() => spin(n)}><b>Quay {n}</b><span>{coin} {fmt(n === 10 ? w.ten : w.cost)}</span></button>)}
+        {[1, 10].map((n) => <button key={n} className={n === 10 ? 'primary charge' : ''} disabled={!canPay(s, wheel, n)} onClick={() => bus.emit('wish', { wheel, n })}><b>Ước {n} lần</b><span>{coin} {fmt(n === 10 ? w.ten : w.cost)}</span></button>)}
       </div>
-      <p className="center-text">Quay 10 chỉ tính tiền 9 lượt và chắc chắn có ít nhất một chậu <b style={{ color: RARITIES[w.sure].color }}>{RARITIES[w.sure].name}</b> trở lên.
-        {' '}Còn tối đa <b>{left}</b> lượt nữa là chắc chắn có chậu <b style={{ color: RARITIES[w.pity.rarity].color }}>{RARITIES[w.pity.rarity].name}</b> trở lên.</p>
-      <h3>Tỷ lệ mỗi lượt</h3>
-      <ul className="chances">{w.odds.map((odd, i) => odd > 0 && <li key={i}><i className={`dot r${i}`} />{RARITIES[i].name}<b>{percent(odd)}</b></li>)}</ul>
-      <small>Các mẫu cùng độ hiếm có cơ hội ngang nhau. Các ô trên vòng chỉ để minh họa, tỷ lệ thật là bảng này. {wheel === 'gem' ? 'Kim Cương nhận từ điểm danh, nhiệm vụ, đơn đặc biệt, thành tích và mở tầng mới.' : ''}</small>
+      {!canPay(s, wheel, 1) && <p className="center-text">Bạn chưa đủ {money} cho một lần ước.</p>}
+      <p className="center-text">Ước 10 lần chỉ tính tiền 9 lần và chắc chắn có ít nhất một chậu {RARITIES[w.sure].name} trở lên.</p>
+      <h3>Tỷ lệ mỗi lần ước</h3>
+      <ul className="chances">{w.odds.map((odd, i) => odd > 0 && (
+        <li key={i}><i className={`dot r${i}`} />{RARITIES[i].name}{stars.map(potDef).filter((p) => p.rarity === i).map((p) => <small key={p.id}>riêng {p.name} {percent(each(p.id))}</small>)}<b>{percent(odd)}</b></li>
+      ))}</ul>
+      <small>Khi trúng độ hiếm của chậu nổi bật thì có {FEATURED.share * 100}% ra đúng chậu đó, phần còn lại chia đều cho mọi mẫu cùng độ hiếm. {wheel === 'gem' && 'Kim Cương nhận từ hành trình, điểm danh, nhiệm vụ, hứng sao, đơn đặc biệt, thành tích và mở tầng mới.'}</small>
     </div>
   );
 }
 
-/** Màn ước nguyện phủ kín màn hình, mở sau khi vòng quay dừng. */
+type Stage = 'fall' | 'catch' | 'open';
+/** Màn ước nguyện phủ kín màn hình. Mở ngay lúc bấm, chờ server trả kết quả trong lúc sao đang rơi. */
 export function WishShowcase() {
-  const [show, setShow] = useState<WishShow | null>(null);
-  const [stage, setStage] = useState<'star' | 'open'>('star');
+  const [ask, setAsk] = useState<{ wheel: WheelId; n: number } | null>(null);
+  const [won, setWon] = useState<{ pot: Pot; isNew: boolean }[] | null>(null);
+  const [stage, setStage] = useState<Stage>('fall');
+  const [tone, setTone] = useState(0);
+  const [picked, setPicked] = useState(false);
   const [open, setOpen] = useState(0);
   const [busy, run] = useBusy();
   const [sure, setSure] = useState(false);
   const s = useGame();
   const main = useRef<HTMLButtonElement>(null);
-  useEffect(() => bus.on('wish', (r) => { setShow(r); setOpen(0); setSure(false); setStage(calm() ? 'open' : 'star'); }), []);
+  const asking = useRef(false);
 
-  const best = show ? Math.max(...show.pots.map(rarityOf)) : 0, total = show?.pots.length ?? 0;
-  useEffect(() => { // sao rơi rồi mở ra
-    if (!show || stage !== 'star') return;
+  useEffect(() => bus.on('wish', async ({ wheel, n }) => {
+    if (asking.current) return;
+    asking.current = true;
+    setAsk({ wheel, n }); setWon(null); setOpen(0); setTone(0); setSure(false); setPicked(false); setStage('fall');
     sfx('star');
-    const glow = setTimeout(() => best && sfx(best >= 3 ? 'flash' : 'win'), 1150), t = setTimeout(() => setStage('open'), 2500);
-    return () => { clearTimeout(glow); clearTimeout(t); };
-  }, [show, stage, best]);
-  useEffect(() => { // lật lần lượt từng chậu, chậu hiếm dừng lâu hơn
-    if (!show || stage !== 'open' || open >= total) return;
-    if (calm()) return setOpen(total);
-    const r = rarityOf(show.pots[open]);
-    const t = setTimeout(() => { setOpen(open + 1); sfx(r >= 3 ? 'flash' : r ? 'win' : 'tap'); }, total === 1 ? 60 : r >= 3 ? 620 : r === 2 ? 340 : 170);
-    return () => clearTimeout(t);
-  }, [show, stage, open, total]);
-  const done = stage === 'open' && open >= total;
-  useEffect(() => { if (show) main.current?.focus(); }, [show, done]);
-  if (!show) return null;
+    const r = await act({ type: 'wish', wheel, n }).finally(() => { asking.current = false; });
+    // Chậu tốt nhất luôn nằm cuối.
+    if (r) setWon(r.pots.map((pot, i) => ({ pot, isNew: r.isNew[i] })).sort((a, b) => rarityOf(a.pot) - rarityOf(b.pot))); else setAsk(null);
+  }), []);
 
-  const { coin } = INFO[show.wheel];
-  const mine = new Set(s.pots.filter((p) => G.isFree(s, p)).map((p) => p.id)), low = Math.min(...show.pots.map(rarityOf));
-  const spare = show.pots.filter((p, i) => rarityOf(p) === low && low < 2 && !show.isNew[i] && mine.has(p.id));
+  const total = won?.length ?? 0, best = won ? rarityOf(won[total - 1].pot) : 0;
+  const [fell, setFell] = useState(false);
+  useEffect(() => {
+    if (!ask) return;
+    setFell(false);
+    const t = setTimeout(() => setFell(true), calm() ? 0 : FALL_MS);
+    return () => clearTimeout(t);
+  }, [ask]);
+  useEffect(() => { if (fell && won && stage === 'fall') setStage(calm() ? 'open' : 'catch'); }, [fell, won, stage]);
+
+  useEffect(() => { // ngôi sao cuối sáng dần lên từng bậc cho tới bậc thật
+    if (stage !== 'catch' || picked || tone >= best) return;
+    const t = setTimeout(() => { setTone(tone + 1); sfx('rise', tone); }, tone ? 520 : 1150);
+    return () => clearTimeout(t);
+  }, [stage, tone, best, picked]);
+  const settled = stage === 'catch' && tone >= best;
+  const pick = () => { if (settled && !picked) { setPicked(true); sfx(best >= 3 ? 'flash' : 'win'); } };
+  useEffect(() => { // không chạm thì mây tự đưa sao xuống
+    if (!settled || picked) return;
+    const t = setTimeout(() => { setPicked(true); sfx(best >= 3 ? 'flash' : 'win'); }, CATCH_MS);
+    return () => clearTimeout(t);
+  }, [settled, picked, best]);
+  useEffect(() => {
+    if (!picked || stage !== 'catch') return;
+    const t = setTimeout(() => setStage('open'), 760);
+    return () => clearTimeout(t);
+  }, [picked, stage]);
+
+  useEffect(() => { // lật lần lượt từng chậu, chậu cuối dừng lâu nhất
+    if (!won || stage !== 'open' || open >= total) return;
+    if (calm()) return setOpen(total);
+    const r = rarityOf(won[open].pot), last = open === total - 1;
+    const t = setTimeout(() => { setOpen(open + 1); sfx(r >= 3 ? 'flash' : r ? 'win' : 'tap'); }, total === 1 ? 60 : last ? 900 : r >= 3 ? 520 : 190);
+    return () => clearTimeout(t);
+  }, [won, stage, open, total]);
+  const done = stage === 'open' && !!won && open >= total;
+  useEffect(() => { if (ask) main.current?.focus(); }, [ask, done, settled]);
+  if (!ask) return null;
+
+  const { coin } = INFO[ask.wheel], color = WISH_COLORS[tone];
+  const pots = won?.map((x) => x.pot) ?? [], mine = new Set(s.pots.filter((p) => G.isFree(s, p)).map((p) => p.id)), low = Math.min(...pots.map(rarityOf));
+  const spare = done ? won!.filter((x) => rarityOf(x.pot) === low && low < 2 && !x.isNew && mine.has(x.pot.id)).map((x) => x.pot) : [];
   return (
-    <div className={`wish b${best} ${stage}`} role="dialog" aria-modal="true" aria-label="Ước nguyện">
+    <div className={`wish b${stage === 'fall' ? 0 : stage === 'catch' ? tone : best} ${stage}`} role="dialog" aria-modal="true" aria-label="Ước nguyện" onClick={stage === 'catch' ? pick : undefined}>
+      <svg width="0" height="0" className="defs" aria-hidden><linearGradient id="seven" x1="0" y1="0" x2="1" y2="1">{['#ff7d9c', '#ffd166', '#8ce99a', '#74c7ff', '#c79bff'].map((c, i) => <stop key={c} offset={i / 4} stopColor={c} />)}</linearGradient></svg>
       <div className="night" aria-hidden />
-      {stage === 'star' ? (
-        <div className="falling" aria-hidden>
-          <i className="comet big" />
-          {show.pots.length > 1 && show.pots.map((p, i) => <i key={p.id} className={`comet r${rarityOf(p)}`} style={{ '--i': i, left: `${(i * 37) % 90}%` } as React.CSSProperties} />)}
+      {stage !== 'open' && <div className="sky" aria-hidden>
+        {Array.from({ length: 16 + ask.n }, (_, i) => (
+          <i key={i} className="faller" style={{ left: `${(i * 61 + 9) % 96}%`, animationDelay: `${(i * 0.61803) % 1 * 1.35}s`, '--size': `${15 + ((i * 7) % 4) * 6}px` } as React.CSSProperties}><Star color="#fff3c4" /></i>
+        ))}
+        {[0, 1, 2, 3, 4].map((i) => <span key={i} className={`bank k${i}`}><Art name={`cloud-${i}`} size={300} /></span>)}
+      </div>}
+      {stage === 'catch' && (
+        <div className={`lucky ${settled ? 'settled' : ''} ${picked ? 'picked' : ''}`} aria-hidden>
+          <i className="halo" />
+          <span className="wishstar" key={tone} style={{ color: color === 'rainbow' ? '#ff8fd0' : color }}><Star color={color} size={116} /></span>
+          <span className="lap"><Art name="cloud-1" size={250} /></span>
           <i className="flare" />
         </div>
-      ) : (
+      )}
+      {stage === 'open' && (
         <div className={`prizes ${total === 1 ? 'one' : ''}`}>
-          {show.pots.map((p, i) => {
-            const r = rarityOf(p);
-            return (
-              <div key={p.id} className={`prize r${r} ${i < open ? 'up' : ''}`}>
-                {i < open ? <>{show.isNew[i] && <i className="new">Mới</i>}<PotImg def={p.def} size={total === 1 ? 170 : 74} /><b>{potDef(p.def).name}</b><RarityTag def={p.def} /></> : <span className="starlet" />}
-              </div>
-            );
-          })}
+          {won!.map(({ pot: p, isNew }, i) => (
+            <div key={p.id} className={`prize ${i < open || i < total - 1 ? `r${rarityOf(p)}` : `r${best}`} ${i < open ? 'up' : ''}`}>
+              {i < open ? <>{isNew && <i className="new">Mới</i>}<PotImg def={p.def} size={total === 1 ? 170 : 74} /><b>{potDef(p.def).name}</b><RarityTag def={p.def} /></> : <span className="starlet"><Star color={WISH_COLORS[rarityOf(p)]} size={i === total - 1 ? 52 : 34} /></span>}
+            </div>
+          ))}
         </div>
       )}
       <div className="wish-foot">
-        {!done ? <button ref={main} onClick={() => { setStage('open'); setOpen(total); }}>Bỏ qua</button> : <>
+        {done ? <>
           {spare.length > 0 && <button className={sure ? 'danger' : ''} disabled={busy} onClick={() => !sure ? setSure(true) : run(async () => {
             const r = await act({ type: 'recycle', pots: spare.map((p) => p.id) });
             if (r) { sfx('coin'); toast(`+${r.dust} Bụi Mây`, 'good'); }
           })}>{sure ? 'Chắc chắn tái chế' : 'Tái chế'} {spare.length} chậu {RARITIES[low].name}, nhận ✨ {spare.length * RARITIES[low].recycle}</button>}
-          <button disabled={busy || !canPay(s, show.wheel, show.n)} onClick={() => { setShow(null); bus.emit('again', show.n); }}>Quay tiếp {coin} {fmt(show.n === 10 ? WHEELS[show.wheel].ten : WHEELS[show.wheel].cost)}</button>
-          <button ref={main} className="primary" onClick={() => setShow(null)}>Xong</button>
+          <button disabled={busy || !canPay(s, ask.wheel, ask.n)} onClick={() => bus.emit('wish', ask)}>Ước tiếp {coin} {fmt(ask.n === 10 ? WHEELS[ask.wheel].ten : WHEELS[ask.wheel].cost)}</button>
+          <button ref={main} className="primary" onClick={() => { setAsk(null); }}>Xong</button>
+        </> : <>
+          {settled && !picked && <button ref={main} className="primary charge" onClick={(e) => { e.stopPropagation(); pick(); }}>Hái ngôi sao này</button>}
+          <button disabled={!won} onClick={(e) => { e.stopPropagation(); setStage('open'); setOpen(total); }}>Bỏ qua</button>
         </>}
       </div>
     </div>
   );
 }
-export const wishReady = () => canPay(store.state, 'gem', 1);

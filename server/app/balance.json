@@ -67,8 +67,8 @@
    "price": 42,
    "xp": 24,
    "dust": 0.08,
-   "level": 8,
-   "tier": 4
+   "level": 6,
+   "tier": 3
   },
   {
    "id": "daisy",
@@ -77,8 +77,8 @@
    "price": 105,
    "xp": 68,
    "dust": 0.22,
-   "level": 11,
-   "tier": 5
+   "level": 8,
+   "tier": 4
   },
   {
    "id": "lavender",
@@ -87,8 +87,8 @@
    "price": 230,
    "xp": 150,
    "dust": 0.6,
-   "level": 14,
-   "tier": 6
+   "level": 11,
+   "tier": 5
   },
   {
    "id": "rose",
@@ -97,8 +97,8 @@
    "price": 470,
    "xp": 310,
    "dust": 1,
-   "level": 17,
-   "tier": 7
+   "level": 14,
+   "tier": 6
   },
   {
    "id": "hydrangea",
@@ -107,8 +107,8 @@
    "price": 780,
    "xp": 520,
    "dust": 1,
-   "level": 20,
-   "tier": 8
+   "level": 17,
+   "tier": 7
   },
   {
    "id": "lotus",
@@ -117,8 +117,8 @@
    "price": 120,
    "xp": 70,
    "dust": 0.16,
-   "level": 23,
-   "tier": 9
+   "level": 20,
+   "tier": 8
   },
   {
    "id": "tomato",
@@ -127,8 +127,8 @@
    "price": 95,
    "xp": 56,
    "dust": 0.12,
-   "level": 26,
-   "tier": 10
+   "level": 23,
+   "tier": 9
   },
   {
    "id": "corn",
@@ -137,8 +137,8 @@
    "price": 200,
    "xp": 128,
    "dust": 0.35,
-   "level": 29,
-   "tier": 11
+   "level": 26,
+   "tier": 10
   },
   {
    "id": "bush-violet",
@@ -147,8 +147,8 @@
    "price": 290,
    "xp": 190,
    "dust": 0.45,
-   "level": 32,
-   "tier": 12
+   "level": 29,
+   "tier": 11
   },
   {
    "id": "peony",
@@ -157,8 +157,8 @@
    "price": 440,
    "xp": 285,
    "dust": 0.75,
-   "level": 35,
-   "tier": 13
+   "level": 32,
+   "tier": 12
   },
   {
    "id": "blueberry",
@@ -167,8 +167,8 @@
    "price": 170,
    "xp": 105,
    "dust": 0.2,
-   "level": 38,
-   "tier": 14
+   "level": 35,
+   "tier": 13
   },
   {
    "id": "bush-rose",
@@ -177,8 +177,8 @@
    "price": 660,
    "xp": 430,
    "dust": 1,
-   "level": 41,
-   "tier": 15
+   "level": 38,
+   "tier": 14
   },
   {
    "id": "watermelon",
@@ -436,15 +436,15 @@
   },
   {
    "level": 5,
-   "gold": 1200
+   "gold": 800
   },
   {
    "level": 8,
-   "gold": 5000
+   "gold": 3000
   },
   {
    "level": 11,
-   "gold": 19000
+   "gold": 11000
   },
   {
    "level": 14,
@@ -1508,12 +1508,412 @@
   }
  ],
  "albumPot": "angel",
+ "featured": {
+  "share": 0.5,
+  "picks": {
+   "gem": [
+    [
+     3,
+     0
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   "gold": [
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     0
+    ]
+   ]
+  }
+ },
+ "gemPot": [
+  2,
+  20,
+  80,
+  400
+ ],
+ "gemCrop": {
+  "base": 20,
+  "perTier": 10,
+  "ahead": 3
+ },
+ "play": {
+  "perDay": 3,
+  "seconds": 30,
+  "medals": [
+   {
+    "score": 0,
+    "gold": 10,
+    "dust": 0,
+    "gems": 0,
+    "xpPct": 1
+   },
+   {
+    "score": 15,
+    "gold": 30,
+    "dust": 1,
+    "gems": 0,
+    "xpPct": 2
+   },
+   {
+    "score": 30,
+    "gold": 60,
+    "dust": 2,
+    "gems": 0,
+    "xpPct": 4
+   },
+   {
+    "score": 45,
+    "gold": 100,
+    "dust": 3,
+    "gems": 1,
+    "xpPct": 6
+   }
+  ]
+ },
+ "journey": [
+  {
+   "tasks": [
+    [
+     "harvests",
+     15
+    ],
+    [
+     "delivered",
+     2
+    ],
+    [
+     "enhances",
+     2
+    ]
+   ],
+   "prize": {
+    "gold": 60,
+    "dust": 0,
+    "gems": 5,
+    "pot": null
+   }
+  },
+  {
+   "tasks": [
+    [
+     "served",
+     20
+    ],
+    [
+     "fusions",
+     1
+    ],
+    [
+     "tiers",
+     2
+    ]
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 5,
+    "gems": 5,
+    "pot": null
+   }
+  },
+  {
+   "tasks": [
+    [
+     "wishes",
+     3
+    ],
+    [
+     "plays",
+     1
+    ],
+    [
+     "harvests",
+     50
+    ]
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 0,
+    "gems": 10,
+    "pot": 1
+   }
+  },
+  {
+   "tasks": [
+    [
+     "level",
+     6
+    ],
+    [
+     "helped",
+     10
+    ],
+    [
+     "delivered",
+     10
+    ]
+   ],
+   "prize": {
+    "gold": 100,
+    "dust": 6,
+    "gems": 10,
+    "pot": null
+   }
+  },
+  {
+   "tasks": [
+    [
+     "tiers",
+     3
+    ],
+    [
+     "album",
+     7
+    ],
+    [
+     "plays",
+     4
+    ]
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 0,
+    "gems": 10,
+    "pot": 2
+   }
+  },
+  {
+   "tasks": [
+    [
+     "stars",
+     5
+    ],
+    [
+     "harvests",
+     150
+    ],
+    [
+     "best",
+     4
+    ]
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 12,
+    "gems": 15,
+    "pot": null
+   }
+  },
+  {
+   "tasks": [
+    [
+     "level",
+     10
+    ],
+    [
+     "served",
+     300
+    ],
+    [
+     "delivered",
+     25
+    ]
+   ],
+   "prize": {
+    "gold": 150,
+    "dust": 0,
+    "gems": 15,
+    "pot": 1
+   }
+  },
+  {
+   "tasks": [
+    [
+     "mutants",
+     3
+    ],
+    [
+     "tiers",
+     4
+    ],
+    [
+     "enhances",
+     40
+    ]
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 20,
+    "gems": 20,
+    "pot": null
+   }
+  },
+  {
+   "tasks": [
+    [
+     "album",
+     10
+    ],
+    [
+     "helped",
+     100
+    ],
+    [
+     "plays",
+     12
+    ]
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 0,
+    "gems": 20,
+    "pot": 2
+   }
+  },
+  {
+   "tasks": [
+    [
+     "tiers",
+     5
+    ],
+    [
+     "level",
+     14
+    ],
+    [
+     "best",
+     7
+    ]
+   ],
+   "prize": {
+    "gold": 300,
+    "dust": 25,
+    "gems": 25,
+    "pot": null
+   }
+  },
+  {
+   "tasks": [
+    [
+     "served",
+     1500
+    ],
+    [
+     "delivered",
+     80
+    ],
+    [
+     "wishes",
+     40
+    ]
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 0,
+    "gems": 30,
+    "pot": 2
+   }
+  },
+  {
+   "tasks": [
+    [
+     "tiers",
+     7
+    ],
+    [
+     "album",
+     14
+    ],
+    [
+     "stars",
+     15
+    ]
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 0,
+    "gems": 50,
+    "pot": 3
+   }
+  }
+ ],
+ "helpers": [
+  {
+   "id": "rabbit",
+   "name": "Thỏ Mây",
+   "pick": true,
+   "plant": false,
+   "water": false,
+   "hours": 4,
+   "tiers": 2,
+   "feePct": 0,
+   "gems": 0
+  },
+  {
+   "id": "frog",
+   "name": "Ếch Xanh",
+   "pick": false,
+   "plant": false,
+   "water": true,
+   "hours": 6,
+   "tiers": 3,
+   "feePct": 3,
+   "gems": 0
+  },
+  {
+   "id": "bear",
+   "name": "Gấu Nâu",
+   "pick": true,
+   "plant": true,
+   "water": false,
+   "hours": 4,
+   "tiers": 4,
+   "feePct": 25,
+   "gems": 0
+  },
+  {
+   "id": "owl",
+   "name": "Cú Đêm",
+   "pick": true,
+   "plant": false,
+   "water": true,
+   "hours": 8,
+   "tiers": 0,
+   "feePct": 0,
+   "gems": 300
+  },
+  {
+   "id": "fox",
+   "name": "Cáo Nhỏ",
+   "pick": true,
+   "plant": true,
+   "water": true,
+   "hours": 8,
+   "tiers": 0,
+   "feePct": 10,
+   "gems": 600
+  }
+ ],
+ "help": {
+  "round": 30,
+  "from": 2,
+  "every": 4,
+  "xpPct": 50
+ },
  "newExtra": {
   "today": {
    "water": 0,
    "fuse": 0,
    "greet": 0,
-   "gifts": 0
+   "gifts": 0,
+   "plays": 0
   },
   "rack": [],
   "checkin": {
@@ -1553,6 +1953,14 @@
   "look": {
    "avatar": "crop:carrot",
    "title": "Người mới lên mây"
+  },
+  "seeds": [],
+  "plays": 0,
+  "journey": 0,
+  "helpers": {
+   "owned": [],
+   "jobs": [],
+   "n": 0
   }
  }
 }

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { CROPS, SLOTS_PER_TIER, TIERS, cropDef, xpToNext } from '../core/config';
+import { CROPS, HELP, JOURNEY, PLAY, SLOTS_PER_TIER, TIERS, cropDef, xpToNext } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { ONLINE, bus, store, useGame } from '../store';
 import { BagSheet, SettingsSheet, ShopSheet, SlotSheet, TierSheet } from './sheets';
 import { OrdersSheet } from './OrdersSheet';
+import { HelperSheet, shiftsDone } from './Helpers';
+import { JourneySheet } from './Journey';
+import { StarGame, StarSheet } from './StarGame';
 import { PotsSheet } from './PotsSheet';
 import { ProfileSheet } from './Profile';
 import { Reveal } from './Reveal';
@@ -18,9 +21,9 @@ import { onToast, toast } from './toast';
 export type Sheet =
   | { kind: 'slot'; ix: number } | { kind: 'tier' } | { kind: 'bag' }
   | { kind: 'pots'; potId?: number } | { kind: 'orders' } | { kind: 'shop' } | { kind: 'village' } | { kind: 'settings' }
-  | { kind: 'today' } | { kind: 'stall'; tab?: StallTab } | { kind: 'wish' } | { kind: 'profile'; tab?: 'me' | 'achievements' };
+  | { kind: 'today' } | { kind: 'stall'; tab?: StallTab } | { kind: 'wish' } | { kind: 'play' } | { kind: 'journey' } | { kind: 'helper'; tier: number } | { kind: 'profile'; tab?: 'me' | 'achievements' };
 
-const TITLES = { tier: 'Mở tầng mây', bag: 'Kho', pots: 'Chậu', orders: 'Đơn hàng', shop: 'Cửa hàng', village: 'Làng Mây', settings: 'Cài đặt', today: 'Hôm nay', stall: 'Tiệm Mây', profile: 'Trang cá nhân', wish: 'Vòng quay' };
+const TITLES = { tier: 'Mở tầng mây', bag: 'Kho', pots: 'Chậu', orders: 'Đơn hàng', shop: 'Cửa hàng', village: 'Làng Mây', settings: 'Cài đặt', today: 'Hôm nay', stall: 'Tiệm Mây', profile: 'Trang cá nhân', wish: 'Ước nguyện', play: 'Hứng sao', journey: 'Hành trình', helper: 'Người làm vườn' };
 
 const isReady = (ix: number) => { const p = store.state.slots[ix]?.plant; return !!p && store.now() >= p.readyAt; };
 /** Ô đang chờ server trả lời; chạm thêm lần nữa thì bỏ qua. */
@@ -70,7 +73,8 @@ function guide(s: G.GameState): string | null {
   if (!st.sold && !s.extra.shop.goods.length) return 'Mở Kho, chạm vào cà rốt rồi bày lên quầy để khách tới mua';
   if (!st.delivered) return 'Gom đủ nông sản rồi mở Đơn hàng để giao, khách trả cao hơn bán ở quầy';
   if (s.tiers < 2) return `Lên cấp ${TIERS[1].level} và gom ${fmt(TIERS[1].gold)} Gold để mở tầng 2`;
-  if (!s.extra.wish.n && wishReady()) return 'Bấm 🎡 để thử vòng quay, bạn có sẵn Kim Cương';
+  if (!s.extra.wish.n && wishReady()) return 'Bấm 💫 để ước nguyện, bạn có sẵn Kim Cương';
+  if (!s.extra.helpers.n && !s.extra.helpers.jobs.length) return 'Thỏ Mây muốn phụ vườn, bấm 🐰 để giao một tầng';
   if (s.extra.shop.stands.every((x) => x === null) && G.fillable(s)) return 'Trưng một chậu dư ở Tiệm Mây, tiệm đẹp thì khách trả thêm';
   return null;
 }
@@ -104,6 +108,7 @@ function Garden() {
   const now = useNow(500);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [lastCrop, setLastCrop] = useState(CROPS[0].id);
+  const [playing, setPlaying] = useState(false);
   const [busy, run] = useBusy();
   const close = () => setSheet(null);
 
@@ -116,6 +121,7 @@ function Garden() {
       bus.on('water', (ix) => void waterSlots([ix])),
       bus.on('tier', () => setSheet({ kind: 'tier' })),
       bus.on('shop', () => setSheet({ kind: 'stall' })),
+      bus.on('helper', (tier) => setSheet({ kind: 'helper', tier })),
       bus.on('gift', () => void takeGift()),
     ];
     return () => offs.forEach((f) => f());
@@ -151,10 +157,15 @@ function Garden() {
         </div>
         <span className="coin" title={`${fmt(s.gold)} Gold`}>🪙 {short(s.gold)}</span>
         <span className="coin" title={`${fmt(s.dust)} Bụi Mây`}>✨ {short(s.dust)}</span>
-        <button className="coin" title={`${fmt(s.gems)} Kim Cương`} aria-label={`${fmt(s.gems)} Kim Cương, mở vòng quay`} onClick={() => go({ kind: 'wish' })}>💎 {short(s.gems)}</button>
+        <button className="coin" title={`${fmt(s.gems)} Kim Cương`} aria-label={`${fmt(s.gems)} Kim Cương, mở ước nguyện`} onClick={() => go({ kind: 'wish' })}>💎 {short(s.gems)}</button>
         <button className="icon gift" aria-label="Hôm nay" onClick={() => go({ kind: 'today' })}>🎁{gifts > 0 && <i className="badge" aria-label={`${gifts} phần thưởng chờ nhận`}>{gifts}</i>}</button>
       </header>
-      {!sheet && <button className="spinner" aria-label="Vòng quay" onClick={() => go({ kind: 'wish' })}><span aria-hidden>🎡</span>{wishReady() && <i className="badge" aria-label="Đủ Kim Cương để quay">!</i>}</button>}
+      {!sheet && <div className="side">
+        <button aria-label="Ước nguyện" onClick={() => go({ kind: 'wish' })}><span aria-hidden>💫</span>{wishReady() && <i className="badge" aria-label="Đủ Kim Cương để ước">!</i>}</button>
+        {s.stats.harvests > 0 && <button aria-label="Hứng sao" onClick={() => go({ kind: 'play' })}><span aria-hidden>⭐</span>{s.extra.today.plays < PLAY.perDay && <i className="badge" aria-label="Lượt có thưởng còn lại">{PLAY.perDay - s.extra.today.plays}</i>}</button>}
+        {s.stats.harvests > 0 && s.extra.journey < JOURNEY.length && <button aria-label="Hành trình" onClick={() => go({ kind: 'journey' })}><span aria-hidden>🗺️</span>{G.chapterReady(s) && <i className="badge" aria-label="Xong một chặng">!</i>}</button>}
+        {s.tiers >= HELP.from && <button aria-label="Người làm vườn" onClick={() => go({ kind: 'helper', tier: s.extra.helpers.jobs.find((j) => j.done)?.tier ?? s.extra.helpers.jobs[0]?.tier ?? 0 })}><span aria-hidden>🐰</span>{shiftsDone() > 0 && <i className="badge" aria-label="Ca đã xong">{shiftsDone()}</i>}</button>}
+      </div>}
       {hint && !sheet && <p className="hint">{hint}</p>}
 
       {!sheet && (
@@ -181,6 +192,9 @@ function Garden() {
           {sheet.kind === 'village' && <Village close={close} />}
           {sheet.kind === 'today' && <TodaySheet openProfile={() => setSheet({ kind: 'profile', tab: 'achievements' })} />}
           {sheet.kind === 'wish' && <WishSheet />}
+          {sheet.kind === 'play' && <StarSheet close={close} start={() => setPlaying(true)} />}
+          {sheet.kind === 'journey' && <JourneySheet />}
+          {sheet.kind === 'helper' && <HelperSheet tier={sheet.tier} go={(tier) => setSheet({ kind: 'helper', tier })} />}
           {sheet.kind === 'stall' && <StallSheet initial={sheet.tab} />}
           {sheet.kind === 'profile' && <ProfileSheet open={setSheet} initial={sheet.tab} />}
           {sheet.kind === 'settings' && <SettingsSheet close={close} />}
@@ -200,6 +214,7 @@ function Garden() {
       </nav>
       <Reveal />
       <WishShowcase />
+      {playing && <StarGame onClose={() => setPlaying(false)} />}
       <Toasts />
     </>
   );

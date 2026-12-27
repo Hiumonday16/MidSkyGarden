@@ -105,7 +105,11 @@ Trước khi mở cho người lạ: giới hạn số lần tạo vườn và s
 - Chậu có 16 cấp (plan: 7), 25 mẫu và 5 độ hiếm. Mẫu chưa có hình riêng từng cấp thì dùng lớp trang trí chung vẽ bằng code (`src/game/art.ts`).
 - Tiệm Mây vẽ bằng code.
 - Không có bán nhanh. Hàng bày ở Tiệm Mây, mỗi phút một khách tới mua.
-- Có Kim Cương và hai vòng quay chậu, tỷ lệ công bố trong game. Kim Cương chỉ kiếm bằng cách chơi.
+- Có Kim Cương và hai banner ước nguyện, chậu nổi bật đổi mỗi thứ Hai, tỷ lệ công bố trong game. Kim Cương không bán bằng tiền thật.
+- Chậu (trừ Thần Thoại) và quyền mở sớm cây mua được bằng Kim Cương.
+- Người làm vườn: giao một tầng cho một nhân vật trong vài giờ. Không chạy ngầm, kết quả được tính khi người chơi quay lại.
+- Hành trình 12 chặng và trò chơi nhỏ Hứng sao. Điểm hứng sao do trình duyệt báo lên nên quà có trần và chỉ 3 lượt mỗi ngày.
+- Mã quà chỉ có ở bản online. Repo chỉ giữ mã băm trong `server/app/codes.py`; tạo mã mới bằng `flask code-hash MÃ`.
 - Các bụi hoa là cây trồng, không còn là đồ trang trí.
 - Đăng nhập bằng Google thay cho email và mật khẩu.
 - Bắt đầu với 200 Gold. Cây chín nhanh hơn plan 25–50% (cà rốt 30 giây, hoa trăng 6 giờ), giá và tỷ lệ Bụi Mây chỉnh theo.

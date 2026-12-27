@@ -10,9 +10,10 @@ export type SocialAction =
   | { type: 'collect' }
   | { type: 'swap'; pot: number }
   | { type: 'befriend' | 'unfriend' | 'block' | 'unblock' | 'report' | 'heart'; name: string }
-  | { type: 'thanks' };
+  | { type: 'thanks' }
+  | { type: 'redeem'; code: string };
 
-interface Results { purchase: { crop: string; amount: number }; collect: { gold: number }; swap: { pot: Pot; isNew: boolean }; heart: { gold: number }; thanks: { hearts: number; gold: number } }
+interface Results { purchase: { crop: string; amount: number }; collect: { gold: number }; swap: { pot: Pot; isNew: boolean }; heart: { gold: number }; thanks: { hearts: number; gold: number }; redeem: { gold: number; gems: number; pots: Pot[] } }
 export type SocialResult<A extends SocialAction> = Result<A['type'] extends keyof Results ? Results[A['type']] : object>;
 
 /** Giá bày ở Sạp Mây so với giá gốc, và phần người bán nhận được (phần trăm). */

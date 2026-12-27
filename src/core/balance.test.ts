@@ -41,3 +41,10 @@ it('cà rốt không dẫn đầu mặt nào; cây mở sau lời hơn cây cũ 
   }
   for (const a of CROPS) for (const b of CROPS) if (b.tier > a.tier && b.minutes >= a.minutes) expect(b.price - b.seed, `${b.id} so với ${a.id}`).toBeGreaterThan(a.price - a.seed);
 });
+
+it('người làm vườn chỉ giúp thêm, không thay người chơi', () => {
+  const gain = (i: number, days: number) => simulate({ ...PROFILES[i], helpers: ['fox', 'bear', 'frog'] }, days, 7).at[days].goldIn / [light, steady, heavy][i].at[days].goldIn;
+  expect(gain(0, 40)).toBeLessThan(1.4);
+  expect(gain(1, 40)).toBeLessThan(1.25);
+  expect(gain(2, 14)).toBeLessThan(1.15);
+});

@@ -40,7 +40,7 @@ def test_matches_typescript(trace):
         assert got == step['result'], (i, step['action'])
         assert next(rolls, None) is None, (i, 'số lần random khác nhau')
         assert [p.gold, p.dust, p.gems, p.level, p.xp, p.tiers, len(rules.live(p)), p.order_seq, rules.garden_value(p),
-                rules.beauty(p), p.extra['shop']['till']] == step['after'], (i, step['action'])
+                rules.beauty(p), p.extra['shop']['till'], p.extra['helpers']['n']] == step['after'], (i, step['action'])
     f = trace['final']
     assert [pot_json(x) for x in rules.live(p)] == f['pots']
     assert {k: s.amount for k, s in p.stacks.items() if s.amount} == {k: n for k, n in f['produce'].items() if n}

@@ -7,7 +7,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import api, rules
+from app import api, codes, rules
 from app.rules import B
 from app.models import Ledger, Player, Pot, Slot, Stack, db
 
@@ -335,3 +335,92 @@ def test_parallel_wishes_are_paid_for(app, client):
 def test_new_actions_check_their_fields(client, bad):
     start(client)
     assert client.post('/api/actions', json=bad, headers={'Idempotency-Key': uuid.uuid4().hex}).status_code == 400
+
+
+def act_code(c, code):
+    return act(c, type='redeem', code=code).json
+
+
+@pytest.fixture
+def gift(monkeypatch):
+    """Mã riêng cho test; mã thật không nằm trong repo."""
+    monkeypatch.setattr(codes, 'CODES', {codes.digest('THU MOT'): {'gold': 1000, 'gems': 100, 'pots': 5}, codes.digest('THUHAI'): {'gold': 5, 'gems': 5, 'pots': 0, 'limit': 1, 'login': True}})
+
+
+def test_gift_code_once_per_garden(app, client, gift):
+    s = start(client)
+    pid = give(app, s, gold=50)
+    r = act_code(client, ' thumot ')
+    assert r['result']['ok'] and len(r['result']['pots']) == 5
+    assert all(rules.POTS[x['def']]['rarity'] == 0 and x['id'] for x in r['result']['pots'])
+    assert (r['state']['gold'], r['state']['gems'], len(r['state']['pots'])) == (1050, s['gems'] + 100, len(s['pots']) + 5)
+    assert act_code(client, 'THUMOT')['result']['error'] == 'Vườn này đã nhận quà từ mã này'
+    assert_ledger(app, pid)
+    other = app.test_client()
+    start(other)
+    assert act_code(other, 'THUMOT')['result']['ok']
+
+
+def test_gift_code_wrong_guesses_are_limited(app, client, gift):
+    start(client)
+    for i in range(codes.WRONG_PER_DAY):
+        assert act_code(client, f'SAI{i}')['result']['error'] == codes.WRONG
+    assert 'nhiều lần' in act_code(client, 'THUMOT')['result']['error']
+
+
+def test_limited_gift_code_needs_login_and_stops_at_limit(app, client, gift):
+    pids, clients = [], [app.test_client() for _ in range(3)]
+    for i, c in enumerate(clients):
+        s = start(c)
+        if not i:
+            assert 'đăng nhập' in act_code(c, 'THUHAI')['result']['error']
+        pids.append(give(app, s, google_sub=f'ma-{uuid.uuid4().hex}'))
+    with ThreadPoolExecutor(3) as pool:
+        got = [r['result']['ok'] for r in pool.map(lambda c: act_code(c, 'THUHAI'), clients)]
+    assert sorted(got) == [False, False, True]
+    for pid in pids:
+        assert_ledger(app, pid)
+
+
+def test_helper_shift(app, client, monkeypatch):
+    s = start(client)
+    pid = give(app, s, gold=5000, tiers=4, level=12)
+    with app.app_context():
+        db.session.add_all(Slot(player_id=pid, ix=i) for i in range(8, 32))
+        db.session.commit()
+    t, H = [1_800_000_000_000], 3_600_000
+    monkeypatch.setattr(api, 'now_ms', lambda: t[0])
+    pots = sum(x['pot'] is not None for x in s['slots'])
+    key = uuid.uuid4().hex
+    job = dict(type='hire', who='bear', tier=0, crop='sunflower', seeds=72)
+    r = act(client, key, **job).json
+    assert r['result']['ok'] and act(client, key, **job).json['state']['gold'] == r['state']['gold']  # gửi lại không trừ tiền lần nữa
+    j = r['state']['extra']['helpers']['jobs'][0]
+    assert (j['planted'], j['seeds'], j['until']) == (pots, 72 - pots, t[0] + 4 * H)
+    assert act(client, **job).json['result']['ok'] is False
+    t[0] += 10 * H
+    back = client.get('/api/state').json['state']
+    j = back['extra']['helpers']['jobs'][0]
+    assert j['done'] and j['got']['sunflower'] >= 8 * pots and back['gold'] == r['state']['gold'] + (72 - 9 * pots) * 12
+    assert_ledger(app, pid)
+    assert act(client, type='dismiss', tier=0).json['state']['extra']['helpers']['jobs'] == []
+    assert_ledger(app, pid)
+
+
+def test_helper_two_devices(app, client):
+    """Hai máy giao cùng một người vào hai tầng cùng lúc: chỉ một nơi nhận được."""
+    s = start(client)
+    pid = give(app, s, gold=5000, tiers=6, level=12)
+    twin = app.test_client()
+    twin.set_cookie(api.COOKIE, client.get_cookie(api.COOKIE).value)
+    with ThreadPoolExecutor(2) as pool:
+        got = list(pool.map(lambda x: act(x[0], type='hire', who='rabbit', tier=x[1], crop=None, seeds=0).json['result']['ok'], ((client, 0), (twin, 1))))
+    assert sorted(got) == [False, True]
+    assert_ledger(app, pid)
+
+
+@pytest.mark.parametrize('body', [{'type': 'hire', 'who': 'dog', 'tier': 0, 'crop': None, 'seeds': 0}, {'type': 'hire', 'who': 'bear', 'tier': 0, 'crop': ['x'], 'seeds': 1},
+                                  {'type': 'hire', 'who': 'bear', 'tier': 0, 'crop': None}, {'type': 'play', 'score': 1e9}, {'type': 'redeem', 'code': 5}, {'type': 'gemPot', 'def': 'x'}])
+def test_bad_new_actions(client, body):
+    start(client)
+    assert act(client, **body).status_code == 400

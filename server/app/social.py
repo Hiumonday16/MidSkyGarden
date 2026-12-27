@@ -13,8 +13,8 @@ from sqlalchemy import delete, func, or_, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
-from . import rules
-from .models import (ActionRequest, Decor, Found, Heart, Ledger, Listing, Order, Player, Pot, Relation, Report,
+from . import codes, rules
+from .models import (ActionRequest, Decor, Found, Heart, Ledger, Listing, Order, Player, Pot, Redemption, Relation, Report,
                      Session, Slot, Stack, SwapPot, db)
 from .rules import Refused
 
@@ -274,7 +274,7 @@ def erase(p: Player) -> None:
     db.session.execute(update(Listing).where(Listing.buyer_id == me).values(buyer_id=None))
     db.session.execute(delete(Listing).where(Listing.seller_id == me))
     for table, *cols in ((SwapPot, SwapPot.giver_id), (Relation, Relation.player_id, Relation.other_id), (Report, Report.player_id, Report.other_id),
-                         (Heart, Heart.giver_id, Heart.owner_id), (Session, Session.player_id), (ActionRequest, ActionRequest.player_id),
+                         (Heart, Heart.giver_id, Heart.owner_id), (Session, Session.player_id), (Redemption, Redemption.player_id), (ActionRequest, ActionRequest.player_id),
                          (Ledger, Ledger.player_id), (Order, Order.player_id), (Slot, Slot.player_id), (Stack, Stack.player_id),
                          (Found, Found.player_id), (Decor, Decor.player_id), (Pot, Pot.player_id)):
         db.session.execute(delete(table).where(or_(*(c == me for c in cols))).execution_options(synchronize_session=False))
@@ -297,6 +297,7 @@ ACTIONS = {
     'unblock': (unblock, {'name': rules._text}),
     'heart': (heart, {'name': rules._text}),
     'thanks': (thanks, {}),
+    'redeem': (codes.redeem, {'code': rules._text}),
     'report': (report, {'name': rules._text}),
 }
 

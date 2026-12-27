@@ -274,3 +274,54 @@ export function drawShop(width: number, colors: readonly [string, string], sign:
   c.fillStyle = '#5a3a24'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sign, W / 2, 22, sw - 20);
   return cv;
 }
+
+// ---- Người làm vườn. Có hình `helper-<id>` trong bộ hình thì dùng, chưa có thì vẽ bằng code ----
+const COATS: Record<string, { fur: string; soft: string; coat: string; ears: 'long' | 'eyes' | 'round' | 'tuft' | 'point' }> = {
+  rabbit: { fur: '#fbf4ee', soft: '#ffc9cf', coat: '#7cb8e8', ears: 'long' },
+  frog: { fur: '#8fce6b', soft: '#d9f2bf', coat: '#f0b440', ears: 'eyes' },
+  bear: { fur: '#b07b4f', soft: '#e9cba6', coat: '#d8604f', ears: 'round' },
+  owl: { fur: '#8a7bb8', soft: '#ece4ff', coat: '#3f4a86', ears: 'tuft' },
+  fox: { fur: '#ee8b43', soft: '#fff1e2', coat: '#4d9a6a', ears: 'point' },
+};
+export function drawHelper(id: string, width: number) {
+  if (FRAMES[`helper-${id}`]) return drawArt(`helper-${id}`, width);
+  const [cv, c] = canvas(width, width * 1.2), { fur, soft, coat, ears } = COATS[id], INK = '#4a3428';
+  c.scale(width / 100, width / 100);
+  c.lineJoin = c.lineCap = 'round';
+  const put = (fill: string, path: () => void, lw = 3) => { c.beginPath(); path(); c.fillStyle = fill; c.fill(); if (lw) { c.strokeStyle = INK; c.lineWidth = lw; c.stroke(); } };
+  const oval = (x: number, y: number, rx: number, ry: number, turn = 0) => () => c.ellipse(x, y, rx, ry, turn, 0, 7);
+  if (ears === 'point') { put(fur, oval(82, 92, 9, 20, 0.7)); put(soft, oval(90, 80, 6, 9, 0.7), 0); }
+  put(INK, oval(38, 114, 9, 4), 0); put(INK, oval(62, 114, 9, 4), 0); // giày
+  put(coat, () => c.roundRect(29, 74, 42, 38, 15)); // áo yếm
+  put(fur, oval(26, 90, 7, 11, 0.4)); put(fur, oval(74, 90, 7, 11, -0.4));
+  put('#ffffff55', () => c.roundRect(40, 90, 20, 13, 4), 2);
+  for (const k of [-1, 1]) {
+    const x = 50 + k * 22;
+    if (ears === 'long') { put(fur, oval(50 + k * 15, 18, 8, 19, k * 0.16)); put(soft, oval(50 + k * 15, 19, 3.6, 12, k * 0.16), 0); }
+    if (ears === 'round') { put(fur, oval(x + k * 2, 32, 11, 11)); put(soft, oval(x + k * 2, 33, 5.5, 5.5), 0); }
+    if (ears === 'point') put(fur, () => { c.moveTo(50 + k * 34, 14); c.lineTo(50 + k * 36, 44); c.lineTo(50 + k * 10, 30); c.closePath(); });
+    if (ears === 'tuft') put(fur, () => { c.moveTo(50 + k * 34, 20); c.lineTo(50 + k * 31, 44); c.lineTo(50 + k * 12, 30); c.closePath(); });
+    if (ears === 'eyes') put(fur, oval(x - k * 3, 32, 12, 12));
+  }
+  put(fur, oval(50, 55, 33, 27)); // đầu
+  if (ears === 'tuft') for (const k of [-1, 1]) put(soft, oval(50 + k * 13, 55, 13, 14), 0);
+  else if (ears !== 'eyes') put(soft, oval(50, 65, 15, 11), 0);
+  const ey = ears === 'eyes' ? 33 : 54, ex = ears === 'eyes' ? 19 : 14;
+  for (const k of [-1, 1]) {
+    if (ears === 'eyes') put('#fff', oval(50 + k * ex, ey, 8, 8), 0);
+    put(INK, oval(50 + k * ex, ey, 4.4, 5.4), 0); put('#fff', oval(50 + k * ex + 1.5, ey - 2, 1.6, 1.6), 0);
+    put('#ff9b9b88', oval(50 + k * 23, 64, 5, 3.4), 0);
+  }
+  c.strokeStyle = INK; c.lineWidth = 2.6; c.beginPath();
+  if (ears === 'tuft') { c.stroke(); put('#f2b13c', () => { c.moveTo(45, 60); c.lineTo(55, 60); c.lineTo(50, 69); c.closePath(); }, 2); }
+  else if (ears === 'eyes') { c.arc(50, 56, 15, 0.35, Math.PI - 0.35); c.stroke(); }
+  else { c.arc(46, 65, 4, 0.1, Math.PI); c.stroke(); c.beginPath(); c.arc(54, 65, 4, 0, Math.PI - 0.1); c.stroke(); put(INK, oval(50, 61, 4, 2.9), 0); }
+  // nón rơm, đội lệch cho thấy tai
+  if (ears !== 'eyes') { put('#f3cf74', oval(50, 33, 25, 6.5)); put('#f3cf74', () => { c.moveTo(35, 32); c.quadraticCurveTo(36, 14, 50, 14); c.quadraticCurveTo(64, 14, 65, 32); c.quadraticCurveTo(50, 37, 35, 32); }); c.beginPath(); c.moveTo(35.5, 28); c.quadraticCurveTo(50, 33, 64.5, 28); c.strokeStyle = coat; c.lineWidth = 4; c.stroke(); }
+  return cv;
+}
+export function helperUrl(id: string) {
+  const key = `helper:${id}`;
+  if (!urls.has(key)) urls.set(key, drawHelper(id, 180).toDataURL());
+  return urls.get(key)!;
+}

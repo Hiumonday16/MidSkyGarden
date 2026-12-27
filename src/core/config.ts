@@ -23,18 +23,18 @@ export const CROPS: CropDef[] = [
   { id: 'pumpkin', name: 'Bí ngô', icon: '🎃', minutes: 40, seed: 25, price: 90, xp: 62, dust: 0.25, level: 3, tier: 2 },
   { id: 'grape', name: 'Nho', icon: '🍇', minutes: 180, seed: 60, price: 240, xp: 160, dust: 0.8, level: 4, tier: 2 },
   { id: 'moonflower', name: 'Hoa trăng', icon: '🌸', minutes: 360, seed: 100, price: 400, xp: 260, dust: 1, level: 5, tier: 3 },
-  { id: 'tulip', name: 'Tulip', icon: '🌷', minutes: 10, seed: 15, price: 42, xp: 24, dust: 0.08, level: 8, tier: 4 },
-  { id: 'daisy', name: 'Cúc họa mi', icon: '🌼', minutes: 30, seed: 30, price: 105, xp: 68, dust: 0.22, level: 11, tier: 5 },
-  { id: 'lavender', name: 'Oải hương', icon: '🪻', minutes: 90, seed: 60, price: 230, xp: 150, dust: 0.6, level: 14, tier: 6 },
-  { id: 'rose', name: 'Hoa hồng', icon: '🌹', minutes: 240, seed: 120, price: 470, xp: 310, dust: 1, level: 17, tier: 7 },
-  { id: 'hydrangea', name: 'Cẩm tú cầu', icon: '💠', minutes: 480, seed: 180, price: 780, xp: 520, dust: 1, level: 20, tier: 8 },
-  { id: 'lotus', name: 'Sen hồng', icon: '🪷', minutes: 20, seed: 40, price: 120, xp: 70, dust: 0.16, level: 23, tier: 9 },
-  { id: 'tomato', name: 'Cà chua', icon: '🍅', minutes: 15, seed: 30, price: 95, xp: 56, dust: 0.12, level: 26, tier: 10 },
-  { id: 'corn', name: 'Ngô', icon: '🌽', minutes: 45, seed: 60, price: 200, xp: 128, dust: 0.35, level: 29, tier: 11 },
-  { id: 'bush-violet', name: 'Bụi hoa tím', icon: '🟣', minutes: 60, seed: 90, price: 290, xp: 190, dust: 0.45, level: 32, tier: 12 },
-  { id: 'peony', name: 'Mẫu đơn', icon: '🌸', minutes: 120, seed: 110, price: 440, xp: 285, dust: 0.75, level: 35, tier: 13 },
-  { id: 'blueberry', name: 'Việt quất', icon: '🫐', minutes: 25, seed: 50, price: 170, xp: 105, dust: 0.2, level: 38, tier: 14 },
-  { id: 'bush-rose', name: 'Bụi hồng leo', icon: '🌹', minutes: 180, seed: 180, price: 660, xp: 430, dust: 1, level: 41, tier: 15 },
+  { id: 'tulip', name: 'Tulip', icon: '🌷', minutes: 10, seed: 15, price: 42, xp: 24, dust: 0.08, level: 6, tier: 3 },
+  { id: 'daisy', name: 'Cúc họa mi', icon: '🌼', minutes: 30, seed: 30, price: 105, xp: 68, dust: 0.22, level: 8, tier: 4 },
+  { id: 'lavender', name: 'Oải hương', icon: '🪻', minutes: 90, seed: 60, price: 230, xp: 150, dust: 0.6, level: 11, tier: 5 },
+  { id: 'rose', name: 'Hoa hồng', icon: '🌹', minutes: 240, seed: 120, price: 470, xp: 310, dust: 1, level: 14, tier: 6 },
+  { id: 'hydrangea', name: 'Cẩm tú cầu', icon: '💠', minutes: 480, seed: 180, price: 780, xp: 520, dust: 1, level: 17, tier: 7 },
+  { id: 'lotus', name: 'Sen hồng', icon: '🪷', minutes: 20, seed: 40, price: 120, xp: 70, dust: 0.16, level: 20, tier: 8 },
+  { id: 'tomato', name: 'Cà chua', icon: '🍅', minutes: 15, seed: 30, price: 95, xp: 56, dust: 0.12, level: 23, tier: 9 },
+  { id: 'corn', name: 'Ngô', icon: '🌽', minutes: 45, seed: 60, price: 200, xp: 128, dust: 0.35, level: 26, tier: 10 },
+  { id: 'bush-violet', name: 'Bụi hoa tím', icon: '🟣', minutes: 60, seed: 90, price: 290, xp: 190, dust: 0.45, level: 29, tier: 11 },
+  { id: 'peony', name: 'Mẫu đơn', icon: '🌸', minutes: 120, seed: 110, price: 440, xp: 285, dust: 0.75, level: 32, tier: 12 },
+  { id: 'blueberry', name: 'Việt quất', icon: '🫐', minutes: 25, seed: 50, price: 170, xp: 105, dust: 0.2, level: 35, tier: 13 },
+  { id: 'bush-rose', name: 'Bụi hồng leo', icon: '🌹', minutes: 180, seed: 180, price: 660, xp: 430, dust: 1, level: 38, tier: 14 },
   { id: 'watermelon', name: 'Dưa hấu', icon: '🍉', minutes: 360, seed: 200, price: 1050, xp: 680, dust: 1, level: 47, tier: 17 },
   { id: 'orchid', name: 'Lan hồ điệp', icon: '🌺', minutes: 90, seed: 140, price: 500, xp: 320, dust: 0.6, level: 50, tier: 18 },
   { id: 'bush-meadow', name: 'Bụi hoa đồng', icon: '💐', minutes: 480, seed: 300, price: 1400, xp: 900, dust: 1, level: 56, tier: 20 },
@@ -91,7 +91,7 @@ export const TIER_COUNT = 100;
 /** Làm tròn hai, ba chữ số đầu cho dễ đọc. */
 const nice = (n: number) => { const k = 10 ** Math.max(0, Math.floor(Math.log10(n)) - (n < 1e6 ? 1 : 2)); return Math.round(n / k) * k; };
 export const TIERS: TierDef[] = Array.from({ length: TIER_COUNT }, (_, i) => ({
-  name: REGIONS[Math.floor(i / 10)], level: tierLevel(i), gold: [0, 200, 1200, 5000][i] ?? nice(300 * i ** 3),
+  name: REGIONS[Math.floor(i / 10)], level: tierLevel(i), gold: [0, 200, 800, 3000, 11000][i] ?? nice(300 * i ** 3),
 }));
 /** Hai tầng đầu mở ngay trong buổi chơi đầu, sau đó cứ 3 cấp một tầng. */
 function tierLevel(i: number) { return [1, 3, 5][i] ?? 3 * i - 1; }
@@ -278,8 +278,65 @@ export const WHEELS: Record<WheelId, { cost: number; ten: number; odds: number[]
 /** Màu sao băng khi ước, theo độ hiếm. Thần Thoại là cầu vồng. */
 export const WISH_COLORS = ['#ffffff', '#58b4ff', '#b98cff', '#ffc53d', 'rainbow'];
 
+/** Chậu nổi bật đổi mỗi tuần: [bậc, độ lệch trong vòng xoay]. Trúng bậc đó thì `share` cơ hội ra đúng chậu nổi bật. */
+export const FEATURED: { share: number; picks: Record<WheelId, [Rarity, number][]> } = { share: 0.5, picks: { gem: [[3, 0], [2, 0]], gold: [[2, 3], [1, 0]] } };
+
+// ---- Mua thẳng bằng Kim Cương ----
+/** Giá một chậu tự chọn theo độ hiếm. Thần Thoại không bán. */
+export const GEM_POT = [2, 20, 80, 400];
+/** Mở sớm một loại cây trong `ahead` loại kế tiếp: base + perTier × tầng của cây. */
+export const GEM_CROP = { base: 20, perTier: 10, ahead: 3 };
+
+// ---- Trò chơi hứng sao ----
+/** Mỗi ngày `perDay` lượt có thưởng. Gold nhân số tầng, `xpPct` là phần trăm XP của cấp hiện tại. */
+export const PLAY = {
+  perDay: 3, seconds: 30,
+  medals: [
+    { score: 0, gold: 10, dust: 0, gems: 0, xpPct: 1 }, { score: 15, gold: 30, dust: 1, gems: 0, xpPct: 2 },
+    { score: 30, gold: 60, dust: 2, gems: 0, xpPct: 4 }, { score: 45, gold: 100, dust: 3, gems: 1, xpPct: 6 },
+  ],
+};
+
+// ---- Hành trình ----
+export interface Chapter { name: string; story: string; tasks: [Metric, number][]; prize: Prize }
+/** Từng chặng một, xong cả ba việc thì nhận quà và mở chặng sau. */
+export const JOURNEY: Chapter[] = [
+  { name: 'Hạt mầm đầu tiên', story: 'Một cơn gió thả bạn xuống khu vườn bỏ quên giữa trời.', tasks: [['harvests', 15], ['delivered', 2], ['enhances', 2]], prize: { gold: 60, dust: 0, gems: 5 } },
+  { name: 'Tiệm nhỏ mở cửa', story: 'Khách mây nghe mùi cà rốt chín nên rủ nhau ghé lại.', tasks: [['served', 20], ['fusions', 1], ['tiers', 2]], prize: { gold: 0, dust: 5, gems: 5 } },
+  { name: 'Đêm sao rơi', story: 'Đêm nay sao rơi rất thấp, với tay là hái được.', tasks: [['wishes', 3], ['plays', 1], ['harvests', 50]], prize: { gold: 0, dust: 0, gems: 10, pot: 1 } },
+  { name: 'Người bạn tai dài', story: 'Thỏ Mây ngủ gật bên luống nho và xin ở lại phụ vườn.', tasks: [['level', 6], ['helped', 10], ['delivered', 10]], prize: { gold: 100, dust: 6, gems: 10 } },
+  { name: 'Vườn ba tầng', story: 'Tầng mây thứ ba thơm mùi hoa trăng.', tasks: [['tiers', 3], ['album', 7], ['plays', 4]], prize: { gold: 0, dust: 0, gems: 10, pot: 2 } },
+  { name: 'Bàn tay quen đất', story: 'Trồng đủ lâu, cây bắt đầu nhận ra bước chân bạn.', tasks: [['stars', 5], ['harvests', 150], ['best', 4]], prize: { gold: 0, dust: 12, gems: 15 } },
+  { name: 'Khu vườn rộn ràng', story: 'Tiệm Mây có khách quen, ngày nào cũng ghé.', tasks: [['level', 10], ['served', 300], ['delivered', 25]], prize: { gold: 150, dust: 0, gems: 15, pot: 1 } },
+  { name: 'Ánh vàng trong lá', story: 'Có những bông hoa chọn khác đi một chút.', tasks: [['mutants', 3], ['tiers', 4], ['enhances', 40]], prize: { gold: 0, dust: 20, gems: 20 } },
+  { name: 'Nhà sưu tầm trẻ', story: 'Kệ gỗ đầy dần, mỗi chiếc chậu một câu chuyện.', tasks: [['album', 10], ['helped', 100], ['plays', 12]], prize: { gold: 0, dust: 0, gems: 20, pot: 2 } },
+  { name: 'Trên tầng gió', story: 'Ở đây gió đổi hướng, và mây đọng lại như bông.', tasks: [['tiers', 5], ['level', 14], ['best', 7]], prize: { gold: 300, dust: 25, gems: 25 } },
+  { name: 'Phố đông khách', story: 'Từ xa đã thấy đèn lồng Tiệm Mây sáng.', tasks: [['served', 1500], ['delivered', 80], ['wishes', 40]], prize: { gold: 0, dust: 0, gems: 30, pot: 2 } },
+  { name: 'Chạm trời sao', story: 'Khu vườn bỏ quên ngày nào giờ nhìn thấy được từ những vì sao.', tasks: [['tiers', 7], ['album', 14], ['stars', 15]], prize: { gold: 0, dust: 0, gems: 50, pot: 3 } },
+];
+
+// ---- Người làm vườn ----
+export interface HelperDef {
+  id: string; name: string; pick: boolean; plant: boolean; water: boolean; hours: number;
+  /** Số tầng cần có để thuê; người mua bằng Kim Cương thì bằng 0. */
+  tiers: number;
+  /** Tiền thuê một ca, tính theo phần trăm tiền lời tối đa một tầng làm được trong ca. */
+  feePct: number;
+  /** Giá mua hẳn. 0 là không bán. */
+  gems: number;
+}
+export const HELPERS: HelperDef[] = [
+  { id: 'rabbit', name: 'Thỏ Mây', pick: true, plant: false, water: false, hours: 4, tiers: 2, feePct: 0, gems: 0 },
+  { id: 'frog', name: 'Ếch Xanh', pick: false, plant: false, water: true, hours: 6, tiers: 3, feePct: 3, gems: 0 },
+  { id: 'bear', name: 'Gấu Nâu', pick: true, plant: true, water: false, hours: 4, tiers: 4, feePct: 25, gems: 0 },
+  { id: 'owl', name: 'Cú Đêm', pick: true, plant: false, water: true, hours: 8, tiers: 0, feePct: 0, gems: 300 },
+  { id: 'fox', name: 'Cáo Nhỏ', pick: true, plant: true, water: true, hours: 8, tiers: 0, feePct: 10, gems: 600 },
+];
+/** Người làm đi một vòng mỗi `round` phút. Từ tầng 2 có một chỗ, thêm một chỗ mỗi `every` tầng. XP chỉ được một phần. */
+export const HELP = { round: 30, from: 2, every: 4, xpPct: 50 };
+
 // ---- Thành tích ----
-export type Metric = 'harvests' | 'delivered' | 'enhances' | 'best' | 'album' | 'tiers' | 'mutants' | 'stars' | 'served' | 'hearts' | 'days' | 'wishes';
+export type Metric = 'level' | 'fusions' | 'plays' | 'helped' | 'harvests' | 'delivered' | 'enhances' | 'best' | 'album' | 'tiers' | 'mutants' | 'stars' | 'served' | 'hearts' | 'days' | 'wishes';
 export interface AchDef { id: Metric; icon: string; name: string; unit: string; goals: number[]; title: string }
 /** Danh hiệu nhận được khi xong mốc thứ hai. */
 export const ACHIEVEMENTS: AchDef[] = [
@@ -306,5 +363,6 @@ export const DAY_OFFSET_HOURS = 7;
 
 export const xpToNext = (level: number) => 22 * level * level;
 export const cropDef = (id: string) => CROPS.find((c) => c.id === id)!;
+export const helperDef = (id: string) => HELPERS.find((h) => h.id === id)!;
 export const potDef = (id: string) => POTS.find((p) => p.id === id)!;
 export const decorDef = (id: string) => DECOR.find((d) => d.id === id)!;

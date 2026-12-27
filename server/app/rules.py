@@ -26,6 +26,8 @@ EV = B['events']
 SHOP = B['shop']
 O = B['orders']
 F = B['forge']
+HELPERS = {h['id']: h for h in B['helpers']}
+HELP = B['help']
 SPECIAL = O['count']  # vị trí của đơn đặc biệt
 
 
@@ -93,7 +95,7 @@ def item_price(item: str) -> int:
 
 
 def unlocked(p: Player, crop: dict) -> bool:
-    return p.level >= crop['level'] and p.tiers >= crop['tier']
+    return p.level >= crop['level'] and p.tiers >= crop['tier'] or crop['id'] in p.extra['seeds']
 
 
 def add_item(p: Player, item: str, n: int) -> None:
@@ -145,7 +147,7 @@ def with_defaults(saved: dict | None) -> dict:
     """Bản sao cụm `extra`, thêm các trường mới mà vườn cũ chưa có."""
     out = copy.deepcopy(B['newExtra'])
     for k, v in copy.deepcopy(saved or {}).items():
-        out[k] = {**out[k], **v} if k in ('today', 'shop', 'checkin', 'look', 'wish') else v
+        out[k] = {**out[k], **v} if k in ('today', 'shop', 'checkin', 'look', 'wish', 'helpers') else v
     return out
 
 
@@ -175,6 +177,10 @@ def consume(pot: Pot) -> None:
 
 
 # ---- Vườn ----
+def grow_ms(p: Player, crop_id: str) -> int:
+    return math.floor(CROPS[crop_id]['minutes'] * 60_000 * (100 - B['starCut'] * stars(p, crop_id)) / 100)
+
+
 def plant_one(p, ix, crop_id, now, speed):
     slot, crop = slot_at(p, ix), CROPS[crop_id]
     if slot is None or slot.pot is None:
@@ -186,8 +192,7 @@ def plant_one(p, ix, crop_id, now, speed):
     # Hết sạch Gold thì cà rốt miễn phí, để không ai bị kẹt.
     pay(p, 0 if crop_id == FIRST_CROP and p.gold < crop['seed'] else crop['seed'])
     slot.crop, slot.planted_ms, slot.watered = crop_id, now, False
-    grow = math.floor(crop['minutes'] * 60_000 * (100 - B['starCut'] * stars(p, crop_id)) / 100)
-    slot.ready_ms = now + grow // speed
+    slot.ready_ms = now + grow_ms(p, crop_id) // speed
 
 
 def plant(p, a, now, rng, speed):
@@ -324,6 +329,27 @@ def buy(p, a, now, rng, speed):
     for _ in range(a['n'] - 1):
         add_pot(p, a['def'])
     return {'pot': add_pot(p, a['def'])}
+
+
+def gem_pot(p, a, now, rng, speed):
+    """Mua đúng mẫu mình chọn bằng Kim Cương."""
+    r = POTS[a['def']]['rarity']
+    if r >= len(B['gemPot']):
+        raise Refused('Chậu Thần Thoại không bán')
+    pay_gems(p, B['gemPot'][r])
+    return {'pot': add_pot(p, a['def'])}
+
+
+def gem_crop(p, a, now, rng, speed):
+    """Mở sớm một trong vài loại cây kế tiếp."""
+    c, g = CROPS[a['crop']], B['gemCrop']
+    if unlocked(p, c):
+        raise Refused('Bạn đã trồng được cây này')
+    if c not in [x for x in B['crops'] if not unlocked(p, x)][:g['ahead']]:
+        raise Refused(f"Chỉ mở sớm được {g['ahead']} loại cây kế tiếp")
+    pay_gems(p, g['base'] + g['perTier'] * c['tier'])
+    p.extra['seeds'].append(c['id'])
+    return {}
 
 
 def buy_rack(p, a, now, rng, speed):
@@ -527,6 +553,7 @@ def tick(p: Player, now: int, rng, speed: int = 1) -> None:
     """Chạy trước mỗi hành động và khi vào game: tính khách mua hàng, đủ đơn, và sang ngày mới thì có nhiệm vụ mới."""
     p.extra = with_defaults(p.extra)
     settle(p, now, speed)
+    work(p, now, rng, speed)
     places = {o.place for o in open_orders(p)}
     for i in range(O['count']):
         if i not in places:
@@ -634,7 +661,8 @@ def metric(p: Player, name: str) -> int:
         'harvests': lambda: p.harvests, 'delivered': lambda: p.delivered, 'enhances': lambda: p.enhances, 'hearts': lambda: p.hearts,
         'best': lambda: max((y.plus for y in live(p)), default=0), 'album': lambda: len(p.found), 'tiers': lambda: p.tiers,
         'mutants': lambda: x['mutants'], 'stars': lambda: sum(stars(p, c) for c in CROPS), 'served': lambda: x['shop']['served'],
-        'days': lambda: x['checkin']['n'], 'wishes': lambda: x['wish']['n'],
+        'days': lambda: x['checkin']['n'], 'wishes': lambda: x['wish']['n'], 'level': lambda: p.level, 'fusions': lambda: p.fusions,
+        'plays': lambda: x['plays'], 'helped': lambda: x['helpers']['n'],
     }[name]()
 
 
@@ -825,6 +853,15 @@ def greet(p, a, now, rng, speed):
 
 
 # ---- Vòng quay ----
+def featured(wheel: str, day: int) -> list[str]:
+    """Các chậu nổi bật của một vòng trong tuần; tuần bắt đầu từ thứ Hai."""
+    out = []
+    for level, shift in B['featured']['picks'][wheel]:
+        pool = [x['id'] for x in B['pots'] if x['rarity'] == level]
+        out.append(pool[((day + 3) // 7 + shift) % len(pool)])
+    return out
+
+
 def wish(p, a, now, rng, speed):
     """Quay 1 hoặc 10 lượt; tỷ lệ công bố nằm trong WHEELS ở config.ts."""
     wheel, n = a['wheel'], a['n']
@@ -832,6 +869,7 @@ def wish(p, a, now, rng, speed):
         raise Refused('Số lượt không hợp lệ')
     w = B['wheels'][wheel]
     (pay_gems if wheel == 'gem' else pay)(p, w['ten'] if n == 10 else w['cost'])
+    stars_now = featured(wheel, p.daily_day)
     count, pity, best, pots, is_new = p.extra['wish'], w['pity'], 0, [], []
     for i in range(n):
         r, roll = len(B['rarities']) - 1, math.floor(rng() * 10_000)
@@ -847,11 +885,153 @@ def wish(p, a, now, rng, speed):
             count[wheel] = 0
         best = max(best, r)
         pool = [x['id'] for x in B['pots'] if x['rarity'] == r]
-        definition = pool[math.floor(rng() * len(pool))]
+        star, v, share = next((d for d in stars_now if POTS[d]['rarity'] == r), None), rng(), B['featured']['share']
+        if star and v < share:
+            definition = star
+        else:
+            definition = pool[math.floor(((v - share) / (1 - share) if star else v) * len(pool))]
         is_new.append(definition not in discovered(p))
         pots.append(add_pot(p, definition))
     count['n'] += n
     return {'pots': pots, 'isNew': is_new}
+
+
+# ---- Hứng sao và hành trình ----
+def play(p, a, now, rng, speed):
+    """Ghi một lượt hứng sao. Điểm do trình duyệt báo lên, nên thưởng có trần và giới hạn lượt mỗi ngày."""
+    score, today = a['score'], p.extra['today']
+    if score < 0:
+        raise Refused('Điểm không hợp lệ')
+    if today['plays'] >= B['play']['perDay']:
+        raise Refused('Hôm nay đã hết lượt có thưởng')
+    medal = max(i for i, m in enumerate(B['play']['medals']) if score >= m['score'])
+    m = B['play']['medals'][medal]
+    gold, xp = m['gold'] * p.tiers, xp_to_next(p.level) * m['xpPct'] // 100
+    today['plays'] += 1
+    p.extra['plays'] += 1
+    p.gold += gold
+    p.dust += m['dust']
+    p.gems += m['gems']
+    return {'medal': medal, 'gold': gold, 'dust': m['dust'], 'gems': m['gems'], 'xp': xp, 'levelUps': add_xp(p, xp)}
+
+
+def chapter(p, a, now, rng, speed):
+    if p.extra['journey'] >= len(B['journey']):
+        raise Refused('Bạn đã đi hết hành trình')
+    c = B['journey'][p.extra['journey']]
+    if any(metric(p, name) < goal for name, goal in c['tasks']):
+        raise Refused('Chưa xong các việc của chặng này')
+    p.extra['journey'] += 1
+    return award(p, c['prize'], rng)
+
+
+# ---- Người làm vườn ----
+def rounds_of(h: dict) -> int:
+    """Số vòng trong một ca, tính cả vòng đầu ngay lúc giao việc."""
+    return h['hours'] * 60 // HELP['round'] + 1
+
+
+def helper_fee(p: Player, h: dict) -> int:
+    k = B['slotsPerTier'] * rounds_of(h) * h['feePct']
+    return max(((c['price'] - c['seed']) * k // (100 * math.ceil(c['minutes'] / HELP['round'])) for c in B['crops'] if unlocked(p, c)), default=0)
+
+
+def work(p, now, rng, speed) -> None:
+    """Làm các vòng đã tới giờ. Người làm hái không ra Bụi Mây hay đột biến, không tính nhiệm vụ và sao thành thạo."""
+    step, size, team = HELP['round'] * 60_000 // speed, B['slotsPerTier'], p.extra['helpers']
+    for j in team['jobs']:
+        if j['done']:
+            continue
+        h = HELPERS[j['who']]
+        while j['at'] + step <= min(now, j['until']):
+            j['at'] += step
+            t = j['at']
+            for slot in p.slots[j['tier'] * size:(j['tier'] + 1) * size]:
+                if h['pick'] and slot.crop and t >= slot.ready_ms:
+                    crop, bonus = CROPS[slot.crop], pot_bonus(slot.pot)
+                    sure = math.floor(bonus)
+                    n, xp = 1 + sure + (1 if rng() < bonus - sure else 0), crop['xp'] * HELP['xpPct'] // 100
+                    add_item(p, crop['id'], n)
+                    add_xp(p, xp)
+                    j['got'][crop['id']] = j['got'].get(crop['id'], 0) + n
+                    j['xp'] += xp
+                    team['n'] += 1
+                    slot.crop = slot.planted_ms = slot.ready_ms = None
+                    slot.watered = False
+                if h['plant'] and j['crop'] and j['seeds'] > 0 and slot.pot is not None and not slot.crop:
+                    j['seeds'] -= 1
+                    j['planted'] += 1
+                    team['n'] += 1
+                    slot.crop, slot.planted_ms, slot.watered = j['crop'], t, False
+                    slot.ready_ms = t + grow_ms(p, j['crop']) // speed
+                if h['water'] and slot.crop and not slot.watered and t < slot.ready_ms:
+                    slot.ready_ms = math.floor(slot.ready_ms - (slot.ready_ms - t) * B['waterCut'])
+                    slot.watered = True
+                    j['watered'] += 1
+                    team['n'] += 1
+        if now >= j['until']:
+            j['done'] = True
+            refund(p, j)
+
+
+def refund(p, j) -> None:
+    """Trả lại tiền hạt giống chưa dùng."""
+    if j['crop']:
+        p.gold += j['seeds'] * CROPS[j['crop']]['seed']
+    j['seeds'] = 0
+
+
+def hire(p, a, now, rng, speed):
+    """Giao một ca. Trả trước tiền thuê và tiền hạt giống."""
+    h, t, crop, seeds, team = HELPERS[a['who']], a['tier'], a.get('crop'), a['seeds'], p.extra['helpers']
+    if not 0 <= t < p.tiers:
+        raise Refused('Tầng này chưa mở')
+    if h['gems'] and h['id'] not in team['owned']:
+        raise Refused('Bạn chưa có người này')
+    if p.tiers < h['tiers']:
+        raise Refused(f"Cần mở tầng {h['tiers']}")
+    busy = [j for j in team['jobs'] if not j['done']]
+    if any(j['who'] == h['id'] for j in busy):
+        raise Refused(f"{h['name']} đang làm ở tầng khác")
+    if any(j['tier'] == t for j in busy):
+        raise Refused('Tầng này đã có người làm')
+    if len(busy) >= (0 if p.tiers < HELP['from'] else min(len(HELPERS), 1 + (p.tiers - HELP['from']) // HELP['every'])):
+        raise Refused('Đã đủ số người làm cùng lúc')
+    if h['plant']:
+        if not 0 <= seeds <= B['slotsPerTier'] * rounds_of(h) or seeds and not crop:
+            raise Refused('Số hạt giống không hợp lệ')
+    elif seeds or crop is not None:
+        raise Refused('Số hạt giống không hợp lệ')
+    if crop and not unlocked(p, CROPS[crop]):
+        raise Refused('Chưa mở khóa cây này')
+    pay(p, helper_fee(p, h) + (seeds * CROPS[crop]['seed'] if crop else 0))
+    team['jobs'] = [j for j in team['jobs'] if not j['done'] or j['who'] != h['id'] and j['tier'] != t]
+    team['jobs'].append({'who': h['id'], 'tier': t, 'crop': crop, 'seeds': seeds, 'at': now - HELP['round'] * 60_000 // speed,
+                         'until': now + h['hours'] * 3_600_000 // speed, 'done': False, 'got': {}, 'planted': 0, 'watered': 0, 'xp': 0})
+    work(p, now, rng, speed)
+    return {}
+
+
+def dismiss(p, a, now, rng, speed):
+    """Cho người làm ở một tầng về nghỉ, hoặc cất kết quả của ca đã xong."""
+    team = p.extra['helpers']
+    j = next((x for x in team['jobs'] if x['tier'] == a['tier']), None)
+    if j is None:
+        raise Refused('Tầng này không có người làm')
+    refund(p, j)
+    team['jobs'].remove(j)
+    return {}
+
+
+def buy_helper(p, a, now, rng, speed):
+    h, owned = HELPERS[a['who']], p.extra['helpers']['owned']
+    if not h['gems']:
+        raise Refused('Người này không bán')
+    if h['id'] in owned:
+        raise Refused('Bạn đã có người này')
+    pay_gems(p, h['gems'])
+    owned.append(h['id'])
+    return {}
 
 
 def set_look(p, a, now, rng, speed):
@@ -922,6 +1102,13 @@ ACTIONS = {
     'shelf': (set_shelf, {'ix': _int, 'item': lambda v: v is None or is_item(v)}),
     'addStand': (add_stand, {}),
     'greet': (greet, {}),
+    'gemPot': (gem_pot, {'def': _one_of(POTS)}),
+    'gemCrop': (gem_crop, {'crop': _one_of(CROPS)}),
+    'play': (play, {'score': _int}),
+    'chapter': (chapter, {}),
+    'hire': (hire, {'who': _one_of(HELPERS), 'tier': _int, 'crop': lambda v: v is None or isinstance(v, str) and v in CROPS, 'seeds': _int}),
+    'dismiss': (dismiss, {'tier': _int}),
+    'buyHelper': (buy_helper, {'who': _one_of(HELPERS)}),
     'look': (set_look, {k: _text for k in ('avatar', 'title', 'awning', 'sign', 'hello')}),
 }
 
