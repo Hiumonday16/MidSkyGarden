@@ -8,11 +8,11 @@ it('server dùng đúng bảng số trong config.ts', async () => {
   const prize = ({ gold, dust, gems = 0, pot = null }: { gold: number; dust: number; gems?: number; pot?: number | null }) => ({ gold, dust, gems, pot });
   const data = {
     crops: C.CROPS.map(({ id, minutes, seed, price, xp, dust, level, tier }) => ({ id, minutes, seed, price, xp, dust, level, tier })),
-    pots: C.POTS.map(({ id, rarity }) => ({ id, rarity })),
-    rarities: C.RARITIES.map(({ bonus, recycle }) => ({ bonus, recycle })),
+    pots: C.POTS.map(({ id, rarity, power = null }) => ({ id, rarity, power })),
+    rarities: C.RARITIES.map(({ bonus, fast, dust, luck, recycle }) => ({ bonus, fast, dust, luck, recycle })),
     tiers: C.TIERS.map(({ level, gold }) => ({ level, gold })),
-    slotsPerTier: C.SLOTS_PER_TIER, enhance: C.ENHANCE, pityStep: C.PITY_STEP, plusBonus: C.PLUS_BONUS, forge: C.FORGE, starterPots: C.STARTER_POTS,
-    fuseFee: C.FUSE_FEE, fuseUpRate: C.FUSE_UP_RATE, fuseDustRefund: C.FUSE_DUST_REFUND,
+    slotsPerTier: C.SLOTS_PER_TIER, enhance: C.ENHANCE, pityStep: C.PITY_STEP, plusBonus: C.PLUS_BONUS, wingsPct: C.WINGS_PCT, forge: C.FORGE, starterPots: C.STARTER_POTS,
+    fuseFee: C.FUSE_FEE, fuseUp: C.FUSE_UP, fuseSure: C.FUSE_SURE, fuseDustRefund: C.FUSE_DUST_REFUND,
     waterCut: C.WATER_CUT, commonPotPrice: C.COMMON_POT_PRICE, xpFactor: C.xpToNext(1),
     startGold: C.START_GOLD, startDust: C.START_DUST, startGems: C.START_GEMS, tierGems: C.TIER_GEMS, wheels: C.WHEELS, startSpares: C.START_SPARES,
     orders: C.ORDERS, valueTiers: C.VALUE_TIERS.map(({ value, pct }) => ({ value, pct })), potValues: C.POT_VALUES,
@@ -32,11 +32,14 @@ it('server dùng đúng bảng số trong config.ts', async () => {
 
 function rngFrom(seed: number) { return () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296; }
 
+/** Các mẫu chậu đã có lần thu hoạch trong ván mẫu. */
+const grew = new Set<string>();
 /** Ván chơi ngẫu nhiên, có cả nước đi sai, để Python chơi lại và phải ra đúng kết quả. */
-function trace(seed: number, steps: number, boost: { gold: number; dust: number; gems: number; level: number }, stock: number) {
+function trace(seed: number, steps: number, boost: { gold: number; dust: number; gems: number; level: number }, stock: number, extra: string[] = []) {
   const pick = rngFrom(seed), roll = rngFrom(seed + 99);
   const s = G.newGame(0);
   Object.assign(s, boost);
+  for (const def of extra) { s.pots.push({ id: s.nextPotId++, def, plus: 0, fails: 0, locked: false }); if (!s.discovered.includes(def)) s.discovered.push(def); }
   if (stock) s.produce = Object.fromEntries(C.CROPS.flatMap((c) => [[c.id, stock], [`${c.id}.gold`, 2]]));
   let now = 0;
   const one = <T>(v: readonly T[]) => v[Math.floor(pick() * v.length)];
@@ -61,19 +64,23 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
       () => ({ type: 'rack', ix: Math.floor(pick() * 4) }), () => ({ type: 'checkin' }), () => ({ type: 'achieve', id: one(C.ACHIEVEMENTS).id }), () => ({ type: 'gift' }),
       () => ({ type: 'stand', ix: Math.floor(pick() * 5), pot: pick() < 0.3 ? null : pot() }), () => ({ type: 'shelf', ix: Math.floor(pick() * 5), item: pick() < 0.3 ? null : item() }),
       () => ({ type: 'addStand' }), () => ({ type: 'greet' }), () => ({ type: 'greet' }), () => ({ type: 'stock', item: item(), amount: 1 }),
-      () => ({ type: 'gemPot', def: one(C.POTS).id }), () => ({ type: 'gemCrop', crop: one(C.CROPS).id }), () => ({ type: 'gemCrop', crop: one(G.nextCrops(s)).id }),
+      () => ({ type: 'gemPot', def: one(C.POTS).id }), () => ({ type: 'gemPot', def: one(C.POTS.filter((p) => p.rarity === 3)).id }),
+      ...Array(3).fill(() => { const top = s.pots.filter((p) => C.potDef(p.def).rarity === 3 && G.isFree(s, p)); return top.length > 1 ? { type: 'fuse', a: top[0].id, b: top[1].id } : { type: 'gemPot', def: 'stump' }; }) as (() => Action)[],
+      // Chậu Thần Thoại được đưa ra vườn, để so khớp cả phép riêng
+      ...Array(3).fill(() => { const p = s.pots.find((x) => C.potDef(x.def).rarity === 4 && G.isFree(s, x)), hole = s.slots.findIndex((x) => x.pot === null); return !p ? { type: 'harvest', slots: all } : hole < 0 ? { type: 'take', slot: slot() } : { type: 'place', slot: hole, pot: p.id }; }) as (() => Action)[], () => ({ type: 'gemCrop', crop: one(C.CROPS).id }), () => ({ type: 'gemCrop', crop: one([...G.nextCrops(s), C.CROPS[0]].slice(0, 3)).id }),
       () => ({ type: 'play', score: Math.floor(pick() * 60) - 2 }), () => ({ type: 'chapter' }), () => ({ type: 'chapter' }), () => ({ type: 'dismiss', tier: Math.floor(pick() * 4) }), () => ({ type: 'buyHelper', who: one(C.HELPERS).id }),
       ...Array(4).fill(() => { const h = one(C.HELPERS); return { type: 'hire', who: h.id, tier: Math.floor(pick() * (s.tiers + 1)), crop: h.plant && pick() < 0.95 ? one(C.CROPS.filter((c) => G.cropUnlocked(s, c.id) || pick() < 0.05)).id : null, seeds: h.plant || pick() < 0.05 ? Math.floor(pick() * 90) : 0 }; }) as (() => Action)[],
       () => ({ type: 'look', avatar: pick() < 0.5 ? `crop:${one(C.CROPS).id}` : `pot:${one(C.POTS).id}`, title: pick() < 0.7 ? one(G.titlesOf(s)) : one(C.ACHIEVEMENTS).title,
         awning: one(C.AWNINGS).id, sign: one(C.SIGNS), hello: pick() < 0.9 ? one(C.HELLOS) : 'Xin chào' }),
     ];
     const action = one(moves)();
+    if (action.type === 'harvest') for (const ix of action.slots) { const x = s.slots[ix]; if (x?.plant && now >= x.plant.readyAt) grew.add(G.findPot(s, x.pot)!.def); }
     const rolls: number[] = [];
     const result = structuredClone(applyAction(s, action, now, () => { const v = roll(); rolls.push(v); return v; }));
     return { now, action, rolls, result, after: [s.gold, s.dust, s.gems, s.level, s.xp, s.tiers, s.pots.length, s.orderSeq, G.gardenValue(s), G.beauty(s), s.extra.shop.till, s.extra.helpers.n] };
   });
   const { clock, version, nextPotId, ...final } = s;
-  return { boost, stock, log, final };
+  return { boost, stock, extra, log, final };
 }
 
 /** Mọi loại hành động; thêm loại mới mà quên ghi ở đây thì TypeScript báo lỗi. */
@@ -85,12 +92,14 @@ const KINDS: Record<Action['type'], 1> = {
 it('ván mẫu cho server chơi lại', async () => {
   const traces = [
     trace(1, 700, { gold: 100, dust: 3, gems: 30, level: 1 }, 0),
-    trace(2, 1200, { gold: 4_000_000, dust: 9000, gems: 5000, level: 60 }, 80),
+    trace(2, 1200, { gold: 4_000_000, dust: 9000, gems: 90000, level: 60 }, 80),
     trace(3, 1200, { gold: 90_000, dust: 400, gems: 400, level: 6 }, 40),
+    trace(4, 600, { gold: 900_000, dust: 900, gems: 9000, level: 60 }, 20, ['rainbow', 'angel', 'rainbow', 'angel', 'stump', 'stump', 'neon', 'neon', 'lava', 'lava', 'frost']),
   ];
   const seen = new Set(traces.flatMap((t) => t.log.filter((l) => l.result.ok).map((l) => l.action.type)));
+  expect([...grew]).toEqual(expect.arrayContaining(['rainbow', 'angel', 'stump', 'lava'])); // phép riêng của chậu Thần Thoại có được so khớp
   const all = Object.keys(KINDS);
   expect(all.filter((k) => !seen.has(k as Action['type']))).toEqual([]); // hành động nào cũng có lần thành công
-  const text = '[\n' + traces.map((t) => `{"boost":${JSON.stringify(t.boost)},"stock":${t.stock},"final":${JSON.stringify(t.final)},"log":[\n${t.log.map((l) => JSON.stringify(l)).join(',\n')}\n]}`).join(',\n') + '\n]\n';
+  const text = '[\n' + traces.map((t) => `{"boost":${JSON.stringify(t.boost)},"stock":${t.stock},"extra":${JSON.stringify(t.extra)},"final":${JSON.stringify(t.final)},"log":[\n${t.log.map((l) => JSON.stringify(l)).join(',\n')}\n]}`).join(',\n') + '\n]\n';
   await expect(text).toMatchFileSnapshot('../../server/tests/golden.json');
 });

@@ -401,7 +401,7 @@ def test_helper_shift(app, client, monkeypatch):
     t[0] += 10 * H
     back = client.get('/api/state').json['state']
     j = back['extra']['helpers']['jobs'][0]
-    assert j['done'] and j['got']['sunflower'] >= 8 * pots and back['gold'] == r['state']['gold'] + (72 - 9 * pots) * 12
+    assert j['done'] and j['got']['sunflower'] >= 8 * pots and back['gold'] == r['state']['gold'] + (72 - 9 * pots) * rules.CROPS['sunflower']['seed']
     assert_ledger(app, pid)
     assert act(client, type='dismiss', tier=0).json['state']['extra']['helpers']['jobs'] == []
     assert_ledger(app, pid)

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { COMMON_POT_PRICE, GEM_POT, DAY_OFFSET_HOURS, RACK_PRICE, RARITIES, STARS, STAR_CUT, CROPS, DECOR, POTS, SLOTS_PER_TIER, TIERS, cropDef, potDef } from '../core/config';
+import { COMMON_POT_PRICE, GEM_POT, DAY_OFFSET_HOURS, RACK_PRICE, RARITIES, STARS, STAR_CUT, CROPS, DECOR, POTS, SLOTS_PER_TIER, TIERS, cropDef, potDef, WINGS_PCT, type Rarity } from '../core/config';
 import * as G from '../core/game';
 import { ONLINE, bus, store, useGame } from '../store';
 import { sfx, sound } from '../sound';
 import { AccountSettings, DeleteAccount } from './Account';
 import type { Sheet } from './App';
-import { Art, CropImg, PotCard, PotImg, RarityTag, act, bonusText, duration, fmt, useBusy, useNow } from './bits';
+import { Art, CropImg, PotCard, PotImg, RarityTag, act, bonusText, duration, fmt, useBusy, useNow, Perks, Power, rarityPerks } from './bits';
 import { GoodsPicker } from './Stall';
 import { toast } from './toast';
 
@@ -18,7 +18,7 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
   const pot = G.findPot(s, slot.pot);
 
   if (!pot) {
-    const free = s.pots.filter((p) => !G.isPlaced(s, p.id)).sort((a, b) => G.potBonus(b) - G.potBonus(a));
+    const free = s.pots.filter((p) => !G.isPlaced(s, p.id)).sort((a, b) => G.potPower(b) - G.potPower(a));
     const holes = s.slots.filter((x) => x.pot === null).length;
     return free.length ? (
       <>
@@ -44,9 +44,12 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
         <div className="grow">
           <b>{potDef(pot.def).name}{pot.plus ? ` +${pot.plus}` : ''}</b> <RarityTag def={pot.def} />
           <div className="muted">{bonusText(G.potBonus(pot))}</div>
+          {potDef(pot.def).rarity > 0 && <small>{rarityPerks(potDef(pot.def).rarity).slice(1).join(' · ')}</small>}
+          {G.winged(s, ix) && <small>🪽 Được đôi cánh cùng tầng che chở, chín nhanh thêm {WINGS_PCT}%</small>}
         </div>
         <button onClick={() => open({ kind: 'pots', potId: pot.id })}>Đập chậu</button>
       </div>
+      <Power def={pot.def} />
       {plant ? (
         <div className="panel">
           <div className="row"><CropImg crop={plant.crop} /><span className="grow"><b>{cropDef(plant.crop).name}</b><small><Mastery crop={plant.crop} /></small></span></div>
@@ -70,7 +73,7 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
               if (!unlocked) return (
                 <li key={c.id} className="crop locked">
                   <span className="big"><CropImg crop={c.id} /></span>
-                  <span className="grow"><b>{c.name}</b><small>Mở ở cấp {c.level}, tầng {c.tier}. {duration(G.growMs(s, c.id))}, bán {fmt(c.price)}</small></span>
+                  <span className="grow"><b>{c.name}</b><small>Mở ở cấp {c.level}, tầng {c.tier}. {duration(G.growMs(s, c.id, ix))}, bán {fmt(c.price)}</small></span>
                   <GemBuy price={G.gemCropPrice(c.id)} label={`Mở sớm ${c.name}`} onBuy={async () => { if (await act({ type: 'gemCrop', crop: c.id })) { sfx('level'); toast(`Đã mở khóa ${c.name}`, 'good'); } }}>Mở sớm</GemBuy>
                 </li>
               );
@@ -80,7 +83,7 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
                     onClick={() => run(async () => { if (await act({ type: 'plant', slots: [ix], crop: c.id })) { sfx('plant'); onPlant(c.id); close(); } })}>
                     <span className="big"><CropImg crop={c.id} /></span>
                     <span className="grow"><b>{c.name}</b>{stars > 0 && <span className="stars" aria-label={`${stars} sao thành thạo`}>{'★'.repeat(stars)}</span>}
-                      <small>{`${duration(G.growMs(s, c.id))} · bán ${fmt(c.price)} · ${c.xp} XP · ✨\u00a0${(c.dust * 100).toLocaleString('vi-VN')}%`}</small>
+                      <small>{`${duration(G.growMs(s, c.id, ix))} · bán ${fmt(c.price)} · ${c.xp} XP · ✨\u00a0${(c.dust * 100).toLocaleString('vi-VN')}%`}</small>
                     </span>
                     <span>{cost ? `🪙 ${fmt(cost)}` : 'Miễn phí'}</span>
                   </button>
@@ -196,6 +199,7 @@ export function ShopSheet({ close }: { close: () => void }) {
       {GEM_POT.map((price, r) => ({ price, r })).reverse().map(({ price, r }) => (
         <div key={r} className="shelfline">
           <h3>{RARITIES[r].name}</h3>
+          <Perks rarity={r as Rarity} />
           <div className="rack">
             {POTS.filter((p) => p.rarity === r).map((p) => (
               <div key={p.id} className="pot-card" style={{ '--rarity': RARITIES[r].color } as React.CSSProperties}>

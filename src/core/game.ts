@@ -1,8 +1,8 @@
 // Luật chơi thuần: không đụng DOM, không tự lấy giờ hay random, để sau này chuyển lên server.
 import {
   ACHIEVEMENTS, ACH_PRIZES, ALBUM_POT, AWNINGS, CHECKIN, COMMON_POT_PRICE, CROPS, DAY_OFFSET_HOURS, DECOR, DEFAULT_SPEED, ENHANCE, EVENTS,
-  FEATURED, FIRST_TITLE, FORGE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_UP_RATE, GEM_CROP, GEM_POT, HELLOS, HELP, HELPERS, JOURNEY, MAX_PLUS, MUTANTS, ORDERS, PITY_STEP, PLAY, PLUS_BONUS, POTS, POT_VALUES,
-  QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, START_DUST, START_GEMS, START_GOLD, START_SPARES,
+  FEATURED, FIRST_TITLE, FORGE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_SURE, FUSE_UP, GEM_CROP, GEM_POT, HELLOS, HELP, HELPERS, JOURNEY, MAX_PLUS, MUTANTS, ORDERS, PITY_STEP, PLAY, PLUS_BONUS, POTS, POT_VALUES,
+  QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, WINGS_PCT, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, START_DUST, START_GEMS, START_GOLD, START_SPARES,
   TIERS, TIER_GEMS, VALUE_TIERS, WATER_CUT, WHEELS, cropDef, decorDef, helperDef, potDef, xpToNext, type Metric, type Prize, type QuestDef, type WheelId,
 } from './config';
 
@@ -50,6 +50,8 @@ export interface Extra {
   seeds: string[];
   /** Tổng số lượt chơi hứng sao có thưởng; số chặng hành trình đã xong. */
   plays: number; journey: number;
+  /** Số lần ghép Huyền Thoại trượt liên tiếp. */
+  fuseMiss: number;
   /** `owned` là người đã mua hẳn, `n` là tổng số việc đã làm giúp. */
   helpers: { owned: string[]; jobs: Job[]; n: number };
 }
@@ -67,7 +69,7 @@ export const newExtra = (): Extra => ({
   },
   wish: { gold: 0, gem: 0, n: 0 },
   look: { avatar: `crop:${CROPS[0].id}`, title: FIRST_TITLE },
-  seeds: [], plays: 0, journey: 0, helpers: { owned: [], jobs: [], n: 0 },
+  seeds: [], plays: 0, journey: 0, fuseMiss: 0, helpers: { owned: [], jobs: [], n: 0 },
 });
 export interface GameState {
   version: number;
@@ -123,10 +125,34 @@ export const findPot = (s: GameState, id: number | null) => s.pots.find((p) => p
 /** Chậu đang trồng trong vườn hoặc đang trưng ở Tiệm Mây. */
 export const isPlaced = (s: GameState, potId: number) => s.slots.some((x) => x.pot === potId) || s.extra.shop.stands.includes(potId);
 export const isFree = (s: GameState, p: Pot) => !p.locked && !isPlaced(s, p.id);
-export const potBonus = (p: Pot) => RARITIES[potDef(p.def).rarity].bonus + p.plus * PLUS_BONUS;
+const rarityOf = (p: Pot) => RARITIES[potDef(p.def).rarity];
+export const potBonus = (p: Pot) => rarityOf(p).bonus + p.plus * PLUS_BONUS;
+/** Sức mạnh chung để xếp chậu nào tốt hơn. */
+export const potPower = (p: Pot) => potBonus(p) + rarityOf(p).fast / 100;
 export const stars = (s: GameState, crop: string) => STARS.filter((n) => (s.extra.grown[crop] ?? 0) >= n).length;
-/** Thời gian trồng một cây (mili giây trong game), đã trừ phần nhờ thành thạo. */
-export const growMs = (s: GameState, crop: string) => Math.floor((cropDef(crop).minutes * 60_000 * (100 - STAR_CUT * stars(s, crop))) / 100);
+const slotPot = (s: GameState, ix: number) => { const id = s.slots[ix]?.pot; return id == null ? undefined : findPot(s, id); };
+/** Ô này được một chậu Cánh Thiên Thần khác cùng tầng che chở. */
+export function winged(s: GameState, ix: number) {
+  const from = ix - (ix % SLOTS_PER_TIER);
+  for (let i = from; i < from + SLOTS_PER_TIER; i++) if (i !== ix) { const p = slotPot(s, i); if (p && potDef(p.def).power === 'wings') return true; }
+  return false;
+}
+/** Thời gian trồng một cây (mili giây trong game), đã trừ phần nhờ thành thạo, độ hiếm của chậu và đôi cánh cùng tầng. */
+export function growMs(s: GameState, crop: string, ix = -1) {
+  const pot = slotPot(s, ix);
+  const cut = STAR_CUT * stars(s, crop) + (pot ? rarityOf(pot).fast + (winged(s, ix) ? WINGS_PCT : 0) : 0);
+  return Math.floor((cropDef(crop).minutes * 60_000 * (100 - cut)) / 100);
+}
+/** Đặt cây vào ô. Chậu Cánh Thiên Thần tự tưới ngay. */
+function sow(s: GameState, ix: number, crop: string, now: number) {
+  const plant: Plant = { crop, plantedAt: now, readyAt: now + growMs(s, crop, ix), watered: false };
+  if (potDef(slotPot(s, ix)!.def).power === 'wings') sprinkle(plant, now);
+  s.slots[ix].plant = plant;
+}
+function sprinkle(plant: Plant, now: number) {
+  plant.readyAt = Math.floor(plant.readyAt - (plant.readyAt - now) * WATER_CUT);
+  plant.watered = true;
+}
 /** Món trong kho: nông sản thường là `carrot`, bản đột biến là `carrot.gold` hoặc `carrot.rainbow`. */
 export const itemCrop = (item: string) => item.split('.')[0];
 export const mutantOf = (item: string) => MUTANTS.find((m) => item.endsWith(`.${m.id}`));
@@ -170,7 +196,7 @@ export function plantCrop(s: GameState, slotIx: number, cropId: string, now: num
   const cost = seedCost(s, cropId);
   if (s.gold < cost) return fail('Không đủ Gold');
   s.gold -= cost;
-  slot.plant = { crop: cropId, plantedAt: now, readyAt: now + growMs(s, cropId), watered: false };
+  sow(s, slotIx, cropId, now);
   return { ok: true };
 }
 
@@ -179,8 +205,7 @@ export function water(s: GameState, slotIx: number, now: number): Result {
   if (!plant) return fail('Không có cây để tưới');
   if (plant.watered) return fail('Cây đã được tưới');
   if (now >= plant.readyAt) return fail('Cây đã chín');
-  plant.readyAt = Math.floor(plant.readyAt - (plant.readyAt - now) * WATER_CUT);
-  plant.watered = true;
+  sprinkle(plant, now);
   s.extra.today.water++;
   return { ok: true };
 }
@@ -203,9 +228,11 @@ export function harvest(s: GameState, slotIx: number, now: number, rng: Rng):
   const crop = slot.plant.crop;
   const bonus = potBonus(pot), sure = Math.floor(bonus); // trên 100% thì chắc chắn gấp đôi, phần dư là cơ hội gấp ba
   const amount = 1 + sure + (rng() < bonus - sure ? 1 : 0);
-  const dust = rng() < cropDef(crop).dust ? 1 : 0;
+  const { dust: more, luck } = rarityOf(pot), dustOdds = (cropDef(crop).dust * (100 + more)) / 100, sureDust = Math.floor(dustOdds);
+  const dust = sureDust + (rng() < dustOdds - sureDust ? 1 : 0);
   let roll = rng(), mutant: string | null = null;
-  for (const m of MUTANTS) { if (roll < m.rate) { mutant = m.id; break; } roll -= m.rate; }
+  for (const m of MUTANTS) { const rate = (m.rate * luck) / 100; if (roll < rate) { mutant = m.id; break; } roll -= rate; }
+  if (mutant && potDef(pot.def).power === 'rainbow') mutant = 'rainbow';
   if (mutant) { addItem(s, `${crop}.${mutant}`, 1); s.extra.mutants++; }
   addItem(s, crop, amount);
   s.extra.grown[crop] = (s.extra.grown[crop] ?? 0) + 1;
@@ -230,7 +257,7 @@ export function placePot(s: GameState, slotIx: number, potId: number): Result {
 export const fillable = (s: GameState) => s.pots.some((p) => isFree(s, p) && potDef(p.def).rarity > 0);
 /** Đặt chậu rảnh tốt nhất vào mọi ô trống. */
 export function fillSlots(s: GameState): Result<{ placed: number }> {
-  const free = s.pots.filter((p) => isFree(s, p)).sort((a, b) => potBonus(b) - potBonus(a) || a.id - b.id);
+  const free = s.pots.filter((p) => isFree(s, p)).sort((a, b) => potPower(b) - potPower(a) || a.id - b.id);
   let placed = 0;
   for (const slot of s.slots) if (slot.pot === null && placed < free.length) slot.pot = free[placed++].id;
   return placed ? { ok: true, placed } : fail('Không có ô trống hoặc chậu rảnh');
@@ -385,14 +412,14 @@ export function fusePreview(s: GameState, aId: number, bId: number): Result<Fuse
   const rarity = potDef(a.def).rarity;
   if (rarity !== potDef(b.def).rarity) return fail('Hai chậu phải cùng độ hiếm');
   if (rarity >= FUSE_FEE.length) return fail('Chậu Thần Thoại không ghép thêm được');
-  const pair = a.def === b.def;
+  const upRate = rarity === 3 && s.extra.fuseMiss >= FUSE_SURE - 1 ? 1 : FUSE_UP[a.def === b.def ? 'twin' : 'mixed'][rarity];
   return {
     ok: true,
     fee: FUSE_FEE[rarity],
-    upRate: pair ? 1 : FUSE_UP_RATE,
+    upRate,
     refund: Math.floor((spentDust(a) + spentDust(b)) * FUSE_DUST_REFUND),
     up: fusePool(s, rarity + 1),
-    same: pair ? [] : fusePool(s, rarity, [a.def, b.def]),
+    same: upRate === 1 ? [] : fusePool(s, rarity, [a.def, b.def]),
   };
 }
 
@@ -405,6 +432,7 @@ export function fuse(s: GameState, aId: number, bId: number, rng: Rng):
   const pool = upgraded ? pv.up : pv.same;
   const def = pool[Math.floor(rng() * pool.length)];
   const isNew = !s.discovered.includes(def);
+  if (potDef(findPot(s, aId)!.def).rarity === 3) s.extra.fuseMiss = upgraded ? 0 : s.extra.fuseMiss + 1;
   s.gold -= pv.fee;
   s.dust += pv.refund;
   s.pots = s.pots.filter((p) => p.id !== aId && p.id !== bId);
@@ -810,11 +838,10 @@ function work(s: GameState, now: number, rng: Rng) {
           j.seeds--;
           j.planted++;
           s.extra.helpers.n++;
-          slot.plant = { crop: j.crop, plantedAt: t, readyAt: t + growMs(s, j.crop), watered: false };
+          sow(s, ix, j.crop, t);
         }
         if (h.water && slot.plant && !slot.plant.watered && t < slot.plant.readyAt) {
-          slot.plant.readyAt = Math.floor(slot.plant.readyAt - (slot.plant.readyAt - t) * WATER_CUT);
-          slot.plant.watered = true;
+          sprinkle(slot.plant, t);
           j.watered++;
           s.extra.helpers.n++;
         }

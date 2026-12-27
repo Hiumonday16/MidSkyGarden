@@ -48,7 +48,7 @@ Luật chơi có hai bản: TypeScript (offline, mô phỏng) và Python (server
 | `src/core/sim.ts` | Người chơi ảo để đo Gold, Bụi Mây và tiến độ |
 | `src/store.ts`, `remote.ts` | Trạng thái, gọi server, cầu nối Phaser và React |
 | `src/game/`, `src/ui/` | Khu vườn (Phaser 4) và các bảng (React) |
-| `src/assets/atlas.webp` | Toàn bộ hình của game trong một file, do `tools/cut_art.py` cắt từ hình gốc trong `image/` (không nằm trong git) |
+| `src/assets/atlas.webp` | Toàn bộ hình của game trong một file, do `tools/cut_art.py` cắt từ hình gốc trong `image/` (không nằm trong git). Bộ hình theo cấp đặt tên `<Tên chậu> 1-16` |
 | `server/app/rules.py` | Luật chơi chạy thật trên server |
 | `server/app/social.py` | Phần nhiều người chơi: tên, chợ, đổi chậu mù, bạn bè, tim, hồ sơ, xếp hạng, xem vườn, xóa tài khoản |
 | `src/sound.ts` | Nhạc nền và hiệu ứng âm thanh, tạo bằng Web Audio |
@@ -108,11 +108,13 @@ Trước khi mở cho người lạ: giới hạn số lần tạo vườn và s
 - Có Kim Cương và hai banner ước nguyện, chậu nổi bật đổi mỗi thứ Hai, tỷ lệ công bố trong game. Kim Cương không bán bằng tiền thật.
 - Chậu (trừ Thần Thoại) và quyền mở sớm cây mua được bằng Kim Cương.
 - Người làm vườn: giao một tầng cho một nhân vật trong vài giờ. Không chạy ngầm, kết quả được tính khi người chơi quay lại.
+- Độ hiếm của chậu còn giúp cây chín nhanh hơn, thêm Bụi Mây và đột biến. Hai chậu Thần Thoại có phép riêng.
+- Ghép ra Huyền Thoại 60%, ra Thần Thoại 10% dù cùng mẫu; lần thứ 20 chắc chắn được.
 - Hành trình 12 chặng và trò chơi nhỏ Hứng sao. Điểm hứng sao do trình duyệt báo lên nên quà có trần và chỉ 3 lượt mỗi ngày.
 - Mã quà chỉ có ở bản online. Repo chỉ giữ mã băm trong `server/app/codes.py`; tạo mã mới bằng `flask code-hash MÃ`.
 - Các bụi hoa là cây trồng, không còn là đồ trang trí.
 - Đăng nhập bằng Google thay cho email và mật khẩu.
-- Bắt đầu với 200 Gold. Cây chín nhanh hơn plan 25–50% (cà rốt 30 giây, hoa trăng 6 giờ), giá và tỷ lệ Bụi Mây chỉnh theo.
+- Bắt đầu với 200 Gold. Thời gian chín từ 30 giây (cà rốt) tới 12 giờ (hoa sao băng), giá và tỷ lệ Bụi Mây chỉnh theo.
 - Giao đơn xong thì 5 phút sau có khách mới, bỏ đơn thì chờ 10 phút (plan: 15 phút).
 - Đơn chỉ hỏi 4 loại cây mở gần nhất. Cây càng lâu chín thì đơn cần càng ít.
 - Giá trị vườn có 7 mốc, khách trả cao hơn giá gốc từ 30% đến 60%. Cứ thêm 4 tầng thì đơn đặt nhiều thêm một lần nữa.

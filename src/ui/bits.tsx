@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../core/actions';
-import { RARITIES, cropDef, potDef } from '../core/config';
+import { POWERS, RARITIES, cropDef, potDef, type Rarity } from '../core/config';
 import { isPlaced, itemCrop, mutantOf, type Pot } from '../core/game';
 import type { SocialAction, SocialResult } from '../core/social';
 import { artUrl, potUrl } from '../game/art';
@@ -83,6 +83,24 @@ export const Avatar = ({ look, size }: { look: string; size: number }) =>
 export function RarityTag({ def }: { def: string }) {
   const r = RARITIES[potDef(def).rarity];
   return <span className="rarity" style={{ background: r.color }}>{r.name}</span>;
+}
+
+/** Tác dụng chung của một độ hiếm, tính ở cấp +0. */
+export function rarityPerks(rarity: Rarity) {
+  const r = RARITIES[rarity];
+  return [
+    r.bonus > 0 && `🌾 ${pct(r.bonus)} cơ hội thu gấp đôi`, r.fast > 0 && `⏱️ Cây chín nhanh hơn ${r.fast}%`,
+    r.dust > 0 && `✨ Cơ hội Bụi Mây tăng ${r.dust}%`, r.luck > 100 && `🌈 Dễ ra đột biến gấp ${(r.luck / 100).toLocaleString('vi-VN')} lần`,
+  ].filter((x) => x !== false);
+}
+export const Perks = ({ rarity }: { rarity: Rarity }) => {
+  const all = rarityPerks(rarity);
+  return all.length ? <ul className="perks">{all.map((x) => <li key={x}>{x}</li>)}</ul> : <small>Chưa có tác dụng thêm, nâng cấp để tăng cơ hội thu gấp đôi.</small>;
+};
+/** Phép riêng của chậu Thần Thoại. */
+export function Power({ def }: { def: string }) {
+  const { power } = potDef(def);
+  return power ? <p className="power"><b>Phép riêng: {POWERS[power].name}</b>{POWERS[power].text}</p> : null;
 }
 
 export function PotCard({ pot, count = 1, note, selected, disabled, onClick }: { pot: Pot; count?: number; note?: string; selected?: boolean; disabled?: boolean; onClick: () => void }) {

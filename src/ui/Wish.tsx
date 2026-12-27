@@ -1,11 +1,11 @@
 // Ước nguyện: banner của tuần, rồi sao rơi, mây đỡ ngôi sao sáng nhất và người chơi hái nó xuống.
 import { useEffect, useRef, useState } from 'react';
-import { DAY_OFFSET_HOURS, FEATURED, POTS, RARITIES, WHEELS, WISH_COLORS, potDef, type WheelId } from '../core/config';
+import { DAY_OFFSET_HOURS, FEATURED, POTS, RARITIES, WHEELS, WISH_COLORS, potDef, type Rarity, type WheelId } from '../core/config';
 import type { Pot } from '../core/game';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { bus, store, useGame } from '../store';
-import { Art, PotImg, RarityTag, act, duration, fmt, useBusy, useNow } from './bits';
+import { Art, Perks, PotImg, Power, RarityTag, act, duration, fmt, useBusy, useNow } from './bits';
 import { toast } from './toast';
 
 const INFO = {
@@ -17,6 +17,8 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rarityOf = (p: Pot) => potDef(p.def).rarity;
 const canPay = (s: G.GameState, w: WheelId, n: number) => (w === 'gem' ? s.gems : s.gold) >= (n === 10 ? WHEELS[w].ten : WHEELS[w].cost);
 export const percent = (odd: number) => `${(odd / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
+/** Tỷ lệ từng chậu, giữ đủ chữ số cho chậu rất hiếm. */
+const tiny = (odd: number) => `${(odd / 100).toLocaleString('vi-VN', { maximumSignificantDigits: 3 })}%`;
 export const wishReady = () => canPay(store.state, 'gem', 1);
 
 const Star = ({ color, size }: { color: string; size?: number }) => (
@@ -35,6 +37,9 @@ export function WishSheet() {
   const day = G.dayOf(now), stars = G.featured(wheel, day), monday = (G.weekOf(day) + 1) * 7 - 3;
   const each = (def: string) => { const r = potDef(def).rarity; return w.odds[r] * (FEATURED.share + (1 - FEATURED.share) / POTS.filter((p) => p.rarity === r).length); };
   const [top, second] = stars.map(potDef);
+  const [info, setInfo] = useState(false);
+  const until = `Đổi sau ${duration((monday - day - 1) * 86_400_000 + (day + 1) * 86_400_000 - DAY_OFFSET_HOURS * 3_600_000 - now)}`;
+  if (info) return <BannerInfo wheel={wheel} stars={stars} each={each} until={until} back={() => setInfo(false)} />;
   return (
     <div className="wishing">
       <div className="banners">
@@ -53,8 +58,9 @@ export function WishSheet() {
           <b>{top.name}</b><RarityTag def={top.id} />
           <b>{second.name}</b><RarityTag def={second.id} />
         </div>
-        <small className="until">Đổi sau {duration((monday - day - 1) * 86_400_000 + (day + 1) * 86_400_000 - DAY_OFFSET_HOURS * 3_600_000 - now)}</small>
+        <small className="until">{until}</small>
       </div>
+      <button onClick={() => setInfo(true)}>ℹ️ Chi tiết banner và các chậu</button>
       <div className="pity">
         <span>Còn tối đa <b>{left}</b> lượt là chắc chắn có {RARITIES[w.pity.rarity].name} trở lên</span>
         <span className="meter"><i style={{ width: `${(s.extra.wish[wheel] / w.pity.after) * 100}%` }} /></span>
@@ -69,6 +75,43 @@ export function WishSheet() {
         <li key={i}><i className={`dot r${i}`} />{RARITIES[i].name}{stars.map(potDef).filter((p) => p.rarity === i).map((p) => <small key={p.id}>riêng {p.name} {percent(each(p.id))}</small>)}<b>{percent(odd)}</b></li>
       ))}</ul>
       <small>Khi trúng độ hiếm của chậu nổi bật thì có {FEATURED.share * 100}% ra đúng chậu đó, phần còn lại chia đều cho mọi mẫu cùng độ hiếm. {wheel === 'gem' && 'Kim Cương nhận từ hành trình, điểm danh, nhiệm vụ, hứng sao, đơn đặc biệt, thành tích và mở tầng mới.'}</small>
+    </div>
+  );
+}
+
+/** Trang chi tiết: luật của banner, tác dụng từng độ hiếm và tỷ lệ ra từng chậu. */
+function BannerInfo({ wheel, stars, each, until, back }: { wheel: WheelId; stars: string[]; each: (def: string) => number; until: string; back: () => void }) {
+  const s = useGame(), w = WHEELS[wheel], { name, coin } = INFO[wheel];
+  const rate = (id: string) => (stars.includes(id) ? each(id) : (w.odds[potDef(id).rarity] - (stars.some((x) => potDef(x).rarity === potDef(id).rarity) ? w.odds[potDef(id).rarity] * FEATURED.share : 0)) / POTS.filter((p) => p.rarity === potDef(id).rarity).length);
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => { top.current?.scrollIntoView({ block: 'nearest' }); }, []); // ngoặc nhọn là bắt buộc: Chrome mới trả về Promise
+  return (
+    <div className="wishing" ref={top}>
+      <div className="row"><button onClick={back}>‹ Quay lại banner</button></div>
+      <h3>{name}</h3>
+      <ul className="facts">
+        <li>Hai chậu nổi bật đổi mỗi thứ Hai. {until}.</li>
+        <li>Ước 1 lần {coin} {fmt(w.cost)}, ước 10 lần {coin} {fmt(w.ten)} và chắc chắn có một chậu {RARITIES[w.sure].name} trở lên.</li>
+        <li>Tối đa {w.pity.after} lượt là chắc chắn có một chậu {RARITIES[w.pity.rarity].name} trở lên.</li>
+        <li>Trúng độ hiếm của chậu nổi bật thì {FEATURED.share * 100}% ra đúng chậu đó.</li>
+      </ul>
+      {([4, 3, 2, 1, 0] as Rarity[]).filter((r) => w.odds[r] > 0).map((r) => (
+        <section key={r} className="tierinfo">
+          <div className="row"><h3 className="grow"><i className={`dot r${r}`} /> {RARITIES[r].name}</h3><b>{percent(w.odds[r])}</b></div>
+          <Perks rarity={r} />
+          <ul className="potrows">
+            {POTS.filter((p) => p.rarity === r).sort((a, b) => Number(stars.includes(b.id)) - Number(stars.includes(a.id))).map((p) => (
+              <li key={p.id} className={stars.includes(p.id) ? 'star' : ''}>
+                <PotImg def={p.id} size={54} />
+                <span className="grow"><b>{p.name}</b><small>{[stars.includes(p.id) && 'Nổi bật tuần này', s.discovered.includes(p.id) ? 'Đã có' : 'Chưa có'].filter(Boolean).join(' · ')}</small></span>
+                <b>{tiny(rate(p.id))}</b>
+                <Power def={p.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <small>Các tác dụng tính ở cấp +0. Mỗi cấp đập thêm 5% cơ hội thu gấp đôi.</small>
     </div>
   );
 }

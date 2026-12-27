@@ -39,6 +39,9 @@ it('cà rốt không dẫn đầu mặt nào; cây mở sau lời hơn cây cũ 
     const perHour = (c: typeof carrot) => (f(c) * 60) / c.minutes;
     expect(Math.max(...rest.map(perHour))).toBeGreaterThan(perHour(carrot));
   }
+  // Mở tầng mới thì luôn có cây ngắn (tới một giờ) lời mỗi phút hơn các cây ngắn trước đó, đo sau mỗi vài tầng
+  const quick = (tier: number, f: (c: typeof carrot) => number) => Math.max(...rest.filter((c) => c.tier <= tier && c.minutes <= 120).map((c) => f(c) / c.minutes));
+  for (const f of [(c: typeof carrot) => c.price - c.seed, (c: typeof carrot) => c.xp]) for (const [a, b] of [[2, 3], [3, 8], [8, 9], [9, 13], [13, 22], [22, 35]]) expect(quick(b, f), `tầng ${b}`).toBeGreaterThan(quick(a, f));
   for (const a of CROPS) for (const b of CROPS) if (b.tier > a.tier && b.minutes >= a.minutes) expect(b.price - b.seed, `${b.id} so với ${a.id}`).toBeGreaterThan(a.price - a.seed);
 });
 

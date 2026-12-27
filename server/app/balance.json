@@ -12,280 +12,280 @@
   },
   {
    "id": "strawberry",
-   "minutes": 3,
+   "minutes": 4,
    "seed": 5,
-   "price": 11,
-   "xp": 7,
-   "dust": 0.02,
+   "price": 12,
+   "xp": 8,
+   "dust": 0.03,
    "level": 2,
    "tier": 1
   },
   {
    "id": "sunflower",
-   "minutes": 12,
-   "seed": 12,
-   "price": 37,
-   "xp": 22,
-   "dust": 0.08,
+   "minutes": 20,
+   "seed": 16,
+   "price": 52,
+   "xp": 33,
+   "dust": 0.12,
    "level": 3,
    "tier": 1
   },
   {
    "id": "pumpkin",
-   "minutes": 40,
-   "seed": 25,
-   "price": 90,
-   "xp": 62,
-   "dust": 0.25,
+   "minutes": 60,
+   "seed": 30,
+   "price": 115,
+   "xp": 80,
+   "dust": 0.35,
    "level": 3,
    "tier": 2
   },
   {
    "id": "grape",
-   "minutes": 180,
-   "seed": 60,
-   "price": 240,
-   "xp": 160,
-   "dust": 0.8,
+   "minutes": 240,
+   "seed": 70,
+   "price": 285,
+   "xp": 190,
+   "dust": 1,
    "level": 4,
    "tier": 2
   },
   {
    "id": "moonflower",
-   "minutes": 360,
-   "seed": 100,
-   "price": 400,
-   "xp": 260,
+   "minutes": 480,
+   "seed": 120,
+   "price": 470,
+   "xp": 300,
    "dust": 1,
    "level": 5,
    "tier": 3
   },
   {
    "id": "tulip",
-   "minutes": 10,
-   "seed": 15,
-   "price": 42,
-   "xp": 24,
-   "dust": 0.08,
+   "minutes": 20,
+   "seed": 20,
+   "price": 65,
+   "xp": 42,
+   "dust": 0.14,
    "level": 6,
    "tier": 3
   },
   {
    "id": "daisy",
-   "minutes": 30,
-   "seed": 30,
-   "price": 105,
-   "xp": 68,
-   "dust": 0.22,
+   "minutes": 50,
+   "seed": 40,
+   "price": 145,
+   "xp": 96,
+   "dust": 0.34,
    "level": 8,
    "tier": 4
   },
   {
    "id": "lavender",
-   "minutes": 90,
-   "seed": 60,
-   "price": 230,
-   "xp": 150,
-   "dust": 0.6,
+   "minutes": 150,
+   "seed": 80,
+   "price": 310,
+   "xp": 205,
+   "dust": 0.9,
    "level": 11,
    "tier": 5
   },
   {
    "id": "rose",
-   "minutes": 240,
-   "seed": 120,
-   "price": 470,
-   "xp": 310,
+   "minutes": 300,
+   "seed": 135,
+   "price": 520,
+   "xp": 340,
    "dust": 1,
    "level": 14,
    "tier": 6
   },
   {
    "id": "hydrangea",
-   "minutes": 480,
-   "seed": 180,
-   "price": 780,
-   "xp": 520,
+   "minutes": 600,
+   "seed": 205,
+   "price": 900,
+   "xp": 590,
    "dust": 1,
    "level": 17,
    "tier": 7
   },
   {
    "id": "lotus",
-   "minutes": 20,
-   "seed": 40,
-   "price": 120,
-   "xp": 70,
-   "dust": 0.16,
+   "minutes": 35,
+   "seed": 55,
+   "price": 152,
+   "xp": 86,
+   "dust": 0.25,
    "level": 20,
    "tier": 8
   },
   {
    "id": "tomato",
-   "minutes": 15,
-   "seed": 30,
-   "price": 95,
-   "xp": 56,
-   "dust": 0.12,
+   "minutes": 30,
+   "seed": 45,
+   "price": 135,
+   "xp": 79,
+   "dust": 0.21,
    "level": 23,
    "tier": 9
   },
   {
    "id": "corn",
-   "minutes": 45,
-   "seed": 60,
-   "price": 200,
-   "xp": 128,
-   "dust": 0.35,
+   "minutes": 90,
+   "seed": 90,
+   "price": 295,
+   "xp": 180,
+   "dust": 0.6,
    "level": 26,
    "tier": 10
   },
   {
    "id": "bush-violet",
-   "minutes": 60,
-   "seed": 90,
-   "price": 290,
-   "xp": 190,
-   "dust": 0.45,
+   "minutes": 120,
+   "seed": 135,
+   "price": 400,
+   "xp": 240,
+   "dust": 0.78,
    "level": 29,
    "tier": 11
   },
   {
    "id": "peony",
-   "minutes": 120,
-   "seed": 110,
-   "price": 440,
-   "xp": 285,
-   "dust": 0.75,
+   "minutes": 180,
+   "seed": 140,
+   "price": 530,
+   "xp": 340,
+   "dust": 1,
    "level": 32,
    "tier": 12
   },
   {
    "id": "blueberry",
-   "minutes": 25,
-   "seed": 50,
-   "price": 170,
-   "xp": 105,
-   "dust": 0.2,
+   "minutes": 40,
+   "seed": 65,
+   "price": 205,
+   "xp": 125,
+   "dust": 0.29,
    "level": 35,
    "tier": 13
   },
   {
    "id": "bush-rose",
-   "minutes": 180,
-   "seed": 180,
-   "price": 660,
-   "xp": 430,
+   "minutes": 240,
+   "seed": 215,
+   "price": 755,
+   "xp": 470,
    "dust": 1,
    "level": 38,
    "tier": 14
   },
   {
    "id": "watermelon",
-   "minutes": 360,
-   "seed": 200,
-   "price": 1050,
-   "xp": 680,
+   "minutes": 420,
+   "seed": 220,
+   "price": 1140,
+   "xp": 760,
    "dust": 1,
    "level": 47,
    "tier": 17
   },
   {
    "id": "orchid",
-   "minutes": 90,
-   "seed": 140,
-   "price": 500,
-   "xp": 320,
-   "dust": 0.6,
+   "minutes": 150,
+   "seed": 190,
+   "price": 630,
+   "xp": 380,
+   "dust": 0.9,
    "level": 50,
    "tier": 18
   },
   {
    "id": "bush-meadow",
-   "minutes": 480,
-   "seed": 300,
-   "price": 1400,
-   "xp": 900,
+   "minutes": 600,
+   "seed": 340,
+   "price": 1610,
+   "xp": 1050,
    "dust": 1,
    "level": 56,
    "tier": 20
   },
   {
    "id": "bougainvillea",
-   "minutes": 30,
-   "seed": 90,
-   "price": 290,
-   "xp": 180,
-   "dust": 0.25,
+   "minutes": 60,
+   "seed": 135,
+   "price": 390,
+   "xp": 230,
+   "dust": 0.44,
    "level": 62,
    "tier": 22
   },
   {
    "id": "bush-cosmos",
-   "minutes": 45,
-   "seed": 150,
-   "price": 460,
-   "xp": 290,
-   "dust": 0.4,
+   "minutes": 90,
+   "seed": 225,
+   "price": 605,
+   "xp": 350,
+   "dust": 0.7,
    "level": 71,
    "tier": 25
   },
   {
    "id": "pineapple",
-   "minutes": 120,
-   "seed": 220,
-   "price": 860,
-   "xp": 550,
-   "dust": 0.75,
+   "minutes": 210,
+   "seed": 310,
+   "price": 1080,
+   "xp": 660,
+   "dust": 1,
    "level": 80,
    "tier": 28
   },
   {
    "id": "bush-hydrangea",
-   "minutes": 240,
-   "seed": 400,
-   "price": 1500,
-   "xp": 950,
+   "minutes": 360,
+   "seed": 510,
+   "price": 1740,
+   "xp": 1050,
    "dust": 1,
    "level": 86,
    "tier": 30
   },
   {
    "id": "chrysanthemum",
-   "minutes": 60,
-   "seed": 200,
-   "price": 700,
-   "xp": 440,
-   "dust": 0.45,
+   "minutes": 120,
+   "seed": 300,
+   "price": 910,
+   "xp": 530,
+   "dust": 0.78,
    "level": 101,
    "tier": 35
   },
   {
    "id": "bush-daisy",
-   "minutes": 600,
-   "seed": 700,
-   "price": 3000,
-   "xp": 1900,
+   "minutes": 720,
+   "seed": 780,
+   "price": 3230,
+   "xp": 2000,
    "dust": 1,
    "level": 116,
    "tier": 40
   },
   {
    "id": "dragonfruit",
-   "minutes": 180,
-   "seed": 400,
-   "price": 1650,
-   "xp": 1050,
+   "minutes": 300,
+   "seed": 540,
+   "price": 1960,
+   "xp": 1200,
    "dust": 1,
    "level": 131,
    "tier": 45
   },
   {
    "id": "crystal",
-   "minutes": 360,
-   "seed": 600,
-   "price": 2800,
-   "xp": 1800,
+   "minutes": 480,
+   "seed": 710,
+   "price": 2960,
+   "xp": 1850,
    "dust": 1,
    "level": 146,
    "tier": 50
@@ -304,124 +304,164 @@
  "pots": [
   {
    "id": "clay",
-   "rarity": 0
+   "rarity": 0,
+   "power": null
   },
   {
    "id": "porcelain",
-   "rarity": 0
+   "rarity": 0,
+   "power": null
   },
   {
    "id": "pine",
-   "rarity": 0
+   "rarity": 0,
+   "power": null
   },
   {
    "id": "pebble",
-   "rarity": 0
+   "rarity": 0,
+   "power": null
   },
   {
    "id": "slate",
-   "rarity": 0
+   "rarity": 0,
+   "power": null
   },
   {
    "id": "bamboo",
-   "rarity": 0
+   "rarity": 0,
+   "power": null
   },
   {
    "id": "indigo",
-   "rarity": 1
+   "rarity": 1,
+   "power": null
   },
   {
    "id": "mint",
-   "rarity": 1
+   "rarity": 1,
+   "power": null
   },
   {
    "id": "peach",
-   "rarity": 1
+   "rarity": 1,
+   "power": null
   },
   {
    "id": "gear",
-   "rarity": 1
+   "rarity": 1,
+   "power": null
   },
   {
    "id": "aquarium",
-   "rarity": 1
+   "rarity": 1,
+   "power": null
   },
   {
    "id": "frost",
-   "rarity": 1
+   "rarity": 1,
+   "power": null
   },
   {
    "id": "coral",
-   "rarity": 2
+   "rarity": 2,
+   "power": null
   },
   {
    "id": "dewglass",
-   "rarity": 2
+   "rarity": 2,
+   "power": null
   },
   {
    "id": "bronze",
-   "rarity": 2
+   "rarity": 2,
+   "power": null
   },
   {
    "id": "amethyst",
-   "rarity": 2
+   "rarity": 2,
+   "power": null
   },
   {
    "id": "dragon",
-   "rarity": 2
+   "rarity": 2,
+   "power": null
   },
   {
    "id": "lava",
-   "rarity": 2
+   "rarity": 2,
+   "power": null
   },
   {
    "id": "candy",
-   "rarity": 2
+   "rarity": 2,
+   "power": null
   },
   {
    "id": "crescent",
-   "rarity": 3
+   "rarity": 3,
+   "power": null
   },
   {
    "id": "stump",
-   "rarity": 3
+   "rarity": 3,
+   "power": null
   },
   {
    "id": "cauldron",
-   "rarity": 3
+   "rarity": 3,
+   "power": null
   },
   {
    "id": "neon",
-   "rarity": 3
+   "rarity": 3,
+   "power": null
   },
   {
    "id": "rainbow",
-   "rarity": 4
+   "rarity": 4,
+   "power": "rainbow"
   },
   {
    "id": "angel",
-   "rarity": 4
+   "rarity": 4,
+   "power": "wings"
   }
  ],
  "rarities": [
   {
    "bonus": 0,
+   "fast": 0,
+   "dust": 0,
+   "luck": 100,
    "recycle": 1
   },
   {
    "bonus": 0.05,
+   "fast": 4,
+   "dust": 0,
+   "luck": 100,
    "recycle": 4
   },
   {
    "bonus": 0.1,
+   "fast": 8,
+   "dust": 25,
+   "luck": 100,
    "recycle": 12
   },
   {
    "bonus": 0.2,
+   "fast": 12,
+   "dust": 50,
+   "luck": 150,
    "recycle": 30
   },
   {
    "bonus": 0.3,
+   "fast": 18,
+   "dust": 100,
+   "luck": 200,
    "recycle": 80
   }
  ],
@@ -912,6 +952,7 @@
  ],
  "pityStep": 0.25,
  "plusBonus": 0.05,
+ "wingsPct": 10,
  "forge": {
   "maxFodder": 3,
   "need": [
@@ -973,7 +1014,21 @@
   4000,
   30000
  ],
- "fuseUpRate": 0.4,
+ "fuseUp": {
+  "twin": [
+   1,
+   1,
+   0.6,
+   0.1
+  ],
+  "mixed": [
+   0.4,
+   0.4,
+   0.25,
+   0.04
+  ]
+ },
+ "fuseSure": 20,
  "fuseDustRefund": 0.5,
  "waterCut": 0.1,
  "commonPotPrice": 60,
@@ -1957,6 +2012,7 @@
   "seeds": [],
   "plays": 0,
   "journey": 0,
+  "fuseMiss": 0,
   "helpers": {
    "owned": [],
    "jobs": [],

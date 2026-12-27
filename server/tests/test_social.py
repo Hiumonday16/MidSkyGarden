@@ -110,8 +110,8 @@ def test_market_moves_goods_and_money(app):
     seller, name, sid = member(app)
     buyer, _, bid = member(app, gold=1000)
     stock(app, sid, [{'crop': 'pumpkin', 'n': 10}])
-    assert not say(seller, type='list', crop='pumpkin', amount=5, price=62)['ok']
-    assert not say(seller, type='list', crop='pumpkin', amount=5, price=118)['ok']
+    assert not say(seller, type='list', crop='pumpkin', amount=5, price=80)['ok']
+    assert not say(seller, type='list', crop='pumpkin', amount=5, price=150)['ok']
     assert not say(seller, type='list', crop='pumpkin', amount=11, price=90)['ok']
     assert say(seller, type='list', crop='pumpkin', amount=10, price=90)['ok']
     assert seller.get('/api/state').json['state']['produce']['pumpkin'] == 0

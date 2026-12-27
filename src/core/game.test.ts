@@ -25,7 +25,7 @@ describe('trồng và thu hoạch', () => {
     bad(G.harvest(s, 0, T0 + 29_999, seq()));
     ok(G.harvest(s, 0, T0 + 30_000, seq()));
     expect(s.produce.carrot).toBe(1);
-    bad(G.harvest(s, 0, T0 + 60_000, seq()));
+    bad(G.harvest(s, 0, T0 + 30_000, seq()));
   });
   it('tưới giảm 10% thời gian còn lại, một lần', () => {
     const s = G.newGame(T0);
@@ -38,7 +38,7 @@ describe('trồng và thu hoạch', () => {
     const s = G.newGame(T0);
     s.pots[0].plus = 7;
     G.plantCrop(s, 0, 'carrot', T0);
-    expect(ok(G.harvest(s, 0, T0 + 60_000, seq(0.34, 0.001)))).toMatchObject({ amount: 2, dust: 1 });
+    expect(ok(G.harvest(s, 0, T0 + 30_000, seq(0.34, 0.001)))).toMatchObject({ amount: 2, dust: 1 });
   });
   it('không trồng được cây chưa mở hoặc ô không có chậu', () => {
     const s = G.newGame(T0);
@@ -444,7 +444,7 @@ describe('phần thêm từ M7 đến M9', () => {
     G.placePot(s, 5, id);
     for (const [roll, amount] of [[0.05, 3], [0.2, 2]]) {
       G.plantCrop(s, 5, 'carrot', T0);
-      expect(ok(G.harvest(s, 5, T0 + 60_000, seq(roll, 0.9, 0.9))).amount).toBe(amount);
+      expect(ok(G.harvest(s, 5, T0 + 30_000, seq(roll, 0.9, 0.9))).amount).toBe(amount);
     }
   });
   it('đột biến là phần thêm, bán giá cao và không bị bày chung', () => {
@@ -464,6 +464,43 @@ describe('phần thêm từ M7 đến M9', () => {
     expect(G.stars(s, 'carrot')).toBe(0);
     s.extra.grown.carrot = STARS[4];
     expect([G.stars(s, 'carrot'), G.growMs(s, 'carrot')]).toEqual([5, 27_000]);
+  });
+  it('độ hiếm: chín nhanh hơn, nhiều Bụi Mây và đột biến hơn', () => {
+    const minutes = (def: string) => { const { s, ids: [a] } = withPots(def); s.slots[4] = { pot: a, plant: null }; return G.growMs(s, 'grape', 4) / G.growMs(s, 'grape'); };
+    expect(['clay', 'mint', 'lava', 'neon', 'rainbow'].map((d) => Math.round(minutes(d) * 100))).toEqual([100, 96, 92, 88, 82]);
+    const reap = (def: string, crop: string, ...rolls: number[]) => {
+      const { s, ids: [a] } = withPots(def);
+      s.slots[4] = { pot: a, plant: { crop, plantedAt: 0, readyAt: T0, watered: false } };
+      return ok(G.harvest(s, 4, T0, seq(...rolls)));
+    };
+    const { dust } = CROPS.find((c) => c.id === 'corn')!;
+    expect(['clay', 'mint', 'lava', 'neon', 'angel'].map((d) => reap(d, 'corn', 0.99, dust * 1.2, 0.99).dust)).toEqual([0, 0, 1, 1, 1]);
+    expect(reap('angel', 'crystal', 0.99, 0.99, 0.99).dust).toBe(2); // cây chắc chắn có Bụi Mây thì được hai
+    expect(['clay', 'neon', 'angel', 'rainbow'].map((d) => reap(d, 'grape', 0.99, 0.99, 0.02).mutant)).toEqual([null, 'gold', 'gold', 'rainbow']);
+    expect(reap('rainbow', 'grape', 0.99, 0.99, 0.031).mutant).toBe(null);
+  });
+  it('Cánh Thiên Thần tự tưới và che chở chậu cùng tầng, không cộng dồn', () => {
+    const { s, ids: [a, b] } = withPots('angel', 'angel');
+    const plain = G.growMs(s, 'carrot', 0);
+    s.slots[4].pot = a;
+    expect(G.growMs(s, 'carrot', 0)).toBe(plain * 0.9);
+    expect(G.growMs(s, 'carrot', 4)).toBe(plain * 0.82); // không tự che chở chính mình
+    s.slots[5].pot = b;
+    expect([G.growMs(s, 'carrot', 0), G.growMs(s, 'carrot', 4)]).toEqual([plain * 0.9, Math.floor(plain * 0.72)]);
+    s.slots.push(...Array.from({ length: 8 }, () => ({ pot: null, plant: null })));
+    expect([G.winged(s, 7), G.winged(s, 8)]).toEqual([true, false]); // tầng trên không được hưởng
+    ok(G.plantCrop(s, 4, 'carrot', T0)); ok(G.plantCrop(s, 0, 'carrot', T0));
+    expect([s.slots[4].plant!.watered, s.slots[0].plant!.watered]).toEqual([true, false]);
+    bad(G.water(s, 4, T0)); // đã tưới sẵn
+  });
+  it('ghép ra Thần Thoại rất khó, trượt đủ nhiều lần thì chắc chắn được', () => {
+    const { s, ids } = withPots(...Array(4).fill('neon'), 'stump');
+    expect([ok(G.fusePreview(s, ids[0], ids[1])).upRate, ok(G.fusePreview(s, ids[0], ids[4])).upRate]).toEqual([0.1, 0.04]);
+    const r = ok(G.fuse(s, ids[0], ids[1], seq(0.1, 0)));
+    expect([r.upgraded, potDef(r.pot.def).rarity, s.extra.fuseMiss]).toEqual([false, 3, 1]); // trượt vẫn còn một Huyền Thoại
+    s.extra.fuseMiss = C.FUSE_SURE - 1;
+    expect(ok(G.fusePreview(s, ids[2], ids[4])).upRate).toBe(1);
+    expect([ok(G.fuse(s, ids[2], ids[4], seq(0.99, 0))).upgraded, s.extra.fuseMiss]).toEqual([true, 0]);
   });
   it('sự kiện: ai cũng gặp cùng lúc, mỗi sự kiện nhận một lần, mỗi ngày có giới hạn', () => {
     const s = fresh();
@@ -628,11 +665,11 @@ describe('người làm vườn', () => {
   it('Gấu trồng lại bằng túi hạt, dừng khi hết ca và trả hạt thừa', () => {
     const s = farm(), fee = G.helperFee(s, 'bear');
     expect(G.hire(s, 'bear', 0, 'sunflower', 72, 0, half).ok).toBe(true);
-    expect(s.gold).toBe(100_000 - fee - 72 * 12);
+    expect(s.gold).toBe(100_000 - fee - 72 * cropDef('sunflower').seed);
     G.tick(s, 100 * H, half);
     const j = s.extra.helpers.jobs[0];
     expect(j).toMatchObject({ done: true, seeds: 0, planted: 36, got: { sunflower: 32 } }); // 9 vòng, 4 chậu; lượt trồng cuối chờ người chơi
-    expect(s.gold).toBe(100_000 - fee - 36 * 12);
+    expect(s.gold).toBe(100_000 - fee - 36 * cropDef('sunflower').seed);
     expect(s.slots[0].plant).not.toBeNull();
   });
   it('tính một lần hay nhiều lần cũng ra như nhau', () => {

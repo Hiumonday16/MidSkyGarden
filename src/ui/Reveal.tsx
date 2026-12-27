@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RARITIES, potDef } from '../core/config';
 import { sfx } from '../sound';
 import { bus } from '../store';
-import { PotImg, bonusText } from './bits';
+import { Perks, PotImg, Power } from './bits';
 
 export function Reveal() {
   const [def, setDef] = useState<string | null>(null);
@@ -23,7 +23,7 @@ export function Reveal() {
       <div className="rays" aria-hidden />
       <PotImg def={def} size={220} />
       <h2>{lit ? d.name : 'Có gì đó đang tỏa sáng…'}</h2>
-      {lit && <p><b>{r.name}</b> · {bonusText(r.bonus)}</p>}
+      {lit && <><p><b>{r.name}</b></p><Perks rarity={d.rarity} /><Power def={def} /></>}
       <button ref={button} className="primary" onClick={() => (lit ? setDef(null) : setLit(true))}>{lit ? 'Thêm vào bộ sưu tập' : 'Mở ngay'}</button>
     </div>
   );

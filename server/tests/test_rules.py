@@ -19,12 +19,15 @@ def with_ids(p: Player, ids):
             pot.id = next(ids)
 
 
-@pytest.mark.parametrize('trace', GOLDEN, ids=['mới chơi', 'giàu', 'giữa game'])
+@pytest.mark.parametrize('trace', GOLDEN, ids=['mới chơi', 'giàu', 'giữa game', 'chậu hiếm'])
 def test_matches_typescript(trace):
     p, ids = rules.new_player(), count(1)
     with_ids(p, ids)
     for k, v in trace['boost'].items():
         setattr(p, k, v)
+    for d in trace['extra']:
+        rules.add_pot(p, d)
+    with_ids(p, ids)
     if trace['stock']:
         for c in rules.CROPS:
             p.stacks[c] = Stack(item=c, amount=trace['stock'])

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { COMMON_POT_PRICE, RACK_PRICE, ENHANCE, FORGE, MAX_PLUS, PITY_STEP, POTS, PLUS_BONUS, RARITIES, potDef } from '../core/config';
+import { COMMON_POT_PRICE, RACK_PRICE, ENHANCE, FORGE, MAX_PLUS, PITY_STEP, FUSE_SURE, FUSE_UP, POTS, PLUS_BONUS, POWERS, RARITIES, potDef } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { ONLINE, store, useGame } from '../store';
-import { PotCard, PotImg, RarityTag, act, bonusText, fmt, pct, social, useBusy } from './bits';
+import { PotCard, PotImg, RarityTag, act, bonusText, fmt, pct, social, useBusy, Perks, Power, rarityPerks } from './bits';
 import { toast } from './toast';
 
 const sorted = (pots: G.Pot[]) =>
@@ -117,6 +117,7 @@ function Enhance({ initial }: { initial?: number }) {
           </div>
           <div><b>{potDef(pot.def).name} +{pot.plus}</b> <RarityTag def={pot.def} /></div>
           <div className="result" role="status">{status}</div>
+          {status === doubled && <small>{[...rarityPerks(potDef(pot.def).rarity).slice(1), potDef(pot.def).power && `🪄 ${POWERS[potDef(pot.def).power!].name}`].filter(Boolean).join(' · ')}</small>}
         </div>
 
         <div className="forge-side">
@@ -240,7 +241,11 @@ function Fuse() {
                   if (r) { setIds([]); setWon(r); sfx(r.upgraded ? 'win' : 'harvest'); }
                 }); }}>{busy ? 'Đang ghép…' : s.gold < pv.fee ? `Cần 🪙 ${fmt(pv.fee)}` : `Ghép chậu · 🪙 ${fmt(pv.fee)}`}</button>
               </>
-            ) : <p>Ghép hai chậu cùng độ hiếm để khám phá chậu mới. Cùng mẫu thì chắc chắn lên bậc, khác mẫu thì 40%.</p>}
+            ) : <p>Ghép hai chậu cùng độ hiếm để khám phá chậu mới. Trượt thì nhận lại một chậu cùng bậc.</p>}
+            {!pv?.ok && <table className="rates"><thead><tr><th>Lên bậc</th><th>Cùng mẫu</th><th>Khác mẫu</th></tr></thead><tbody>
+              {FUSE_UP.twin.map((r, i) => <tr key={i}><td>{RARITIES[i + 1].name}</td><td>{pct(r)}</td><td>{pct(FUSE_UP.mixed[i])}</td></tr>)}
+            </tbody></table>}
+            {(!a || potDef(a.def).rarity === 3) && <small>Ghép Huyền Thoại: còn tối đa {FUSE_SURE - s.extra.fuseMiss} lần là chắc chắn ra Thần Thoại.</small>}
           </>
         )}
       </div>
@@ -254,7 +259,7 @@ function Fuse() {
           })}
         </div>
       ) : <p>Chưa có chậu rảnh. Chậu đang đặt trong vườn hoặc đã khóa không ghép được.</p>}
-      {free.length > 1 && !free.some(twin) && <p className="muted">Mẹo: mua thêm một chậu trùng mẫu để ghép chắc chắn lên bậc.</p>}
+      {free.length > 1 && !free.some(twin) && <p className="muted">Mẹo: hai chậu trùng mẫu thì tỷ lệ lên bậc cao hơn nhiều.</p>}
     </>
   );
 }
@@ -339,6 +344,8 @@ function PotDetail({ id, back }: { id: string; back: () => void }) {
         <div><b>{d.name}{known && plus > 0 ? ` +${plus}` : ''}</b> <RarityTag def={id} /></div>
         {hidden && <p>“{d.hint}”</p>}
         {known ? <small>{plus > best ? 'Chưa đạt cấp này. ' : ''}{bonusText(base + plus * PLUS_BONUS)}</small> : <small>Chậu này khởi đầu với {bonusText(base).toLowerCase()}.</small>}
+        {d.rarity > 0 && <Perks rarity={d.rarity} />}
+        {!hidden && <Power def={id} />}
       </div>
       {known ? (
         <div className="levels">{Array.from({ length: MAX_PLUS + 1 }, (_, i) => (

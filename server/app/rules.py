@@ -72,6 +72,16 @@ def pot_bonus(pot: Pot) -> float:
     return B['rarities'][rarity(pot)]['bonus'] + pot.plus * B['plusBonus']
 
 
+def pot_power(pot: Pot) -> float:
+    """Sức mạnh chung để xếp chậu nào tốt hơn."""
+    return pot_bonus(pot) + B['rarities'][rarity(pot)]['fast'] / 100
+
+
+def magic(pot: Pot | None) -> str | None:
+    """Phép riêng, chỉ chậu Thần Thoại có."""
+    return POTS[pot.definition]['power'] if pot is not None else None
+
+
 def stars(p: Player, crop_id: str) -> int:
     return sum(p.extra['grown'].get(crop_id, 0) >= n for n in B['stars'])
 
@@ -177,8 +187,26 @@ def consume(pot: Pot) -> None:
 
 
 # ---- Vườn ----
-def grow_ms(p: Player, crop_id: str) -> int:
-    return math.floor(CROPS[crop_id]['minutes'] * 60_000 * (100 - B['starCut'] * stars(p, crop_id)) / 100)
+def grow_ms(p: Player, crop_id: str, slot: Slot) -> int:
+    """Đã trừ phần nhờ thành thạo, độ hiếm của chậu và đôi cánh của chậu khác cùng tầng."""
+    cut, size = B['starCut'] * stars(p, crop_id) + B['rarities'][rarity(slot.pot)]['fast'], B['slotsPerTier']
+    start = slot.ix - slot.ix % size
+    if any(x is not slot and magic(x.pot) == 'wings' for x in p.slots[start:start + size]):
+        cut += B['wingsPct']
+    return math.floor(CROPS[crop_id]['minutes'] * 60_000 * (100 - cut) / 100)
+
+
+def sow(p: Player, slot: Slot, crop_id: str, now: int, speed: int) -> None:
+    """Đặt cây vào ô. Chậu Cánh Thiên Thần tự tưới ngay."""
+    slot.crop, slot.planted_ms, slot.watered = crop_id, now, False
+    slot.ready_ms = now + grow_ms(p, crop_id, slot) // speed
+    if magic(slot.pot) == 'wings':
+        sprinkle(slot, now)
+
+
+def sprinkle(slot: Slot, now: int) -> None:
+    slot.ready_ms = math.floor(slot.ready_ms - (slot.ready_ms - now) * B['waterCut'])
+    slot.watered = True
 
 
 def plant_one(p, ix, crop_id, now, speed):
@@ -191,8 +219,7 @@ def plant_one(p, ix, crop_id, now, speed):
         raise Refused('Chưa mở khóa cây này')
     # Hết sạch Gold thì cà rốt miễn phí, để không ai bị kẹt.
     pay(p, 0 if crop_id == FIRST_CROP and p.gold < crop['seed'] else crop['seed'])
-    slot.crop, slot.planted_ms, slot.watered = crop_id, now, False
-    slot.ready_ms = now + grow_ms(p, crop_id) // speed
+    sow(p, slot, crop_id, now, speed)
 
 
 def plant(p, a, now, rng, speed):
@@ -224,13 +251,19 @@ def harvest(p, a, now, rng, speed):
         bonus = pot_bonus(slot.pot)
         sure = math.floor(bonus)  # trên 100% thì chắc chắn gấp đôi, phần dư là cơ hội gấp ba
         amount = 1 + sure + (1 if rng() < bonus - sure else 0)
-        dust = 1 if rng() < crop['dust'] else 0
+        r = B['rarities'][rarity(slot.pot)]
+        dust_odds = crop['dust'] * (100 + r['dust']) / 100
+        sure_dust = math.floor(dust_odds)
+        dust = sure_dust + (1 if rng() < dust_odds - sure_dust else 0)
         roll, mutant = rng(), None
         for m in B['mutants']:
-            if roll < m['rate']:
+            rate = m['rate'] * r['luck'] / 100
+            if roll < rate:
                 mutant = m['id']
                 break
-            roll -= m['rate']
+            roll -= rate
+        if mutant and magic(slot.pot) == 'rainbow':
+            mutant = 'rainbow'
         if mutant:
             add_item(p, f"{crop['id']}.{mutant}", 1)
             p.extra['mutants'] += 1
@@ -259,8 +292,7 @@ def water(p, a, now, rng, speed):
         elif now >= slot.ready_ms:
             error = 'Cây đã chín'
         else:
-            slot.ready_ms = math.floor(slot.ready_ms - (slot.ready_ms - now) * B['waterCut'])
-            slot.watered = True
+            sprinkle(slot, now)
             p.extra['today']['water'] += 1
             watered.append(ix)
     if not watered:
@@ -284,7 +316,7 @@ def place(p, a, now, rng, speed):
 def fill(p, a, now, rng, speed):
     """Đặt chậu rảnh tốt nhất vào mọi ô trống."""
     used = {s.pot.id for s in p.slots if s.pot is not None} | set(p.extra['shop']['stands'])
-    free = sorted((x for x in live(p) if not x.locked and x.id not in used), key=lambda x: (-pot_bonus(x), x.id))
+    free = sorted((x for x in live(p) if not x.locked and x.id not in used), key=lambda x: (-pot_power(x), x.id))
     placed = 0
     for slot in p.slots:
         if slot.pot is None and placed < len(free):
@@ -458,8 +490,10 @@ def fuse(p, a, now, rng, speed):
     if r >= len(B['fuseFee']):
         raise Refused('Chậu Thần Thoại không ghép thêm được')
     pay(p, B['fuseFee'][r])
-    pair = x.definition == y.definition
-    upgraded = rng() < (1 if pair else B['fuseUpRate'])
+    sure = r == 3 and p.extra['fuseMiss'] >= B['fuseSure'] - 1
+    upgraded = rng() < (1 if sure else B['fuseUp']['twin' if x.definition == y.definition else 'mixed'][r])
+    if r == 3:
+        p.extra['fuseMiss'] = 0 if upgraded else p.extra['fuseMiss'] + 1
     pool = fuse_pool(p, r + 1) if upgraded else fuse_pool(p, r, (x.definition, y.definition))
     definition = pool[math.floor(rng() * len(pool))]
     is_new = definition not in discovered(p)
@@ -962,11 +996,9 @@ def work(p, now, rng, speed) -> None:
                     j['seeds'] -= 1
                     j['planted'] += 1
                     team['n'] += 1
-                    slot.crop, slot.planted_ms, slot.watered = j['crop'], t, False
-                    slot.ready_ms = t + grow_ms(p, j['crop']) // speed
+                    sow(p, slot, j['crop'], t, speed)
                 if h['water'] and slot.crop and not slot.watered and t < slot.ready_ms:
-                    slot.ready_ms = math.floor(slot.ready_ms - (slot.ready_ms - t) * B['waterCut'])
-                    slot.watered = True
+                    sprinkle(slot, t)
                     j['watered'] += 1
                     team['n'] += 1
         if now >= j['until']:

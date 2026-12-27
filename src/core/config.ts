@@ -9,7 +9,7 @@ export interface CropDef {
   dust: number;
   level: number; tier: number;
 }
-export interface PotDef {
+export interface PotDef { power?: 'rainbow' | 'wings';
   id: string; name: string; rarity: Rarity;
   /** Gợi ý hiện ở bộ sưu tập khi mẫu hiếm còn là bóng đen. */
   hint?: string;
@@ -18,34 +18,34 @@ export interface TierDef { name: string; level: number; gold: number }
 
 export const CROPS: CropDef[] = [
   { id: 'carrot', name: 'Cà rốt', icon: '🥕', minutes: 0.5, seed: 3, price: 4, xp: 1, dust: 0.002, level: 1, tier: 1 },
-  { id: 'strawberry', name: 'Dâu', icon: '🍓', minutes: 3, seed: 5, price: 11, xp: 7, dust: 0.02, level: 2, tier: 1 },
-  { id: 'sunflower', name: 'Hướng dương', icon: '🌻', minutes: 12, seed: 12, price: 37, xp: 22, dust: 0.08, level: 3, tier: 1 },
-  { id: 'pumpkin', name: 'Bí ngô', icon: '🎃', minutes: 40, seed: 25, price: 90, xp: 62, dust: 0.25, level: 3, tier: 2 },
-  { id: 'grape', name: 'Nho', icon: '🍇', minutes: 180, seed: 60, price: 240, xp: 160, dust: 0.8, level: 4, tier: 2 },
-  { id: 'moonflower', name: 'Hoa trăng', icon: '🌸', minutes: 360, seed: 100, price: 400, xp: 260, dust: 1, level: 5, tier: 3 },
-  { id: 'tulip', name: 'Tulip', icon: '🌷', minutes: 10, seed: 15, price: 42, xp: 24, dust: 0.08, level: 6, tier: 3 },
-  { id: 'daisy', name: 'Cúc họa mi', icon: '🌼', minutes: 30, seed: 30, price: 105, xp: 68, dust: 0.22, level: 8, tier: 4 },
-  { id: 'lavender', name: 'Oải hương', icon: '🪻', minutes: 90, seed: 60, price: 230, xp: 150, dust: 0.6, level: 11, tier: 5 },
-  { id: 'rose', name: 'Hoa hồng', icon: '🌹', minutes: 240, seed: 120, price: 470, xp: 310, dust: 1, level: 14, tier: 6 },
-  { id: 'hydrangea', name: 'Cẩm tú cầu', icon: '💠', minutes: 480, seed: 180, price: 780, xp: 520, dust: 1, level: 17, tier: 7 },
-  { id: 'lotus', name: 'Sen hồng', icon: '🪷', minutes: 20, seed: 40, price: 120, xp: 70, dust: 0.16, level: 20, tier: 8 },
-  { id: 'tomato', name: 'Cà chua', icon: '🍅', minutes: 15, seed: 30, price: 95, xp: 56, dust: 0.12, level: 23, tier: 9 },
-  { id: 'corn', name: 'Ngô', icon: '🌽', minutes: 45, seed: 60, price: 200, xp: 128, dust: 0.35, level: 26, tier: 10 },
-  { id: 'bush-violet', name: 'Bụi hoa tím', icon: '🟣', minutes: 60, seed: 90, price: 290, xp: 190, dust: 0.45, level: 29, tier: 11 },
-  { id: 'peony', name: 'Mẫu đơn', icon: '🌸', minutes: 120, seed: 110, price: 440, xp: 285, dust: 0.75, level: 32, tier: 12 },
-  { id: 'blueberry', name: 'Việt quất', icon: '🫐', minutes: 25, seed: 50, price: 170, xp: 105, dust: 0.2, level: 35, tier: 13 },
-  { id: 'bush-rose', name: 'Bụi hồng leo', icon: '🌹', minutes: 180, seed: 180, price: 660, xp: 430, dust: 1, level: 38, tier: 14 },
-  { id: 'watermelon', name: 'Dưa hấu', icon: '🍉', minutes: 360, seed: 200, price: 1050, xp: 680, dust: 1, level: 47, tier: 17 },
-  { id: 'orchid', name: 'Lan hồ điệp', icon: '🌺', minutes: 90, seed: 140, price: 500, xp: 320, dust: 0.6, level: 50, tier: 18 },
-  { id: 'bush-meadow', name: 'Bụi hoa đồng', icon: '💐', minutes: 480, seed: 300, price: 1400, xp: 900, dust: 1, level: 56, tier: 20 },
-  { id: 'bougainvillea', name: 'Hoa giấy', icon: '🌺', minutes: 30, seed: 90, price: 290, xp: 180, dust: 0.25, level: 62, tier: 22 },
-  { id: 'bush-cosmos', name: 'Bụi cánh bướm', icon: '🌸', minutes: 45, seed: 150, price: 460, xp: 290, dust: 0.4, level: 71, tier: 25 },
-  { id: 'pineapple', name: 'Dứa', icon: '🍍', minutes: 120, seed: 220, price: 860, xp: 550, dust: 0.75, level: 80, tier: 28 },
-  { id: 'bush-hydrangea', name: 'Bụi tú cầu', icon: '🔵', minutes: 240, seed: 400, price: 1500, xp: 950, dust: 1, level: 86, tier: 30 },
-  { id: 'chrysanthemum', name: 'Cúc mâm xôi', icon: '🏵️', minutes: 60, seed: 200, price: 700, xp: 440, dust: 0.45, level: 101, tier: 35 },
-  { id: 'bush-daisy', name: 'Bụi cúc vàng', icon: '🌼', minutes: 600, seed: 700, price: 3000, xp: 1900, dust: 1, level: 116, tier: 40 },
-  { id: 'dragonfruit', name: 'Thanh long', icon: '🐉', minutes: 180, seed: 400, price: 1650, xp: 1050, dust: 1, level: 131, tier: 45 },
-  { id: 'crystal', name: 'Hoa pha lê', icon: '💎', minutes: 360, seed: 600, price: 2800, xp: 1800, dust: 1, level: 146, tier: 50 },
+  { id: 'strawberry', name: 'Dâu', icon: '🍓', minutes: 4, seed: 5, price: 12, xp: 8, dust: 0.03, level: 2, tier: 1 },
+  { id: 'sunflower', name: 'Hướng dương', icon: '🌻', minutes: 20, seed: 16, price: 52, xp: 33, dust: 0.12, level: 3, tier: 1 },
+  { id: 'pumpkin', name: 'Bí ngô', icon: '🎃', minutes: 60, seed: 30, price: 115, xp: 80, dust: 0.35, level: 3, tier: 2 },
+  { id: 'grape', name: 'Nho', icon: '🍇', minutes: 240, seed: 70, price: 285, xp: 190, dust: 1, level: 4, tier: 2 },
+  { id: 'moonflower', name: 'Hoa trăng', icon: '🌸', minutes: 480, seed: 120, price: 470, xp: 300, dust: 1, level: 5, tier: 3 },
+  { id: 'tulip', name: 'Tulip', icon: '🌷', minutes: 20, seed: 20, price: 65, xp: 42, dust: 0.14, level: 6, tier: 3 },
+  { id: 'daisy', name: 'Cúc họa mi', icon: '🌼', minutes: 50, seed: 40, price: 145, xp: 96, dust: 0.34, level: 8, tier: 4 },
+  { id: 'lavender', name: 'Oải hương', icon: '🪻', minutes: 150, seed: 80, price: 310, xp: 205, dust: 0.9, level: 11, tier: 5 },
+  { id: 'rose', name: 'Hoa hồng', icon: '🌹', minutes: 300, seed: 135, price: 520, xp: 340, dust: 1, level: 14, tier: 6 },
+  { id: 'hydrangea', name: 'Cẩm tú cầu', icon: '💠', minutes: 600, seed: 205, price: 900, xp: 590, dust: 1, level: 17, tier: 7 },
+  { id: 'lotus', name: 'Sen hồng', icon: '🪷', minutes: 35, seed: 55, price: 152, xp: 86, dust: 0.25, level: 20, tier: 8 },
+  { id: 'tomato', name: 'Cà chua', icon: '🍅', minutes: 30, seed: 45, price: 135, xp: 79, dust: 0.21, level: 23, tier: 9 },
+  { id: 'corn', name: 'Ngô', icon: '🌽', minutes: 90, seed: 90, price: 295, xp: 180, dust: 0.6, level: 26, tier: 10 },
+  { id: 'bush-violet', name: 'Bụi hoa tím', icon: '🟣', minutes: 120, seed: 135, price: 400, xp: 240, dust: 0.78, level: 29, tier: 11 },
+  { id: 'peony', name: 'Mẫu đơn', icon: '🌸', minutes: 180, seed: 140, price: 530, xp: 340, dust: 1, level: 32, tier: 12 },
+  { id: 'blueberry', name: 'Việt quất', icon: '🫐', minutes: 40, seed: 65, price: 205, xp: 125, dust: 0.29, level: 35, tier: 13 },
+  { id: 'bush-rose', name: 'Bụi hồng leo', icon: '🌹', minutes: 240, seed: 215, price: 755, xp: 470, dust: 1, level: 38, tier: 14 },
+  { id: 'watermelon', name: 'Dưa hấu', icon: '🍉', minutes: 420, seed: 220, price: 1140, xp: 760, dust: 1, level: 47, tier: 17 },
+  { id: 'orchid', name: 'Lan hồ điệp', icon: '🌺', minutes: 150, seed: 190, price: 630, xp: 380, dust: 0.9, level: 50, tier: 18 },
+  { id: 'bush-meadow', name: 'Bụi hoa đồng', icon: '💐', minutes: 600, seed: 340, price: 1610, xp: 1050, dust: 1, level: 56, tier: 20 },
+  { id: 'bougainvillea', name: 'Hoa giấy', icon: '🌺', minutes: 60, seed: 135, price: 390, xp: 230, dust: 0.44, level: 62, tier: 22 },
+  { id: 'bush-cosmos', name: 'Bụi cánh bướm', icon: '🌸', minutes: 90, seed: 225, price: 605, xp: 350, dust: 0.7, level: 71, tier: 25 },
+  { id: 'pineapple', name: 'Dứa', icon: '🍍', minutes: 210, seed: 310, price: 1080, xp: 660, dust: 1, level: 80, tier: 28 },
+  { id: 'bush-hydrangea', name: 'Bụi tú cầu', icon: '🔵', minutes: 360, seed: 510, price: 1740, xp: 1050, dust: 1, level: 86, tier: 30 },
+  { id: 'chrysanthemum', name: 'Cúc mâm xôi', icon: '🏵️', minutes: 120, seed: 300, price: 910, xp: 530, dust: 0.78, level: 101, tier: 35 },
+  { id: 'bush-daisy', name: 'Bụi cúc vàng', icon: '🌼', minutes: 720, seed: 780, price: 3230, xp: 2000, dust: 1, level: 116, tier: 40 },
+  { id: 'dragonfruit', name: 'Thanh long', icon: '🐉', minutes: 300, seed: 540, price: 1960, xp: 1200, dust: 1, level: 131, tier: 45 },
+  { id: 'crystal', name: 'Hoa pha lê', icon: '💎', minutes: 480, seed: 710, price: 2960, xp: 1850, dust: 1, level: 146, tier: 50 },
   { id: 'starflower', name: 'Hoa sao băng', icon: '🌠', minutes: 720, seed: 1000, price: 5200, xp: 3300, dust: 1, level: 176, tier: 60 },
 ];
 
@@ -73,17 +73,28 @@ export const POTS: PotDef[] = [
   { id: 'stump', name: 'Gốc Cây Thần', rarity: 3, hint: 'Có ánh lửa nhỏ ngủ trong thân gỗ già.' },
   { id: 'cauldron', name: 'Vạc Phù Thủy', rarity: 3, hint: 'Lúc nào cũng sôi, dù không ai nhóm bếp.' },
   { id: 'neon', name: 'Neon', rarity: 3, hint: 'Đến từ một thành phố không bao giờ tắt đèn.' },
-  { id: 'rainbow', name: 'Cầu Vồng', rarity: 4, hint: 'Hai Huyền Thoại gặp nhau sau cơn mưa.' },
-  { id: 'angel', name: 'Cánh Thiên Thần', rarity: 4, hint: 'Tìm đến người có bộ sưu tập gần trọn vẹn.' },
+  { id: 'rainbow', name: 'Cầu Vồng', rarity: 4, power: 'rainbow', hint: 'Hai Huyền Thoại gặp nhau sau cơn mưa.' },
+  { id: 'angel', name: 'Cánh Thiên Thần', rarity: 4, power: 'wings', hint: 'Tìm đến người có bộ sưu tập gần trọn vẹn.' },
 ];
 
+/**
+ * Sức mạnh theo độ hiếm: `bonus` cơ hội thu gấp đôi, `fast` % thời gian cây chín được giảm, `dust` % cơ hội Bụi Mây tăng thêm,
+ * `luck` % so với tỷ lệ đột biến thường.
+ */
 export const RARITIES = [
-  { name: 'Thường', color: '#6f7d86', bonus: 0, recycle: 1 },
-  { name: 'Hiếm', color: '#2f7fc4', bonus: 0.05, recycle: 4 },
-  { name: 'Cực Hiếm', color: '#8d53c9', bonus: 0.1, recycle: 12 },
-  { name: 'Huyền Thoại', color: '#c26a12', bonus: 0.2, recycle: 30 },
-  { name: 'Thần Thoại', color: '#c93a7c', bonus: 0.3, recycle: 80 },
+  { name: 'Thường', color: '#6f7d86', bonus: 0, fast: 0, dust: 0, luck: 100, recycle: 1 },
+  { name: 'Hiếm', color: '#2f7fc4', bonus: 0.05, fast: 4, dust: 0, luck: 100, recycle: 4 },
+  { name: 'Cực Hiếm', color: '#8d53c9', bonus: 0.1, fast: 8, dust: 25, luck: 100, recycle: 12 },
+  { name: 'Huyền Thoại', color: '#c26a12', bonus: 0.2, fast: 12, dust: 50, luck: 150, recycle: 30 },
+  { name: 'Thần Thoại', color: '#c93a7c', bonus: 0.3, fast: 18, dust: 100, luck: 200, recycle: 80 },
 ];
+/** Cánh Thiên Thần làm các chậu khác cùng tầng chín nhanh thêm từng này phần trăm. Nhiều chậu không cộng dồn. */
+export const WINGS_PCT = 10;
+/** Phép riêng, chỉ chậu Thần Thoại có. */
+export const POWERS = {
+  rainbow: { name: 'Cầu vồng sau mưa', text: 'Cây đột biến từ chậu này luôn là bản Cầu Vồng, bán giá gấp 25 lần.' },
+  wings: { name: 'Đôi cánh che chở', text: `Trồng xong là cây được tưới ngay. Các chậu khác cùng tầng chín nhanh thêm ${WINGS_PCT}%.` },
+};
 
 /** Cứ 10 tầng là một vùng mây. */
 export const REGIONS = ['Mây Sớm', 'Mây Chiều', 'Mây Đêm', 'Mây Cầu Vồng', 'Mây Tuyết', 'Mây Sấm', 'Mây Lửa', 'Mây Ngọc', 'Mây Sao', 'Thiên Đỉnh'];
@@ -136,7 +147,10 @@ export const FORGE = {
 };
 
 export const FUSE_FEE = [100, 500, 4000, 30000];
-export const FUSE_UP_RATE = 0.4;
+/** Tỷ lệ lên bậc theo độ hiếm của hai chậu đem ghép: cùng mẫu và khác mẫu. */
+export const FUSE_UP = { twin: [1, 1, 0.6, 0.1], mixed: [0.4, 0.4, 0.25, 0.04] };
+/** Ghép Huyền Thoại trượt nhiều lần thì lần thứ này chắc chắn ra Thần Thoại. */
+export const FUSE_SURE = 20;
 export const FUSE_DUST_REFUND = 0.5;
 
 export const WATER_CUT = 0.1;
