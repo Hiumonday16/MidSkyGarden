@@ -31,10 +31,32 @@ export function drawArt(name: string, width: number) {
   return cv;
 }
 
+/** Bản đột biến: phủ màu vàng hoặc bảy sắc lên hình gốc. */
+export function drawMutant(cv: HTMLCanvasElement, mutant: string) {
+  const [out, c] = canvas(cv.width, cv.height), g = c.createLinearGradient(0, 0, cv.width, cv.height);
+  (mutant === 'gold' ? ['#ffd633', '#ffc400', '#f0a800'] : ['#ff2f6d', '#ffb300', '#2fd05f', '#1f9bff', '#a04bff']).forEach((col, i, all) => g.addColorStop(i / (all.length - 1), col));
+  c.drawImage(cv, 0, 0);
+  c.fillStyle = g;
+  c.globalCompositeOperation = 'color'; c.fillRect(0, 0, cv.width, cv.height); // giữ sáng tối của hình gốc, chỉ thay màu
+  c.globalCompositeOperation = 'soft-light'; c.globalAlpha = 0.8; c.fillRect(0, 0, cv.width, cv.height);
+  c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.drawImage(cv, 0, 0); // cắt lại theo dáng cây
+  c.globalCompositeOperation = 'source-over';
+  for (const [x, y, r] of [[0.2, 0.24, 0.13], [0.8, 0.4, 0.1], [0.68, 0.84, 0.08]]) { star(c, cv.width * x, cv.height * y, cv.width * r * 1.25, '#ffffffaa'); star(c, cv.width * x, cv.height * y, cv.width * r, '#fffbe0'); }
+  return out;
+}
+/** Hình một món trong kho, kể cả bản đột biến như `carrot.gold`. */
+export function drawItem(item: string, width: number) {
+  const [crop, mutant] = item.split('.'), cv = drawArt(`icon-${crop}`, width);
+  return mutant ? drawMutant(cv, mutant) : cv;
+}
+
 const urls = new Map<string, string>();
 /** Hình cho thẻ <img>. */
 export function artUrl(name: string) {
-  if (!urls.has(name)) urls.set(name, drawArt(name, Math.min(220, artSize(name).w)).toDataURL());
+  if (!urls.has(name)) {
+    const size = Math.min(220, artSize(name.split('.')[0]).w);
+    urls.set(name, (name.includes('.') ? drawItem(name.slice(5), size) : drawArt(name, size)).toDataURL());
+  }
   return urls.get(name)!;
 }
 
@@ -93,28 +115,76 @@ export function drawSky(phase: number, width: number, height: number) {
 
 // ---- Chậu ----
 /** Bề rộng thân chậu trong hình gốc, để mọi mẫu lên màn hình to bằng nhau. */
-const BASE = 270, LEVEL_BASE = 193;
+const LEVEL_BASE = 193;
+/** Mười hai mẫu ở bảng chậu thứ hai có hình nhỏ bằng nửa các mẫu đầu. */
+const baseOf = (name: string) => (FRAMES[name][2] < 200 ? 138 : 270);
+const MAX_LOOK = 16;
 const RINGS: [from: number, ring: string, face: string, ink: string][] = [
   [14, '#e58bd0', '#fff6fd', '#5b2a6b'], [11, '#3f8fe0', '#eaf6ff', '#173a6b'], [8, '#e0a126', '#fff3cf', '#5a3208'], [5, '#8d9bb0', '#f4f7fb', '#2f3a4c'], [1, '#a5613a', '#f6e4c8', '#4a2713'],
 ];
-/** Mẫu có hình riêng từng cấp thì dùng hình đó; mẫu khác thì gắn huy hiệu số, từ +8 có thêm vầng sáng. */
+function leaf(c: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number, fill: string, line: string) {
+  c.save();
+  c.translate(x, y); c.rotate(angle);
+  c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(size * 0.45, -size * 0.42, size, 0); c.quadraticCurveTo(size * 0.45, size * 0.42, 0, 0);
+  c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = size * 0.07; c.lineJoin = 'round'; c.stroke();
+  c.beginPath(); c.moveTo(size * 0.1, 0); c.lineTo(size * 0.75, 0); c.lineWidth = size * 0.045; c.stroke();
+  c.restore();
+}
+function gem(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  const face = (pts: number[][], fill: string) => { c.beginPath(); pts.forEach(([px, py]) => c.lineTo(x + px * r, y + py * r)); c.closePath(); c.fillStyle = fill; c.fill(); };
+  face([[0, -1.25], [0.8, -0.1], [0, 1.25], [-0.8, -0.1]], '#1d5fae');
+  face([[0, -1.02], [0, 0.98], [-0.62, -0.08]], '#9be0ff');
+  face([[0, -1.02], [0.62, -0.08], [0, 0.98]], '#3f9be8');
+}
+function star(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string) {
+  c.beginPath();
+  for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, k = i % 2 ? r * 0.26 : r; c.lineTo(x + Math.sin(a) * k, y - Math.cos(a) * k); }
+  c.closePath(); c.fillStyle = fill; c.fill();
+}
+/**
+ * Mẫu có hình riêng từng cấp thì dùng hình đó. Mẫu khác dùng chung các lớp trang trí:
+ * lá từ +4, cành vàng từ +8, đá quý từ +12, hào quang ở +16, kèm huy hiệu số.
+ */
 export function drawPot(def: string, plus: number, width: number) {
   const own = `pot-${def}-${plus}`;
   if (FRAMES[own]) return drawArt(own, (width * FRAMES[own][2]) / LEVEL_BASE);
-  const name = `pot-${def}`, pot = drawArt(name, (width * FRAMES[name][2]) / BASE);
+  const name = `pot-${def}`, pot = drawArt(name, (width * FRAMES[name][2]) / baseOf(name));
   if (!plus) return pot;
-  const pad = plus >= 8 ? width * 0.1 : 0;
+  const pad = plus >= 4 ? width * 0.13 : 0;
   const [cv, c] = canvas(pot.width + pad * 2, pot.height + pad);
   const [, ring, face, ink] = RINGS.find(([from]) => plus >= from)!;
-  if (pad) {
+  const mid = cv.width / 2, floor = cv.height;
+  if (plus >= MAX_LOOK) { // hào quang bảy sắc sau lưng chậu
+    const g = c.createConicGradient(0, mid, floor * 0.5);
+    ['#ff8fa3', '#ffd166', '#8ce99a', '#74c7ff', '#c79bff', '#ff8fa3'].forEach((col, i) => g.addColorStop(i / 5, col));
+    c.globalAlpha = 0.6; c.strokeStyle = g; c.lineWidth = width * 0.075;
+    c.beginPath(); c.arc(mid, floor * 0.5, Math.min(cv.width, floor) * 0.46, 0, 7); c.stroke();
+    c.globalAlpha = 1;
+  }
+  if (plus >= 8) { // viền sáng quanh thân chậu, vẽ bằng nhiều bản lệch nhau để không cần bộ lọc mờ
     const [glow, gc] = canvas(cv.width, cv.height);
     gc.drawImage(pot, pad, pad);
     gc.globalCompositeOperation = 'source-in'; gc.fillStyle = ring; gc.fillRect(0, 0, cv.width, cv.height);
-    c.filter = `blur(${(pad * 0.42).toFixed(1)}px)`;
-    for (let i = 0; i < (plus >= 14 ? 3 : 2); i++) c.drawImage(glow, 0, 0);
-    c.filter = 'none';
+    for (const [r, a] of [[0.05, 0.12], [0.03, 0.2], [0.015, 0.45]]) {
+      c.globalAlpha = a;
+      for (let i = 0; i < 12; i++) c.drawImage(glow, Math.cos((i * Math.PI) / 6) * r * width, Math.sin((i * Math.PI) / 6) * r * width);
+    }
+    c.globalAlpha = 1;
   }
   c.drawImage(pot, pad, pad);
+  if (plus >= 4) {
+    const gold = plus >= 8, fill = gold ? '#f6bd2e' : '#6db83f', line = gold ? '#8a5200' : '#2c6a1d', more = Math.min(4, 2 + (plus % 4 >> 1) + (gold ? 1 : 0));
+    for (const side of [-1, 1]) for (let i = 0; i < more; i++) {
+      const t = i / 3, x = mid + side * width * (0.36 + 0.1 * Math.sin(t * 2.4)), y = pad + pot.height * (0.78 - t * 0.5);
+      const a = -Math.PI / 2 + side * (0.95 - t * 0.35);
+      leaf(c, x, y, a, width * 0.2, fill, line);
+    }
+  }
+  if (plus >= 12) {
+    for (const side of [-1, 1]) gem(c, mid + side * width * 0.25, pad + pot.height * 0.62, width * 0.052);
+    gem(c, mid, pad + pot.height * 0.3, width * 0.068);
+  }
+  if (plus >= 14) for (const [x, y, r] of [[0.08, 0.2, 0.05], [0.9, 0.14, 0.065], [0.95, 0.52, 0.04], [0.05, 0.6, 0.045]]) star(c, cv.width * x, floor * y, width * r, '#fff3b8');
   const x = cv.width / 2, y = pad + pot.height * 0.66, r = width * 0.17;
   c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#3a2418'; c.fill();
   c.beginPath(); c.arc(x, y, r * 0.93, 0, 7);
@@ -161,5 +231,47 @@ export function drawDrop(px: number) {
   c.beginPath(); c.moveTo(50, 6); c.bezierCurveTo(60, 30, 82, 44, 82, 64); c.arc(50, 64, 32, 0, Math.PI); c.bezierCurveTo(18, 44, 40, 30, 50, 6);
   c.closePath(); c.fillStyle = '#4bb1f0'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 6; c.stroke();
   c.fillStyle = '#ffffffb0'; c.beginPath(); c.ellipse(38, 64, 6, 11, 0.4, 0, 7); c.fill();
+  return cv;
+}
+
+// ---- Tiệm Mây, vẽ bằng code vì chưa có hình ----
+export const SHOP_H = 250;
+/** Mặt tiền tiệm: bảng hiệu, mái che, tường kệ và quầy. Tọa độ tính theo điểm ảnh màn hình. */
+export function drawShop(width: number, colors: readonly [string, string], sign: string, dpr: number) {
+  const [cv, c] = canvas(width * dpr, SHOP_H * dpr);
+  c.scale(dpr, dpr);
+  const W = width, L = 14, R = W - 14, LINE = '#5a3a24';
+  const box = (x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient, line = LINE, lw = 3) => {
+    c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); c.strokeStyle = line; c.lineWidth = lw; c.stroke();
+  };
+  const shade = (y0: number, y1: number, a: string, b: string) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  // tường sau và ván gỗ
+  box(L + 8, 66, W - 44, 156, 6, shade(66, 222, '#f8dfb8', '#e9bd84'));
+  c.strokeStyle = '#c9945a66'; c.lineWidth = 1.5;
+  for (let x = L + 40; x < R - 20; x += 34) { c.beginPath(); c.moveTo(x, 90); c.lineTo(x, 214); c.stroke(); }
+  // kệ hoa
+  box(L + 22, 156, W - 72, 10, 4, shade(156, 166, '#c98a4e', '#a2662f'));
+  // cột hai bên
+  for (const x of [L, R - 14]) box(x, 70, 14, 176, 5, shade(70, 246, '#b8773f', '#8f5628'));
+  // quầy gỗ, nơi đặt các bệ trưng bày
+  box(L - 4, 214, W - 20, 34, 9, shade(214, 248, '#cf9156', '#9c612e'));
+  c.strokeStyle = '#ffffff55'; c.lineWidth = 2; c.beginPath(); c.moveTo(L + 6, 220); c.lineTo(R - 6, 220); c.stroke();
+  // mái che sọc, mép lượn sóng
+  const n = Math.max(7, Math.round((W - 8) / 46) | 1), step = (W - 8) / n;
+  for (let i = 0; i < n; i++) {
+    const x = 4 + i * step, inset = (u: number) => W / 2 + (u - W / 2) * 0.93;
+    c.beginPath(); c.moveTo(inset(x), 44); c.lineTo(inset(x + step), 44); c.lineTo(x + step, 84);
+    c.arc(x + step / 2, 84, step / 2, 0, Math.PI); c.closePath();
+    c.fillStyle = colors[i % 2]; c.fill(); c.strokeStyle = LINE; c.lineWidth = 2.5; c.stroke();
+  }
+  const g = c.createLinearGradient(0, 44, 0, 100); g.addColorStop(0, '#ffffff40'); g.addColorStop(0.5, '#ffffff00'); g.addColorStop(1, '#00000024');
+  c.beginPath(); c.moveTo(18, 45); c.lineTo(W - 18, 45); c.lineTo(W - 5, 84); c.lineTo(5, 84); c.closePath(); c.fillStyle = g; c.fill();
+  // bảng hiệu
+  c.font = '900 19px "Nunito Variable", sans-serif';
+  const sw = Math.min(W - 60, c.measureText(sign).width + 54);
+  c.strokeStyle = LINE; c.lineWidth = 4;
+  for (const x of [W / 2 - sw * 0.32, W / 2 + sw * 0.32]) { c.beginPath(); c.moveTo(x, 34); c.lineTo(x, 48); c.stroke(); }
+  box(W / 2 - sw / 2, 3, sw, 36, 12, shade(3, 39, '#fff7e4', '#f7dfae'), LINE, 3.5);
+  c.fillStyle = '#5a3a24'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(sign, W / 2, 22, sw - 20);
   return cv;
 }

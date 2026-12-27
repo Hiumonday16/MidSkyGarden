@@ -49,6 +49,9 @@ class Player(db.Model):
     daily_claimed: Mapped[list] = mapped_column(JSONB, default=list, server_default='[]')
     daily_enhance: Mapped[int] = mapped_column(default=0, server_default='0')
     daily_swaps: Mapped[int] = mapped_column(default=0, server_default='0')
+    hearts: Mapped[int] = mapped_column(default=0, server_default='0')  # tim đã nhận ở Tiệm Mây
+    # Quầy chậu, điểm danh, thành tích, thành thạo, Tiệm Mây… Chỉ người chơi này dùng tới nên để chung một cụm; xem newExtra ở game.ts.
+    extra: Mapped[dict] = mapped_column(JSONB, default=dict, server_default='{}')
     # Tài khoản. Chỉ giữ mã số Google cấp, không lưu Gmail. Khách chưa đăng nhập thì để trống.
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
     name: Mapped[str | None] = mapped_column(String(20))
@@ -208,6 +211,16 @@ class Relation(db.Model):
     other_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True, index=True)
     kind: Mapped[str] = mapped_column(String(8))
     at: Mapped[Time] = mapped_column(server_default=func.now())
+
+
+class Heart(db.Model):
+    """Tim tặng cho một tiệm, mỗi người mỗi tiệm một tim một ngày. Chủ tiệm vào nhận quà thì `taken` thành true."""
+    __tablename__ = 'hearts'
+    __table_args__ = (Index('ix_hearts_waiting', 'owner_id', postgresql_where=text('NOT taken')),)
+    giver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), primary_key=True, index=True)
+    day: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    taken: Mapped[bool] = mapped_column(default=False)
 
 
 class Report(db.Model):

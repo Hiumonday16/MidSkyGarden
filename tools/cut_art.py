@@ -10,20 +10,27 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
+from new_crops import add_new_crops
+
 ROOT = Path(__file__).resolve().parent.parent
 POTS = '16 chậu v1.png'
 FLOWERS = 'Cute Cartoon Garden Growth Sprite Sheet.png'
 WORLD = 'fa9bfebc-c0a0-435a-8ee8-876e12fe1721.png'
 VINE = 'Gemini_Generated_Image_7e1194f980c9b4f6.png'
 # Chậu theo cấp +0…+16, nền đen
-LEVELS = {'clay': '.jpeg', 'pebble': ' (1).jpeg', 'pine': ' (2).jpeg', 'porcelain': ' (3).jpeg'}
 LEVEL_FILE = 'Gemini_Generated_Image_0da0fa6cd75b63df'
+LEVELS = {'clay': f'{LEVEL_FILE}.jpeg', 'pebble': f'{LEVEL_FILE} (1).jpeg', 'pine': f'{LEVEL_FILE} (2).jpeg', 'porcelain': f'{LEVEL_FILE} (3).jpeg',
+          'slate': 'Gốm Khói 1-16.jpeg'}
+POTS2 = 'Gemini_Generated_Image_30afd7f53fbda2ef.png'  # bảng 24 chậu, lấy 12 mẫu mới ở nửa dưới
 
 # Tên hình -> (file, một điểm nằm trong hình đó)
 SPRITES = {}
 for i, name in enumerate(['clay', 'porcelain', 'pine', 'pebble', 'indigo', 'mint', 'peach', 'dewglass',
                           'bronze', 'crescent', 'rainbow', 'coral']):
     SPRITES[f'pot-{name}'] = (POTS, (260 + i % 4 * 337, 200 + i // 4 * 337))
+for i, name in enumerate(['bamboo', 'gear', 'aquarium', 'frost', 'amethyst', 'dragon', 'lava', 'candy',
+                          'stump', 'cauldron', 'neon', 'angel']):
+    SPRITES[f'pot-{name}'] = (POTS2, ((133, 333, 531, 730)[i % 4], (655, 842, 1040)[i // 4]))
 STAGES = ['sprout', 'young', 'budding', 'ready']
 for crop, src, boxes in [
     ('carrot', WORLD, [(112, 145), (238, 145), (372, 145), (513, 145)]),
@@ -55,10 +62,6 @@ for name, x in BUSHES.items():
 # Biểu tượng: phần hoa của hình lớn
 HEADS = {'tulip': (241, 444, 318, 516), 'rose': (766, 450, 850, 522), 'hydrangea': (1271, 462, 1367, 540),
          'lotus': (372, 636, 514, 732), 'lavender': (900, 634, 1034, 745), 'daisy': (1282, 658, 1360, 722)}
-# Mẫu pha màu từ mẫu có sẵn, dùng tạm tới khi có hình riêng: (mẫu gốc, xoay màu, độ đậm, độ sáng, đổi điểm nào)
-RECOLOR = {'wisteria': ('mint', 0.36, 0.95, 0.92, lambda h, s, v: (h > 0.2) & (h < 0.55)),
-           'jade': ('bronze', 0.31, 0.8, 0.86, lambda h, s, v: (h > 0.03) & (h < 0.2) & (s > 0.12) & (v > 0.5)),
-           'ruby': ('crescent', 0.27, 1.15, 1.05, lambda h, s, v: (h > 0.55) & (h < 0.92))}
 for i, at in enumerate([(113, 640), (335, 640), (590, 640), (838, 640), (1037, 640)]):
     SPRITES[f'cloud-{i}'] = (WORLD, at)
 SPRITES['shelf'] = (WORLD, (760, 960))
@@ -83,9 +86,9 @@ def tint(im, turn, sat, val, where=None):
     return Image.fromarray((a * 255).round().astype('uint8'))
 
 
-def cut_levels(name, suffix, out):
+def cut_levels(name, file, out):
     """17 chậu trên nền đen: tách từng hàng, từng cột rồi bỏ phần nền nối với mép."""
-    im = np.array(Image.open(ROOT / 'image' / (LEVEL_FILE + suffix)).convert('RGB'))
+    im = np.array(Image.open(ROOT / 'image' / file).convert('RGB'))
     light = im.max(2).astype(int)
     n = 0
     for row, count in enumerate([5, 3, 3, 3, 3]):
@@ -113,7 +116,7 @@ def cut_levels(name, suffix, out):
 
 def main():
     sheets = {}
-    for f in (POTS, FLOWERS, WORLD, VINE):
+    for f in (POTS, POTS2, FLOWERS, WORLD, VINE):
         im = np.array(Image.open(ROOT / 'image' / f).convert('RGBA'))
         labels, _ = nd.label(im[..., 3] > 170)
         sheets[f] = im, labels
@@ -149,13 +152,10 @@ def main():
             bud[..., i] = np.where(flower, v * (0.35 + 0.75 * glow), bud[..., i])
         bud = Image.fromarray(bud.clip(0, 255).astype('uint8'))
         out[f'bush-{name}-budding'] = bud.resize((bud.width * 4 // 5, bud.height * 4 // 5), Image.LANCZOS)
-    for name, suffix in LEVELS.items():
-        cut_levels(name, suffix, out)
-        del out[f'pot-{name}']
-    for n in range(17):  # Gốm Khói: đất nung đổi sang xám xanh, giữ nguyên lá, hoa và đá quý
-        out[f'pot-slate-{n}'] = tint(out[f'pot-clay-{n}'], 0.54, 0.42, 0.88, lambda h, s, v: ((h < 0.085) | (h > 0.95)) & (s > 0.3))
-    for name, (base, *how) in RECOLOR.items():
-        out[f'pot-{name}'] = tint(out[f'pot-{base}'], *how)
+    for name, file in LEVELS.items():
+        cut_levels(name, file, out)
+        out.pop(f'pot-{name}', None)
+    add_new_crops(out, tint)
     im, _ = sheets[VINE]
     cols = np.where((im[..., 3] > 40).any(0))[0]
     vine = Image.fromarray(im[:, cols.min():cols.max() + 1])

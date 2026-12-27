@@ -1,6 +1,6 @@
 // Mọi hành động của người chơi, gọi theo tên. Bản offline chạy file này; server chạy bản Python tương đương
 // (server/app/rules.py). Hai bên được so khớp bằng server/tests/golden.json.
-import { CROPS } from './config';
+import { CROPS, type Metric } from './config';
 import * as G from './game';
 import type { GameState, Pot, Result, Rng } from './game';
 
@@ -23,9 +23,19 @@ export type Action =
   | { type: 'decor'; def: string }
   | { type: 'deliver'; order: number }
   | { type: 'discard'; order: number }
-  | { type: 'claim'; quest: string };
+  | { type: 'claim'; quest: string }
+  | { type: 'rack'; ix: number }
+  | { type: 'checkin' }
+  | { type: 'achieve'; id: Metric }
+  | { type: 'gift' }
+  | { type: 'stand'; ix: number; pot: number | null }
+  | { type: 'shelf'; ix: number; item: string | null }
+  | { type: 'addStand' }
+  | { type: 'greet' }
+  | ({ type: 'look' } & G.Look);
 
-export interface Harvested { slot: number; crop: string; amount: number; dust: number }
+export interface Harvested { slot: number; crop: string; amount: number; dust: number; mutant: string | null }
+interface Won { gold: number; dust: number; pot?: Pot }
 export interface Results {
   plant: { planted: number }; harvest: { items: Harvested[]; levelUps: number };
   water: { watered: number[] }; place: object; take: object; tier: object; lock: object;
@@ -34,7 +44,9 @@ export interface Results {
   enhance: { success: boolean; plus: number }; forge: { success: boolean; plus: number }; fill: { placed: number };
   fuse: { pot: Pot; upgraded: boolean; isNew: boolean; refund: number };
   decor: object; discard: object;
-  deliver: { gold: number; dust: number; levelUps: number }; claim: { gold: number; dust: number; pot?: Pot };
+  deliver: { gold: number; dust: number; levelUps: number }; claim: Won;
+  rack: { pot: Pot }; checkin: Won; achieve: Won; gift: { kind: G.EventKind; gold: number; dust: number; item: string | null };
+  stand: object; shelf: object; addStand: object; look: object; greet: { guests: number; gold: number; dust: number };
 }
 export type ResultOf<A extends Action> = Result<Results[A['type']]>;
 
@@ -53,7 +65,7 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
       let levelUps = 0, error = 'Không có cây để thu hoạch';
       for (const slot of a.slots) {
         const r = G.harvest(s, slot, now, rng);
-        if (r.ok) { items.push({ slot, crop: r.crop, amount: r.amount, dust: r.dust }); levelUps += r.levelUps; } else error = r.error;
+        if (r.ok) { items.push({ slot, crop: r.crop, amount: r.amount, dust: r.dust, mutant: r.mutant }); levelUps += r.levelUps; } else error = r.error;
       }
       return items.length ? { ok: true, items, levelUps } as Result : { ok: false, error };
     }
@@ -83,6 +95,15 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     case 'deliver': return G.deliver(s, a.order, now, rng);
     case 'discard': return G.discard(s, a.order, now, rng);
     case 'claim': return G.claim(s, a.quest, rng);
+    case 'rack': return G.buyRack(s, a.ix);
+    case 'checkin': return G.checkIn(s, rng);
+    case 'achieve': return G.achieve(s, a.id, rng);
+    case 'gift': return G.takeGift(s, now, rng);
+    case 'stand': return G.setStand(s, a.ix, a.pot, now);
+    case 'shelf': return G.setShelf(s, a.ix, a.item, now);
+    case 'addStand': return G.addStand(s);
+    case 'greet': return G.greet(s, now, rng);
+    case 'look': return G.setLook(s, a);
   }
 }
 

@@ -19,12 +19,13 @@ it('lên tầng đều tay: nhanh lúc đầu, chậm dần, không ai đứng y
   expect(steady.tierDay[10]).toBeGreaterThanOrEqual(14);
   expect(steady.tierDay[10]).toBeLessThanOrEqual(30);
   expect(light.at[120].tiers).toBeGreaterThanOrEqual(7);
-  expect(heavy.at[60].tiers).toBeLessThan(30); // còn rất xa tầng 100
+  for (const r of [light, steady, heavy]) expect(r.at[30].tips).toBeLessThan(0.15); // khách mây chỉ là khoản thêm, trồng cây vẫn là chính
+  expect(heavy.at[60].tiers).toBeLessThan(35); // còn rất xa tầng 100
 });
 
 it('Gold không bị ứ, luôn còn chỗ để tiêu', () => {
   for (const [r, d] of [[light, 120], [steady, 120], [heavy, 60]] as const) expect(r.at[d].gold).toBeLessThan(r.at[d].goldIn * 0.25);
-  expect(steady.at[60].album).toBeGreaterThanOrEqual(POTS.length - 1); // người chơi ảo đặt cả chậu hiếm vào vườn nên có thể thiếu mẫu cuối
+  expect(steady.at[60].album).toBeGreaterThanOrEqual(POTS.length - 4); // người chơi ảo đem chậu hiếm đi trồng và trưng bày nên thiếu vài mẫu cuối
 });
 
 it('Bụi Mây không lệch quá xa giữa người chơi ít và nhiều', () => {

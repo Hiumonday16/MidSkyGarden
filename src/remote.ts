@@ -1,10 +1,11 @@
 // Nói chuyện với server Flask. Mỗi hành động có một mã riêng, nên mất mạng giữa chừng vẫn gửi lại được mà không bị tính hai lần.
 import type { Action } from './core/actions';
 import type { GameState } from './core/game';
-import type { Account, Board, BoardKind, Brief, Friends, Listing, News, SocialAction } from './core/social';
+import type { Account, Board, BoardKind, Brief, Friends, Listing, News, Profile, SocialAction } from './core/social';
 
 export interface Reply { state: GameState; player: string; account: Account; google: string; news?: News; result?: unknown }
-export interface Garden { state: GameState; name: string; value: number }
+export type Way = { code: string } | { name: string };
+export interface Garden { state: GameState; name: string; value: number; offers: Listing[]; hearts: number; heart: 'done' | 'open' | 'none'; by?: Way }
 export class Offline extends Error {}
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -43,4 +44,6 @@ export const logout = () => call('/auth/logout', {});
 export const board = () => call<Record<BoardKind, Board>>('/board');
 export const market = (crop: string) => call<{ offers: Listing[]; mine: Listing[] }>(`/market?crop=${crop}`);
 export const friends = () => call<Friends>('/friends');
-export const garden = (by: { code: string } | { name: string }) => call<Garden>(`/garden?${new URLSearchParams(by)}`, undefined, undefined, 5);
+export const profile = (name: string) => call<Profile>(`/profile?${new URLSearchParams({ name })}`);
+export const erase = () => call<{ ok: true }>('/account/delete', { confirm: true }, undefined, 1);
+export const garden = (by: Way) => call<Garden>(`/garden?${new URLSearchParams(by)}`, undefined, undefined, 5);

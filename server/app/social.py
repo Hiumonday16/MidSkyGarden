@@ -9,18 +9,20 @@ import secrets
 import unicodedata
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, select, tuple_
+from sqlalchemy import delete, func, or_, select, tuple_, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from . import rules
-from .models import Listing, Player, Relation, Report, Stack, SwapPot, db
+from .models import (ActionRequest, Decor, Found, Heart, Ledger, Listing, Order, Player, Pot, Relation, Report,
+                     Session, Slot, Stack, SwapPot, db)
 from .rules import Refused
 
 MIN_PCT, MAX_PCT, KEEP_PCT = 70, 130, 95  # giá so với bán nhanh; người bán nhận 95%
 MAX_LISTINGS, MAX_AMOUNT = 8, 999
 SWAPS_PER_DAY = 3
 MAX_RELATIONS = 100
+HEARTS_PER_DAY, HEART_GOLD, HEARTS_PAID = 5, 30, 20  # Gold mỗi tim nhân với số tầng của người nhận quà
 BOARD_SIZE = 20
 RESERVED = ('admin', 'quản trị', 'quan tri', 'vườn lưng trời', 'midskygarden')
 
@@ -74,12 +76,6 @@ def share(p, a, now, rng, speed):
 
 
 # ---- Sạp Mây ----
-def add_stack(p, crop, n):
-    if crop not in p.stacks:
-        p.stacks[crop] = Stack(item=crop, amount=0)
-    p.stacks[crop].amount += n
-
-
 def price_range(crop: str) -> tuple[int, int]:
     base = rules.CROPS[crop]['price']
     return max(1, -(-base * MIN_PCT // 100)), max(1, base * MAX_PCT // 100)
@@ -88,7 +84,7 @@ def price_range(crop: str) -> tuple[int, int]:
 def open_listing(listing_id) -> Listing:
     x = db.session.scalar(select(Listing).where(Listing.id == listing_id).with_for_update(key_share=True))
     if x is None or x.status != 'open':
-        raise Refused('Món này không còn trên sạp')
+        raise Refused('Món này không còn trên quầy')
     return x
 
 
@@ -101,7 +97,7 @@ def list_item(p, a, now, rng, speed):
         raise Refused(f'Mỗi lần bày từ 1 đến {MAX_AMOUNT} quả')
     mine = db.session.scalar(select(func.count()).select_from(Listing).where(Listing.seller_id == p.id, Listing.status == 'open'))
     if mine >= MAX_LISTINGS:
-        raise Refused(f'Sạp chỉ có {MAX_LISTINGS} chỗ')
+        raise Refused(f'Quầy chỉ có {MAX_LISTINGS} chỗ')
     stack = p.stacks.get(a['crop'])
     if stack is None or stack.amount < a['amount']:
         raise Refused('Không đủ nông sản')
@@ -115,7 +111,7 @@ def unlist(p, a, now, rng, speed):
     if x.seller_id != p.id:
         raise Refused('Đây không phải hàng của bạn')
     x.status = 'closed'
-    add_stack(p, x.crop, x.amount)
+    rules.add_item(p, x.crop, x.amount)
     return {}
 
 
@@ -126,7 +122,7 @@ def purchase(p, a, now, rng, speed):
         raise Refused('Đây là hàng của bạn')
     rules.pay(p, x.amount * x.price)
     x.status, x.buyer_id, x.sold_at = 'sold', p.id, datetime.now(timezone.utc)
-    add_stack(p, x.crop, x.amount)
+    rules.add_item(p, x.crop, x.amount)
     return {'crop': x.crop, 'amount': x.amount}
 
 
@@ -234,25 +230,74 @@ def report(p, a, now, rng, speed):
     return {}
 
 
-def _text(v):
-    return isinstance(v, str) and 0 < len(v) <= 60 and '\0' not in v
+# ---- Tim ở Tiệm Mây ----
+def hearts_today(p: Player, day: int) -> list:
+    """Chủ các tiệm mình đã tặng tim hôm nay."""
+    return db.session.scalars(select(Heart.owner_id).where(Heart.giver_id == p.id, Heart.day == day)).all()
+
+
+def heart(p, a, now, rng, speed):
+    """Tặng tim cho tiệm mình ghé được. Cả hai đều có quà; quà của chủ tiệm nằm chờ tới khi họ vào nhận."""
+    member(p)
+    o = by_name(a['name'])
+    if o.id == p.id:
+        raise Refused('Đây là tiệm của bạn')
+    if o.id in db.session.scalars(_blocked(p)).all() or not (o.share_code or is_friend(p, o)):
+        raise Refused('Tiệm này không mở cho khách')
+    day = rules.day_of(now)
+    given = hearts_today(p, day)
+    if o.id in given:
+        raise Refused('Hôm nay bạn đã tặng tim cho tiệm này')
+    if len(given) >= HEARTS_PER_DAY:
+        raise Refused(f'Hôm nay đã tặng đủ {HEARTS_PER_DAY} tim')
+    db.session.add(Heart(giver_id=p.id, owner_id=o.id, day=day, taken=False))
+    p.gold += HEART_GOLD * p.tiers
+    return {'gold': HEART_GOLD * p.tiers}
+
+
+def thanks(p, a, now, rng, speed):
+    rows = db.session.scalars(select(Heart).where(Heart.owner_id == p.id, ~Heart.taken).with_for_update()).all()
+    if not rows:
+        raise Refused('Chưa có tim mới')
+    for x in rows:
+        x.taken = True
+    gold = HEART_GOLD * p.tiers * min(len(rows), HEARTS_PAID)
+    p.hearts += len(rows)
+    p.gold += gold
+    return {'hearts': len(rows), 'gold': gold}
+
+
+# ---- Xóa tài khoản ----
+def erase(p: Player) -> None:
+    """Xóa vườn và mọi dữ liệu gắn với người chơi này. Hàng họ đã mua của người khác chỉ bỏ tên người mua."""
+    me = p.id
+    db.session.execute(update(Listing).where(Listing.buyer_id == me).values(buyer_id=None))
+    db.session.execute(delete(Listing).where(Listing.seller_id == me))
+    for table, *cols in ((SwapPot, SwapPot.giver_id), (Relation, Relation.player_id, Relation.other_id), (Report, Report.player_id, Report.other_id),
+                         (Heart, Heart.giver_id, Heart.owner_id), (Session, Session.player_id), (ActionRequest, ActionRequest.player_id),
+                         (Ledger, Ledger.player_id), (Order, Order.player_id), (Slot, Slot.player_id), (Stack, Stack.player_id),
+                         (Found, Found.player_id), (Decor, Decor.player_id), (Pot, Pot.player_id)):
+        db.session.execute(delete(table).where(or_(*(c == me for c in cols))).execution_options(synchronize_session=False))
+    db.session.execute(delete(Player).where(Player.id == me).execution_options(synchronize_session=False))
 
 
 _CROP = rules._one_of(rules.CROPS)
 _BIG = lambda v: rules._int(v) and v < 2**31  # noqa: E731
 ACTIONS = {
-    'name': (set_name, {'name': _text}),
+    'name': (set_name, {'name': rules._text}),
     'share': (share, {'on': lambda v: isinstance(v, bool)}),
     'list': (list_item, {'crop': _CROP, 'amount': _BIG, 'price': _BIG}),
     'unlist': (unlist, {'id': rules._int}),
     'purchase': (purchase, {'id': rules._int}),
     'collect': (collect, {}),
     'swap': (swap, {'pot': rules._int}),
-    'befriend': (befriend, {'name': _text}),
-    'unfriend': (unfriend, {'name': _text}),
-    'block': (block, {'name': _text}),
-    'unblock': (unblock, {'name': _text}),
-    'report': (report, {'name': _text}),
+    'befriend': (befriend, {'name': rules._text}),
+    'unfriend': (unfriend, {'name': rules._text}),
+    'block': (block, {'name': rules._text}),
+    'unblock': (unblock, {'name': rules._text}),
+    'heart': (heart, {'name': rules._text}),
+    'thanks': (thanks, {}),
+    'report': (report, {'name': rules._text}),
 }
 
 
@@ -262,8 +307,9 @@ def account_json(p: Player) -> dict:
 
 
 def news_json(p: Player) -> dict:
-    """Số để hiện chấm báo: tiền bán hàng chờ nhận và lời mời kết bạn."""
-    return {'sales': sum(map(income, db.session.scalars(sold(p)))), 'requests': len(incoming(p))}
+    """Số để hiện chấm báo: tiền bán hàng, tim chờ nhận và lời mời kết bạn."""
+    return {'sales': sum(map(income, db.session.scalars(sold(p)))), 'requests': len(incoming(p)),
+            'hearts': db.session.scalar(select(func.count()).select_from(Heart).where(Heart.owner_id == p.id, ~Heart.taken))}
 
 
 def _blocked(p: Player):
@@ -272,9 +318,14 @@ def _blocked(p: Player):
             .union(select(Relation.player_id).where(Relation.other_id == p.id, Relation.kind == 'block')))
 
 
+def hearts_of(o: Player) -> int:
+    """Tổng tim, gồm cả tim chủ tiệm chưa vào nhận."""
+    return o.hearts + db.session.scalar(select(func.count()).select_from(Heart).where(Heart.owner_id == o.id, ~Heart.taken))
+
+
 def board_json(p: Player) -> dict:
     ranked = (Player.google_sub.is_not(None), Player.name.is_not(None))
-    keys = {'level': (Player.level, Player.xp), 'wealth': (Player.wealth,), 'pot': (Player.best_score,)}
+    keys = {'level': (Player.level, Player.xp), 'wealth': (Player.wealth,), 'pot': (Player.best_score,), 'hearts': (Player.hearts,)}
     out = {}
     for k, cols in keys.items():
         rows = db.session.scalars(select(Player).where(*ranked).order_by(*(c.desc() for c in cols), Player.created_at).limit(BOARD_SIZE)).all()
@@ -285,6 +336,7 @@ def board_json(p: Player) -> dict:
         out[k] = {'mine': mine, 'top': [{
             'name': x.name, 'me': x.id == p.id, 'level': x.level, 'tiers': x.tiers, 'wealth': x.wealth,
             'pot': x.best_pot, 'plus': x.best_score % 100, 'code': x.share_code,
+            'hearts': x.hearts, 'avatar': rules.with_defaults(x.extra)['look']['avatar'],
         } for x in rows]}
     return out
 
@@ -343,3 +395,26 @@ def visit(me: Player | None, code: str | None, name: str | None) -> Player | Non
         if o and is_friend(me, o):
             return o
     return None
+
+
+def shop_json(me: Player | None, o: Player, now: int) -> dict:
+    """Phần của tiệm mà khách cần: hàng đang bày và tim."""
+    offers = db.session.scalars(select(Listing).where(Listing.seller_id == o.id, Listing.status == 'open').order_by(Listing.id)).all()
+    return {
+        'offers': [listing_json(x, o.name) for x in offers], 'hearts': hearts_of(o),
+        'heart': 'done' if me and o.id in hearts_today(me, rules.day_of(now)) else 'open' if o.google_sub and o.name and not (me and me.id == o.id) else 'none',
+    }
+
+
+def profile_json(me: Player, name: str) -> dict | None:
+    o = db.session.scalar(select(Player).where(func.lower(Player.name) == func.lower(name), Player.google_sub.is_not(None)))
+    if o is None or o.id in db.session.scalars(_blocked(me)).all():
+        return None
+    x = rules.with_defaults(o.extra)
+    pots = {p.id: p for p in rules.live(o)}
+    return {
+        'name': o.name, 'me': o.id == me.id, 'level': o.level, 'tiers': o.tiers, 'hearts': hearts_of(o), 'harvests': o.harvests, 'delivered': o.delivered,
+        'album': len(o.found), 'value': rules.garden_value(o), 'code': o.share_code, 'friend': is_friend(me, o),
+        **x['look'], 'achieved': x['achieved'],
+        'showcase': [{'def': pots[i].definition, 'plus': pots[i].plus} for i in x['shop']['stands'] if i in pots],
+    }

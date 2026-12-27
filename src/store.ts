@@ -12,9 +12,10 @@ function load(): GameState {
   if (!ONLINE) {
     try {
       const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as GameState | null;
-      if (s?.version === SAVE_VERSION && Array.isArray(s.pots) && Array.isArray(s.slots)) { // bản lưu cũ chưa có đơn hàng, nhiệm vụ
-        const base = newGame(Date.now());
-        return { ...base, ...s, stats: { ...base.stats, ...s.stats } };
+      if (s && s.version >= 2 && Array.isArray(s.pots) && Array.isArray(s.slots)) { // bản lưu trước M7: ba mẫu chậu tạm đổi sang mẫu mới, thêm các phần chưa có
+        const base = newGame(Date.now()), renamed: Record<string, string> = { wisteria: 'gear', jade: 'dragon', ruby: 'cauldron' }, now = (d: string) => renamed[d] ?? d;
+        const pots = s.pots.map((p) => ({ ...p, def: now(p.def) }));
+        return { ...base, ...s, version: SAVE_VERSION, pots, discovered: s.discovered.map(now), extra: { ...base.extra, ...s.extra }, stats: { ...base.stats, ...s.stats } };
       }
     } catch { /* bản lưu hỏng thì chơi mới */ }
   }
@@ -27,7 +28,7 @@ if (!ONLINE) offlineTick();
 let revision = 0;
 let player = '';
 let account: Account = { signedIn: false, name: null, code: null, swaps: 0 };
-let news: News = { sales: 0, requests: 0 };
+let news: News = { sales: 0, requests: 0, hearts: 0 };
 let googleId = '';
 let guest: remote.Garden | null = null;
 let queue: Promise<unknown> = Promise.resolve();
@@ -73,10 +74,12 @@ export const store = {
   refresh: () => (ONLINE ? enqueue(async () => accept(await remote.state())).catch(() => {}) : Promise.resolve(offlineTick()).then(commit)),
   async visit(by: Parameters<typeof remote.garden>[0]) {
     const g = await remote.garden(by);
-    guest = { ...g, state: { ...g.state, clock: { ...g.state.clock, real: Date.now() } } };
+    guest = { ...g, by, state: { ...g.state, clock: { ...g.state.clock, real: Date.now() } } };
     commit();
   },
   leave() { guest = null; commit(); },
+  /** Tải lại vườn đang thăm sau khi mua hàng hoặc tặng tim. */
+  async revisit() { if (guest?.by) await store.visit(guest.by); },
   /** Trả về hai vườn nếu người chơi phải chọn; null là đã đăng nhập xong. */
   signIn: (credential: string, swap = false) => enqueue(async (): Promise<{ here: Brief; account: Brief } | null> => {
     const r = await remote.google(credential, swap);
@@ -87,6 +90,7 @@ export const store = {
   async social<A extends SocialAction>(action: A): Promise<SocialResult<A>> {
     const r = await store.do(action as unknown as Action) as SocialResult<A>;
     if (r.ok && action.type === 'collect') news = { ...news, sales: 0 };
+    if (r.ok && action.type === 'thanks') news = { ...news, hearts: 0 };
     return r;
   },
   async do<A extends Action>(action: A): Promise<ResultOf<A>> {
@@ -126,6 +130,10 @@ export interface Events {
   water: number;                                  // chạm vào giọt nước trên cây
   watering: number[];                             // hoạt ảnh tưới các ô
   fx: { slot: number; text: string; icon?: string; burst?: string }; // hiệu ứng nổi lên từ một ô
+  shop: undefined;                                // chạm vào Tiệm Mây
+  reveal: string;                                 // vừa có một mẫu chậu rất hiếm
+  gift: undefined;                                // chạm vào quà sự kiện
+  toShop: undefined;                              // cuộn xuống Tiệm Mây
   toTier: number;                                 // cuộn tới tầng
 }
 const handlers = new Map<keyof Events, Set<(v: never) => void>>();

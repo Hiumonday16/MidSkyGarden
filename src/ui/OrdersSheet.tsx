@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { DAY_OFFSET_HOURS, QUESTS, RARITIES, VALUE_TIERS, cropDef, potDef } from '../core/config';
+import { DAY_OFFSET_HOURS, VALUE_TIERS, cropDef } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { useGame } from '../store';
 import { levelUp } from './App';
-import { CropImg, act, duration, fmt, useBusy, useNow } from './bits';
+import { CropImg, act, duration, fmt, prizeText as prize, useBusy, useNow } from './bits';
 import { toast } from './toast';
 
 const GUESTS = [['🐰', 'Thỏ Mây'], ['🐻', 'Gấu Nâu'], ['🦊', 'Cáo Nhỏ'], ['🐱', 'Mèo Lười'], ['🐸', 'Ếch Xanh'], ['🐼', 'Gấu Trúc'], ['🦉', 'Cú Đêm'], ['🐿️', 'Sóc Nâu']];
-const prize = (gold: number, dust: number, xp = 0) => [gold && `🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, xp && `${fmt(xp)} XP`].filter(Boolean).join(' · ');
 
 export function OrdersSheet() {
   const s = useGame();
@@ -60,22 +59,7 @@ export function OrdersSheet() {
         })}
       </ul>
 
-      <h3>Nhiệm vụ hôm nay</h3>
-      <ul className="list">
-        {QUESTS.map((q) => {
-          const done = Math.min(q.goal, s.daily[q.id]), claimed = s.daily.claimed.includes(q.id);
-          return (
-            <li key={q.id} className="row">
-              <span className="grow"><b>{q.name}</b><small>{q.pot === undefined ? prize(q.gold * s.tiers, q.dust) : `🪴 Một chậu ${RARITIES[q.pot].name} ngẫu nhiên`}</small><span className="meter"><i style={{ width: `${(done / q.goal) * 100}%` }} /></span></span>
-              <button className={done >= q.goal && !claimed ? 'primary' : ''} disabled={busy || claimed || done < q.goal} onClick={() => run(async () => {
-                const r = await act({ type: 'claim', quest: q.id });
-                if (r) { sfx('coin'); toast(r.pot ? `Nhận chậu ${potDef(r.pot.def).name}` : `+${prize(r.gold, r.dust)}`, 'good'); }
-              })}>{claimed ? 'Đã nhận' : done >= q.goal ? 'Nhận' : `${done}/${q.goal}`}</button>
-            </li>
-          );
-        })}
-      </ul>
-      <small>Nhiệm vụ và đơn đặc biệt mới có sau {duration((midnight - now))}.</small>
+      <small>Đơn đặc biệt mới có sau {duration(midnight - now)}.</small>
     </>
   );
 }

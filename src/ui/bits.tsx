@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../core/actions';
-import { RARITIES, potDef } from '../core/config';
-import { isPlaced, type Pot } from '../core/game';
+import { RARITIES, cropDef, potDef } from '../core/config';
+import { isPlaced, itemCrop, mutantOf, type Pot } from '../core/game';
 import type { SocialAction, SocialResult } from '../core/social';
 import { artUrl, potUrl } from '../game/art';
-import { store } from '../store';
+import { bus, store } from '../store';
 import { toast } from './toast';
 
 export const fmt = (n: number) => n.toLocaleString('vi-VN');
 export const pct = (n: number) => (n > 0 && n < 0.01 ? `${(Math.ceil(n * 1000) / 10).toLocaleString('vi-VN')}%` : `${Math.round(n * 100)}%`);
+
+/** Cơ hội thu thêm của một chậu. Trên 100% thì chắc chắn gấp đôi, phần dư là cơ hội gấp ba. */
+export const bonusText = (b: number) => (b >= 1 ? `Luôn thu gấp đôi${b > 1 ? `, ${pct(b - 1)} gấp ba` : ''}` : `${pct(b)} cơ hội thu gấp đôi`);
 
 /** Thời lượng thật người chơi phải chờ, đã tính tốc độ chơi thử. */
 export function duration(gameMs: number) {
@@ -25,17 +28,29 @@ export function useNow(ms: number) {
   return store.now();
 }
 
+export const itemName = (item: string) => { const m = mutantOf(item); return cropDef(itemCrop(item)).name + (m ? ` ${m.name}` : ''); };
+export const prizeText = (gold: number, dust: number, xp = 0) => [gold && `🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, xp && `${fmt(xp)} XP`].filter(Boolean).join(' · ');
+
+/** Lần đầu có một mẫu Huyền Thoại trở lên thì mở màn riêng. */
+function celebrate(r: object, known: string[]) {
+  const pot = (r as { pot?: Pot }).pot;
+  if (pot && potDef(pot.def).rarity >= 3 && !known.includes(pot.def)) bus.emit('reveal', pot.def);
+}
+
 /** Chạy một hành động; nếu bị từ chối thì báo lý do và trả về null. */
 export async function act<A extends Action>(action: A) {
+  const known = store.state.discovered.slice();
   const r = await store.do(action);
-  if (r.ok) return r;
+  if (r.ok) { celebrate(r, known); return r; }
   toast((r as { error: string }).error, 'bad');
   return null;
 }
 
 /** Như act, cho hành động giữa nhiều người chơi. */
 export async function social<A extends SocialAction>(action: A) {
+  const known = store.state.discovered.slice();
   const r: SocialResult<A> = await store.social(action);
+  if (r.ok) celebrate(r, known);
   if (r.ok) return r as Extract<SocialResult<A>, { ok: true }>;
   toast((r as { error: string }).error, 'bad');
   return null;
@@ -59,6 +74,10 @@ export const PotImg = ({ def, plus = 0, size = 56 }: { def: string; plus?: numbe
   <img src={potUrl(def, plus)} width={size} height={size} alt="" draggable={false} />;
 export const CropImg = ({ crop, size = 38 }: { crop: string; size?: number }) => <Art name={`icon-${crop}`} size={size} />;
 
+/** Ảnh đại diện: `pot:clay` hoặc `crop:carrot`. */
+export const Avatar = ({ look, size }: { look: string; size: number }) =>
+  look.startsWith('pot:') ? <PotImg def={look.slice(4)} size={size} /> : <CropImg crop={look.slice(5)} size={size} />;
+
 export function RarityTag({ def }: { def: string }) {
   const r = RARITIES[potDef(def).rarity];
   return <span className="rarity" style={{ background: r.color }}>{r.name}</span>;
@@ -73,7 +92,7 @@ export function PotCard({ pot, count = 1, note, selected, disabled, onClick }: {
       <PotImg def={pot.def} plus={pot.plus} />
       <span className="pot-name">{d.name}{pot.plus > 0 && ` +${pot.plus}`}</span>
       {count > 1 && <b className="plus">×{count}</b>}
-      <small>{note ?? (placed ? 'Trong vườn' : pot.locked ? '🔒 Đã khóa' : RARITIES[d.rarity].name)}</small>
+      <small>{note ?? (placed ? (store.state.extra.shop.stands.includes(pot.id) ? 'Ở Tiệm Mây' : 'Trong vườn') : pot.locked ? '🔒 Đã khóa' : RARITIES[d.rarity].name)}</small>
     </button>
   );
 }

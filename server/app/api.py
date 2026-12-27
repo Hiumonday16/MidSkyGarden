@@ -23,6 +23,12 @@ def pot_json(p: Pot) -> dict:
     return {'id': p.id, 'def': p.definition, 'plus': p.plus, 'fails': p.fails, 'locked': p.locked}
 
 
+def extra_json(p: Player, at) -> dict:
+    x = rules.with_defaults(p.extra)
+    x['shop']['since'] = at(x['shop']['since']) if x['shop']['since'] else 0
+    return x
+
+
 def state_json(p: Player, now: int) -> dict:
     """Trạng thái theo đúng dạng GameState của client.
 
@@ -47,11 +53,12 @@ def state_json(p: Player, now: int) -> dict:
         'orderSeq': p.order_seq,
         'daily': {'day': p.daily_day, 'harvest': p.daily_harvest, 'deliver': p.daily_deliver, 'enhance': p.daily_enhance, 'claimed': p.daily_claimed},
         'decor': [d for d in rules.DECOR if any(x.definition == d for x in p.decor)],
+        'extra': extra_json(p, at),
         'clock': {'virt': now, 'real': now, 'speed': speed},
         'stats': {
             'startedAt': int(p.created_at.timestamp() * 1000), 'harvests': p.harvests, 'sold': p.sold, 'goldEarned': p.gold_earned,
             'enhances': p.enhances, 'enhanceFails': p.enhance_fails, 'fusions': p.fusions, 'recycles': p.recycles,
-            'delivered': p.delivered,
+            'delivered': p.delivered, 'hearts': p.hearts,
         },
     }
 
@@ -195,6 +202,22 @@ def logout():
     return r
 
 
+@api.post('/account/delete')
+def delete_account():
+    """Người chơi tự xóa vườn và tài khoản của mình. Không lấy lại được."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or body.get('confirm') is not True:
+        return jsonify({'error': 'Cần xác nhận xóa'}), 400
+    p = current_player(lock=True)
+    if not p:
+        return jsonify({'error': 'Chưa có vườn'}), 401
+    social.erase(p)
+    db.session.commit()
+    r = jsonify({'ok': True})
+    r.delete_cookie(COOKIE, httponly=True, samesite='Lax', secure=current_app.config['SECURE_COOKIE'])
+    return r
+
+
 # ---- Trang nhiều người ----
 def _page(build):
     p = current_player()
@@ -217,17 +240,31 @@ def friends():
     return _page(social.friends_json)
 
 
+@api.get('/profile')
+def profile():
+    """Hồ sơ rút gọn của người chơi đã có tên trên bảng xếp hạng."""
+    me = current_player()
+    if not me:
+        return jsonify({'error': 'Chưa có vườn'}), 401
+    found = social.profile_json(me, request.args.get('name', ''))
+    return jsonify(found) if found else (jsonify({'error': 'Không tìm thấy người chơi này'}), 404)
+
+
 @api.get('/garden')
 def garden():
-    """Xem vườn người khác. Chỉ gửi những gì nhìn thấy được ngoài vườn."""
-    p = social.visit(current_player(), request.args.get('code'), request.args.get('name'))
+    """Xem vườn người khác. Chỉ gửi những gì nhìn thấy được ngoài vườn và trong tiệm."""
+    me = current_player()
+    p = social.visit(me, request.args.get('code'), request.args.get('name'))
     if not p:
         return jsonify({'error': 'Vườn này không mở cho khách'}), 404
     s = state_json(p, now_ms())
-    placed = {x['pot'] for x in s['slots']}
-    s |= {'gold': 0, 'dust': 0, 'xp': 0, 'produce': {}, 'orders': [], 'discovered': [],
+    x, blank = s['extra'], rules.with_defaults(None)
+    blank['shop'] |= {k: x['shop'][k] for k in ('stands', 'shelves', 'served', 'awning', 'sign', 'hello')}
+    blank['look'] = x['look']
+    placed = {v['pot'] for v in s['slots']} | set(x['shop']['stands'])
+    s |= {'gold': 0, 'dust': 0, 'xp': 0, 'produce': {}, 'orders': [], 'discovered': [], 'extra': blank,
           'pots': [{**x, 'fails': 0, 'locked': False} for x in s['pots'] if x['id'] in placed]}
-    return jsonify({'state': s, 'name': p.name or 'Khách', 'value': rules.garden_value(p)})
+    return jsonify({'state': s, 'name': p.name or 'Khách', 'value': rules.garden_value(p), **social.shop_json(me, p, now_ms())})
 
 
 @api.post('/actions')

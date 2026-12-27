@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { COMMON_POT_PRICE, ENHANCE, FORGE, MAX_PLUS, PITY_STEP, POTS, PLUS_BONUS, RARITIES, potDef } from '../core/config';
+import { COMMON_POT_PRICE, RACK_PRICE, ENHANCE, FORGE, MAX_PLUS, PITY_STEP, POTS, PLUS_BONUS, RARITIES, potDef } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { ONLINE, store, useGame } from '../store';
-import { PotCard, PotImg, RarityTag, act, fmt, pct, social, useBusy } from './bits';
+import { PotCard, PotImg, RarityTag, act, bonusText, fmt, pct, social, useBusy } from './bits';
 import { toast } from './toast';
 
 const sorted = (pots: G.Pot[]) =>
@@ -98,11 +98,11 @@ function Enhance({ initial }: { initial?: number }) {
   });
 
   const mood = hitting ? 'hitting' : charging ? 'charging' : shown ? `${shown.how}-${shown.win ? 'win' : 'lose'}` : '';
-  const doubled = pct(G.potBonus(pot));
+  const doubled = bonusText(G.potBonus(pot));
   const status = hitting ? 'Đang đập…' : charging ? 'Đang dồn sức…'
     : shown?.win ? `Thành công! Chậu lên +${pot.plus}`
     : shown ? (shown.how === 'gold' ? `Trượt rồi. Chậu vẫn +${pot.plus}, lần sau tỷ lệ ${pct(goldRate)}` : `Phôi đã tan. Chậu vẫn +${pot.plus}`)
-    : `${doubled} cơ hội thu gấp đôi`;
+    : doubled;
 
   return (
     <>
@@ -128,7 +128,7 @@ function Enhance({ initial }: { initial?: number }) {
             <>
               <div className="stats">
                 <span>Tỷ lệ <b>{pct(goldRate)}</b></span>
-                <span>Thu gấp đôi <b>{doubled} → {pct(G.potBonus(pot) + PLUS_BONUS)}</b></span>
+                <span>Thu thêm <b>{pct(G.potBonus(pot))} → {pct(G.potBonus(pot) + PLUS_BONUS)}</b></span>
               </div>
               <small>
                 {goldRate < 1 ? `Trượt thì giữ nguyên cấp, lần sau ${pct(Math.min(1, goldRate + cost.rate * PITY_STEP))}. ` : 'Lần này chắc chắn thành công. '}
@@ -201,7 +201,7 @@ function Fuse() {
   const [ids, setIds] = useState<number[]>([]);
   const [busy, suspense] = useSuspense(650);
   const [won, setWon] = useState<{ pot: G.Pot; upgraded: boolean; isNew: boolean; refund: number } | null>(null);
-  const free = s.pots.filter((p) => G.isFree(s, p) && potDef(p.def).rarity < 3);
+  const free = s.pots.filter((p) => G.isFree(s, p) && potDef(p.def).rarity < 4);
   const [a, b] = ids.map((id) => G.findPot(s, id));
   const pv = a && b ? G.fusePreview(s, a.id, b.id) : null;
   const drop = (id: number) => { setWon(null); setIds((x) => x.filter((y) => y !== id)); };
@@ -292,23 +292,62 @@ function Swap() {
   );
 }
 
+const WAYS = ['Mua ở Cửa hàng bất cứ lúc nào', 'Quầy chậu mỗi ngày, nhiệm vụ, hoặc ghép hai chậu Thường', 'Quầy chậu mỗi ngày, hoặc ghép hai chậu Hiếm', 'Thỉnh thoảng có ở quầy chậu, hoặc ghép hai chậu Cực Hiếm', 'Không bán. Ghép hai chậu Huyền Thoại'];
 function Album() {
   const s = useGame();
+  const [open, setOpen] = useState<string | null>(null);
+  if (open) return <PotDetail id={open} back={() => setOpen(null)} />;
   return (
     <>
-      <p>Đã tìm thấy {s.discovered.length} trên {POTS.length} mẫu chậu.</p>
-      <div className="grid">
-        {POTS.map((p) => {
-          const known = s.discovered.includes(p.id), best = Math.max(0, ...s.pots.filter((x) => x.def === p.id).map((x) => x.plus));
-          return (
-            <div key={p.id} className={`pot-card ${known ? '' : 'unknown'}`} style={{ '--rarity': RARITIES[p.rarity].color } as React.CSSProperties}>
-              <PotImg def={p.id} plus={known ? best : 0} />
-              <span className="pot-name">{known ? p.name : 'Chưa rõ'}</span>
-              <small>{RARITIES[p.rarity].name}</small>
+      <p>Đã tìm thấy {s.discovered.length} trên {POTS.length} mẫu chậu. Bấm vào một mẫu để xem kỹ.</p>
+      {RARITIES.map((r, rarity) => {
+        const all = POTS.filter((p) => p.rarity === rarity);
+        return (
+          <section key={r.name} className="shelfline">
+            <div className="row"><h3 className="grow" style={{ color: r.color }}>{r.name}</h3><small>{all.filter((p) => s.discovered.includes(p.id)).length}/{all.length}</small></div>
+            <div className="grid">
+              {all.map((p) => {
+                const known = s.discovered.includes(p.id), best = Math.max(0, ...s.pots.filter((x) => x.def === p.id).map((x) => x.plus));
+                return (
+                  <button key={p.id} className={`pot-card ${known ? '' : rarity >= 3 ? 'unknown' : 'missing'}`} style={{ '--rarity': r.color } as React.CSSProperties} onClick={() => setOpen(p.id)}>
+                    <PotImg def={p.id} plus={known ? best : 0} />
+                    <span className="pot-name">{p.name}</span>
+                    <small>{known ? (best ? `Cao nhất +${best}` : 'Đã có') : 'Chưa có'}</small>
+                  </button>
+                );
+              })}
             </div>
-          );
-        })}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+/** Chậu đã có thì xem trước đủ 16 cấp; chưa có thì xem cách kiếm. */
+function PotDetail({ id, back }: { id: string; back: () => void }) {
+  const s = useGame();
+  const d = potDef(id), known = s.discovered.includes(id), hidden = !known && d.rarity >= 3;
+  const best = Math.max(0, ...s.pots.filter((x) => x.def === id).map((x) => x.plus));
+  const [plus, setPlus] = useState(best);
+  const base = RARITIES[d.rarity].bonus;
+  return (
+    <>
+      <div className="row"><button onClick={back}>‹ Bộ sưu tập</button></div>
+      <div className={`panel center ${hidden ? 'unknown' : ''}`}>
+        <PotImg def={id} plus={known ? plus : 0} size={168} />
+        <div><b>{d.name}{known && plus > 0 ? ` +${plus}` : ''}</b> <RarityTag def={id} /></div>
+        {hidden && <p>“{d.hint}”</p>}
+        {known ? <small>{plus > best ? 'Chưa đạt cấp này. ' : ''}{bonusText(base + plus * PLUS_BONUS)}</small> : <small>Chậu này khởi đầu với {bonusText(base).toLowerCase()}.</small>}
       </div>
+      {known ? (
+        <div className="levels">{Array.from({ length: MAX_PLUS + 1 }, (_, i) => (
+          <button key={i} className={i > best ? 'later' : ''} aria-pressed={i === plus} aria-label={`Cấp +${i}${i > best ? ', chưa đạt' : ''}`} onClick={() => setPlus(i)}>
+            <PotImg def={id} plus={i} size={52} /><small>+{i}{i > best && ' 🔒'}</small></button>
+        ))}</div>
+      ) : (
+        <><h3>Cách có được</h3><p>{id === 'angel' ? 'Mốc cuối của thành tích Nhà sưu tầm, hoặc ghép hai chậu Huyền Thoại.' : `${WAYS[d.rarity]}.`}{d.rarity > 0 && RACK_PRICE[d.rarity] ? ` Giá ở quầy: 🪙 ${fmt(RACK_PRICE[d.rarity])}.` : ''}</p></>
+      )}
     </>
   );
 }

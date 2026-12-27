@@ -121,6 +121,26 @@
    "tier": 9
   },
   {
+   "id": "tomato",
+   "minutes": 15,
+   "seed": 30,
+   "price": 95,
+   "xp": 56,
+   "dust": 0.12,
+   "level": 26,
+   "tier": 10
+  },
+  {
+   "id": "corn",
+   "minutes": 45,
+   "seed": 60,
+   "price": 200,
+   "xp": 128,
+   "dust": 0.35,
+   "level": 29,
+   "tier": 11
+  },
+  {
    "id": "bush-violet",
    "minutes": 60,
    "seed": 90,
@@ -129,6 +149,26 @@
    "dust": 0.45,
    "level": 32,
    "tier": 12
+  },
+  {
+   "id": "peony",
+   "minutes": 120,
+   "seed": 110,
+   "price": 440,
+   "xp": 285,
+   "dust": 0.75,
+   "level": 35,
+   "tier": 13
+  },
+  {
+   "id": "blueberry",
+   "minutes": 25,
+   "seed": 50,
+   "price": 170,
+   "xp": 105,
+   "dust": 0.2,
+   "level": 38,
+   "tier": 14
   },
   {
    "id": "bush-rose",
@@ -141,6 +181,26 @@
    "tier": 15
   },
   {
+   "id": "watermelon",
+   "minutes": 360,
+   "seed": 200,
+   "price": 1050,
+   "xp": 680,
+   "dust": 1,
+   "level": 47,
+   "tier": 17
+  },
+  {
+   "id": "orchid",
+   "minutes": 90,
+   "seed": 140,
+   "price": 500,
+   "xp": 320,
+   "dust": 0.6,
+   "level": 50,
+   "tier": 18
+  },
+  {
    "id": "bush-meadow",
    "minutes": 480,
    "seed": 300,
@@ -149,6 +209,16 @@
    "dust": 1,
    "level": 56,
    "tier": 20
+  },
+  {
+   "id": "bougainvillea",
+   "minutes": 30,
+   "seed": 90,
+   "price": 290,
+   "xp": 180,
+   "dust": 0.25,
+   "level": 62,
+   "tier": 22
   },
   {
    "id": "bush-cosmos",
@@ -161,6 +231,16 @@
    "tier": 25
   },
   {
+   "id": "pineapple",
+   "minutes": 120,
+   "seed": 220,
+   "price": 860,
+   "xp": 550,
+   "dust": 0.75,
+   "level": 80,
+   "tier": 28
+  },
+  {
    "id": "bush-hydrangea",
    "minutes": 240,
    "seed": 400,
@@ -171,6 +251,16 @@
    "tier": 30
   },
   {
+   "id": "chrysanthemum",
+   "minutes": 60,
+   "seed": 200,
+   "price": 700,
+   "xp": 440,
+   "dust": 0.45,
+   "level": 101,
+   "tier": 35
+  },
+  {
    "id": "bush-daisy",
    "minutes": 600,
    "seed": 700,
@@ -179,6 +269,36 @@
    "dust": 1,
    "level": 116,
    "tier": 40
+  },
+  {
+   "id": "dragonfruit",
+   "minutes": 180,
+   "seed": 400,
+   "price": 1650,
+   "xp": 1050,
+   "dust": 1,
+   "level": 131,
+   "tier": 45
+  },
+  {
+   "id": "crystal",
+   "minutes": 360,
+   "seed": 600,
+   "price": 2800,
+   "xp": 1800,
+   "dust": 1,
+   "level": 146,
+   "tier": 50
+  },
+  {
+   "id": "starflower",
+   "minutes": 720,
+   "seed": 1000,
+   "price": 5200,
+   "xp": 3300,
+   "dust": 1,
+   "level": 176,
+   "tier": 60
   }
  ],
  "pots": [
@@ -203,6 +323,10 @@
    "rarity": 0
   },
   {
+   "id": "bamboo",
+   "rarity": 0
+  },
+  {
    "id": "indigo",
    "rarity": 1
   },
@@ -215,8 +339,20 @@
    "rarity": 1
   },
   {
-   "id": "wisteria",
+   "id": "gear",
    "rarity": 1
+  },
+  {
+   "id": "aquarium",
+   "rarity": 1
+  },
+  {
+   "id": "frost",
+   "rarity": 1
+  },
+  {
+   "id": "coral",
+   "rarity": 2
   },
   {
    "id": "dewglass",
@@ -227,11 +363,19 @@
    "rarity": 2
   },
   {
-   "id": "coral",
+   "id": "amethyst",
    "rarity": 2
   },
   {
-   "id": "jade",
+   "id": "dragon",
+   "rarity": 2
+  },
+  {
+   "id": "lava",
+   "rarity": 2
+  },
+  {
+   "id": "candy",
    "rarity": 2
   },
   {
@@ -239,12 +383,24 @@
    "rarity": 3
   },
   {
-   "id": "rainbow",
+   "id": "stump",
    "rarity": 3
   },
   {
-   "id": "ruby",
+   "id": "cauldron",
    "rarity": 3
+  },
+  {
+   "id": "neon",
+   "rarity": 3
+  },
+  {
+   "id": "rainbow",
+   "rarity": 4
+  },
+  {
+   "id": "angel",
+   "rarity": 4
   }
  ],
  "rarities": [
@@ -263,6 +419,10 @@
   {
    "bonus": 0.2,
    "recycle": 30
+  },
+  {
+   "bonus": 0.3,
+   "recycle": 80
   }
  ],
  "tiers": [
@@ -794,13 +954,15 @@
    150,
    400,
    1250,
-   6000
+   6000,
+   20000
   ],
   "rarityPct": [
    100,
    125,
    150,
-   200
+   200,
+   250
   ],
   "keepPct": 80
  },
@@ -808,7 +970,8 @@
  "fuseFee": [
   100,
   500,
-  4000
+  4000,
+  30000
  ],
  "fuseUpRate": 0.4,
  "fuseDustRefund": 0.5,
@@ -885,7 +1048,8 @@
   60,
   200,
   900,
-  4000
+  4000,
+  15000
  ],
  "decor": [
   {
@@ -905,27 +1069,415 @@
   }
  ],
  "quests": [
+  [
+   {
+    "id": "harvest",
+    "kind": "harvest",
+    "goal": 10,
+    "gold": 50,
+    "dust": 2,
+    "pot": null
+   },
+   {
+    "id": "water",
+    "kind": "water",
+    "goal": 12,
+    "gold": 50,
+    "dust": 2,
+    "pot": null
+   },
+   {
+    "id": "harvest25",
+    "kind": "harvest",
+    "goal": 25,
+    "gold": 90,
+    "dust": 3,
+    "pot": null
+   }
+  ],
+  [
+   {
+    "id": "deliver",
+    "kind": "deliver",
+    "goal": 3,
+    "gold": 100,
+    "dust": 3,
+    "pot": null
+   },
+   {
+    "id": "greet",
+    "kind": "greet",
+    "goal": 4,
+    "gold": 100,
+    "dust": 3,
+    "pot": null
+   },
+   {
+    "id": "deliver5",
+    "kind": "deliver",
+    "goal": 5,
+    "gold": 160,
+    "dust": 4,
+    "pot": null
+   },
+   {
+    "id": "deliver4",
+    "kind": "deliver",
+    "goal": 4,
+    "gold": 130,
+    "dust": 3,
+    "pot": null
+   }
+  ],
+  [
+   {
+    "id": "enhance",
+    "kind": "enhance",
+    "goal": 3,
+    "gold": 0,
+    "dust": 0,
+    "pot": 1
+   },
+   {
+    "id": "fuse",
+    "kind": "fuse",
+    "goal": 1,
+    "gold": 0,
+    "dust": 0,
+    "pot": 1
+   },
+   {
+    "id": "enhance5",
+    "kind": "enhance",
+    "goal": 5,
+    "gold": 0,
+    "dust": 2,
+    "pot": 1
+   }
+  ]
+ ],
+ "dayOffsetHours": 7,
+ "rackPrice": [
+  60,
+  400,
+  2500,
+  20000
+ ],
+ "rack": [
+  [
+   1,
+   1,
+   0
+  ],
+  [
+   1,
+   2,
+   0.5
+  ],
+  [
+   2,
+   3,
+   0.25
+  ]
+ ],
+ "checkin": [
   {
-   "id": "harvest",
-   "goal": 10,
-   "gold": 50,
-   "dust": 2,
+   "gold": 40,
+   "dust": 0,
    "pot": null
   },
   {
-   "id": "deliver",
-   "goal": 3,
-   "gold": 100,
+   "gold": 0,
    "dust": 3,
    "pot": null
   },
   {
-   "id": "enhance",
-   "goal": 3,
+   "gold": 80,
+   "dust": 0,
+   "pot": null
+  },
+  {
    "gold": 0,
    "dust": 0,
    "pot": 1
+  },
+  {
+   "gold": 120,
+   "dust": 0,
+   "pot": null
+  },
+  {
+   "gold": 0,
+   "dust": 8,
+   "pot": null
+  },
+  {
+   "gold": 0,
+   "dust": 5,
+   "pot": 2
   }
  ],
- "dayOffsetHours": 7
+ "stars": [
+  20,
+  100,
+  400,
+  1500,
+  5000
+ ],
+ "starCut": 2,
+ "mutants": [
+  {
+   "id": "rainbow",
+   "rate": 0.003,
+   "times": 25,
+   "beauty": 60
+  },
+  {
+   "id": "gold",
+   "rate": 0.012,
+   "times": 6,
+   "beauty": 20
+  }
+ ],
+ "events": {
+  "every": 120,
+  "lasts": 45,
+  "perDay": 3,
+  "kinds": [
+   "meteor",
+   "rainbow",
+   "butterfly"
+  ],
+  "dust": 4,
+  "gold": 60
+ },
+ "shop": {
+  "stands": 3,
+  "shelves": 4,
+  "standPrices": [
+   3000,
+   20000,
+   100000
+  ],
+  "hourMinutes": 60,
+  "cap": 12,
+  "tip": 5,
+  "dustRate": 0.08,
+  "potBeauty": [
+   5,
+   12,
+   30,
+   70,
+   150
+  ],
+  "cropBeauty": 3
+ },
+ "awnings": [
+  "berry",
+  "sky",
+  "leaf",
+  "sun",
+  "grape",
+  "night"
+ ],
+ "signs": [
+  "Tiệm Mây",
+  "Góc Nắng",
+  "Vườn Nhỏ",
+  "Tiệm Hoa",
+  "Nhà Của Gió",
+  "Trạm Sao",
+  "Quán Mầm Non",
+  "Hiên Chậu Quý"
+ ],
+ "hellos": [
+  "Mời bạn ghé chơi!",
+  "Hoa mới hái sáng nay.",
+  "Chậu đẹp chờ người ngắm.",
+  "Ngồi nghỉ chân chút nhé!",
+  "Hôm nay trời đẹp ghê.",
+  "Tặng mình một tim nha!"
+ ],
+ "achievements": [
+  {
+   "id": "harvests",
+   "goals": [
+    50,
+    500,
+    3000,
+    15000
+   ],
+   "title": "Nông dân mây"
+  },
+  {
+   "id": "delivered",
+   "goals": [
+    10,
+    100,
+    500,
+    2000
+   ],
+   "title": "Người giao nắng"
+  },
+  {
+   "id": "enhances",
+   "goals": [
+    10,
+    100,
+    500,
+    2000
+   ],
+   "title": "Thợ rèn mây"
+  },
+  {
+   "id": "best",
+   "goals": [
+    4,
+    8,
+    12,
+    16
+   ],
+   "title": "Bậc thầy đập chậu"
+  },
+  {
+   "id": "album",
+   "goals": [
+    6,
+    12,
+    18,
+    23
+   ],
+   "title": "Nhà sưu tầm"
+  },
+  {
+   "id": "tiers",
+   "goals": [
+    3,
+    10,
+    25,
+    50,
+    100
+   ],
+   "title": "Người leo mây"
+  },
+  {
+   "id": "mutants",
+   "goals": [
+    1,
+    10,
+    50,
+    200
+   ],
+   "title": "Thợ săn hoa lạ"
+  },
+  {
+   "id": "stars",
+   "goals": [
+    5,
+    20,
+    50,
+    100
+   ],
+   "title": "Bàn tay xanh"
+  },
+  {
+   "id": "served",
+   "goals": [
+    10,
+    100,
+    500,
+    2500
+   ],
+   "title": "Chủ tiệm mát tay"
+  },
+  {
+   "id": "hearts",
+   "goals": [
+    1,
+    10,
+    50,
+    200
+   ],
+   "title": "Hàng xóm thân thiện"
+  },
+  {
+   "id": "days",
+   "goals": [
+    7,
+    30,
+    100,
+    365
+   ],
+   "title": "Bạn của khu vườn"
+  }
+ ],
+ "achPrizes": [
+  {
+   "gold": 100,
+   "dust": 5,
+   "pot": null
+  },
+  {
+   "gold": 0,
+   "dust": 15,
+   "pot": 1
+  },
+  {
+   "gold": 0,
+   "dust": 40,
+   "pot": 2
+  },
+  {
+   "gold": 0,
+   "dust": 100,
+   "pot": 3
+  },
+  {
+   "gold": 0,
+   "dust": 200,
+   "pot": 3
+  }
+ ],
+ "albumPot": "angel",
+ "newExtra": {
+  "today": {
+   "water": 0,
+   "fuse": 0,
+   "greet": 0,
+   "gifts": 0
+  },
+  "rack": [],
+  "checkin": {
+   "day": 0,
+   "n": 0
+  },
+  "gift": 0,
+  "achieved": {},
+  "grown": {},
+  "mutants": 0,
+  "shop": {
+   "stands": [
+    null,
+    null,
+    null
+   ],
+   "shelves": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "since": 0,
+   "waiting": 0,
+   "till": 0,
+   "served": 0,
+   "awning": "berry",
+   "sign": "Tiệm Mây",
+   "hello": "Mời bạn ghé chơi!"
+  },
+  "look": {
+   "avatar": "crop:carrot",
+   "title": "Người mới lên mây"
+  }
+ }
 }

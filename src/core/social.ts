@@ -9,9 +9,10 @@ export type SocialAction =
   | { type: 'purchase'; id: number }
   | { type: 'collect' }
   | { type: 'swap'; pot: number }
-  | { type: 'befriend' | 'unfriend' | 'block' | 'unblock' | 'report'; name: string };
+  | { type: 'befriend' | 'unfriend' | 'block' | 'unblock' | 'report' | 'heart'; name: string }
+  | { type: 'thanks' };
 
-interface Results { purchase: { crop: string; amount: number }; collect: { gold: number }; swap: { pot: Pot; isNew: boolean } }
+interface Results { purchase: { crop: string; amount: number }; collect: { gold: number }; swap: { pot: Pot; isNew: boolean }; heart: { gold: number }; thanks: { hearts: number; gold: number } }
 export type SocialResult<A extends SocialAction> = Result<A['type'] extends keyof Results ? Results[A['type']] : object>;
 
 /** Giá bày ở Sạp Mây so với bán nhanh, và phần người bán nhận được (phần trăm). */
@@ -19,11 +20,16 @@ export const MARKET = { min: 70, max: 130, keep: 95, slots: 8 };
 export const priceRange = (base: number) => [Math.max(1, Math.ceil((base * MARKET.min) / 100)), Math.max(1, Math.floor((base * MARKET.max) / 100))] as const;
 
 export interface Account { signedIn: boolean; name: string | null; code: string | null; swaps: number }
-export interface News { sales: number; requests: number }
+export interface News { sales: number; requests: number; hearts: number }
 export interface Listing { id: number; crop: string; amount: number; price: number; status: 'open' | 'sold'; seller: string | null }
-export interface Ranked { name: string; me: boolean; level: number; tiers: number; wealth: number; pot: string | null; plus: number; code: string | null }
+export interface Ranked { name: string; me: boolean; level: number; tiers: number; wealth: number; pot: string | null; plus: number; code: string | null; hearts: number; avatar: string }
 export interface Board { mine: number | null; top: Ranked[] }
-export type BoardKind = 'level' | 'wealth' | 'pot';
+export type BoardKind = 'level' | 'wealth' | 'pot' | 'hearts';
 export interface Neighbor { name: string; level: number; tiers: number; seen?: number }
 export interface Friends { friends: Neighbor[]; sent: Neighbor[]; incoming: Neighbor[]; blocked: Neighbor[] }
+/** Hồ sơ rút gọn của người khác. */
+export interface Profile {
+  name: string; me: boolean; level: number; tiers: number; hearts: number; harvests: number; delivered: number; album: number; value: number;
+  code: string | null; friend: boolean; avatar: string; title: string; achieved: Record<string, number>; showcase: { def: string; plus: number }[];
+}
 export interface Brief { level: number; tiers: number; gold: number }

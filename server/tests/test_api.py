@@ -7,7 +7,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import api
+from app import api, rules
 from app.rules import B
 from app.models import Ledger, Player, Pot, Slot, Stack, db
 
@@ -171,7 +171,13 @@ def stock(app, pid, items):
         db.session.commit()
 
 
-def test_enhancing_counts_for_the_daily_quest(app, client):
+@pytest.fixture
+def basic_quests(monkeypatch):
+    """Nhiệm vụ đổi theo ngày, nên bài thử cố định ba nhiệm vụ đầu mỗi nhóm."""
+    monkeypatch.setattr(rules, 'quests_of', lambda day: [pool[0] for pool in B['quests']])
+
+
+def test_enhancing_counts_for_the_daily_quest(basic_quests, app, client):
     s = start(client)
     give(app, s, gold=10_000, dust=100)
     for n in (1, 2, 3):
@@ -179,7 +185,7 @@ def test_enhancing_counts_for_the_daily_quest(app, client):
     assert act(client, type='claim', quest='enhance').json['result']['ok']
 
 
-def test_orders_and_quests(app, client):
+def test_orders_and_quests(basic_quests, app, client):
     s = start(client)
     pid = give(app, s, gold=3000)
     assert [o['place'] for o in s['orders']] == [0, 1, 2, 3]
@@ -263,3 +269,44 @@ def test_database_blocks_bad_data(app, client):
             with pytest.raises(IntegrityError):
                 db.session.commit()
             db.session.rollback()
+
+
+def test_old_garden_gets_new_parts(app, client):
+    """Vườn tạo trước M7 có cụm extra trống: vào lại thì có quầy chậu và chơi được ngay."""
+    s = start(client)
+    pid = give(app, s, extra={})
+    with app.app_context():
+        assert db.session.get(Player, pid).extra == {}
+    x = client.get('/api/state').json['state']['extra']
+    assert len(x['rack']) == 3 and x['shop']['stands'] == [None] * 3
+    assert act(client, type='checkin').json['result']['ok'] and not act(client, type='checkin').json['result']['ok']
+    act(client, type='water', slots=[0])
+    act(client, type='plant', slots=[0, 1], crop='carrot')
+    act(client, type='water', slots=[0, 1])
+    x = client.get('/api/state').json['state']['extra']
+    assert x['today']['water'] == 2 and x['checkin']['n'] == 1  # thay đổi bên trong cụm JSON được lưu lại
+    assert_ledger(app, pid)
+
+
+def test_guests_wait_on_the_server_clock(app, client):
+    s = start(client)
+    pot = s['pots'][-1]['id']
+    assert act(client, type='stand', ix=0, pot=pot).json['result']['ok']
+    pid = give(app, s)
+    with app.app_context():
+        p = db.session.get(Player, pid)
+        shop = {**p.extra['shop']}
+        shop['since'] -= 3 * 3_600_000 + 1000
+        p.extra = {**p.extra, 'shop': shop}
+        db.session.commit()
+    r = act(client, type='greet').json['result']
+    assert r['ok'] and r['guests'] == 3 and r['gold'] == 3 * 5 * 105 // 100
+    assert not act(client, type='greet').json['result']['ok']
+    assert_ledger(app, pid)
+
+
+@pytest.mark.parametrize('bad', [{'type': 'stand', 'ix': 0, 'pot': 'x'}, {'type': 'stand', 'ix': '0', 'pot': None}, {'type': 'shelf', 'ix': 0, 'item': 'carrot.x'},
+                                 {'type': 'look', 'avatar': 'crop:carrot'}, {'type': 'sell', 'crop': 'carrot.', 'amount': 1}, {'type': 'achieve', 'id': 'x'}])
+def test_new_actions_check_their_fields(client, bad):
+    start(client)
+    assert client.post('/api/actions', json=bad, headers={'Idempotency-Key': uuid.uuid4().hex}).status_code == 400

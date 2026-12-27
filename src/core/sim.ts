@@ -1,6 +1,6 @@
 // Người chơi ảo để đo cân bằng. Không có trong bản phát hành.
 // Các con số chọn sao cho mỗi nhóm luôn còn việc để làm và Gold không bị ứ.
-import { COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, MAX_PLUS, POTS, QUESTS, cropDef, potDef } from './config';
+import { ACHIEVEMENTS, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, MAX_PLUS, POTS, cropDef, potDef } from './config';
 import * as G from './game';
 
 const MIN = 60_000;
@@ -13,13 +13,13 @@ export const PROFILES: Profile[] = [
 
 function lcg(seed: number) { return () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296; }
 
-export interface Day { tiers: number; level: number; gold: number; goldIn: number; dustIn: number; best: number; avgPlus: number; album: number; delivered: number }
+export interface Day { tiers: number; level: number; gold: number; goldIn: number; dustIn: number; best: number; avgPlus: number; album: number; delivered: number; /** Phần thu từ khách mây. */ tips: number }
 
 export function simulate({ gaps, active }: Profile, days: number, seed: number) {
   const rng = lcg(seed);
   const s = G.newGame(0);
-  let now = 0, day = 1, goldIn = 0, dustIn = 0, counted = 0, budget = 0;
-  const free = () => { const used = new Set(s.slots.map((x) => x.pot)); return s.pots.filter((p) => !p.locked && !used.has(p.id)); };
+  let now = 0, day = 1, goldIn = 0, dustIn = 0, counted = 0, budget = 0, tips = 0;
+  const free = () => { const used = new Set([...s.slots.map((x) => x.pot), ...s.extra.shop.stands]); return s.pots.filter((p) => !p.locked && !used.has(p.id)); };
   const placed = () => { const by = new Map(s.pots.map((p) => [p.id, p])); return s.slots.flatMap((x) => (x.pot === null ? [] : [by.get(x.pot)!])); };
   const spare = () => Math.min(s.gold - 300, budget); // 40% thu nhập dành cho chậu, phần còn lại để mở tầng
   const paying = (job: () => unknown) => { const g = s.gold; job(); budget -= g - s.gold; };
@@ -28,9 +28,13 @@ export function simulate({ gaps, active }: Profile, days: number, seed: number) 
     G.tick(s, now, rng);
     s.slots.forEach((x, i) => { if (x.plant && now >= x.plant.readyAt) { const r = G.harvest(s, i, now, rng); if (r.ok) dustIn += r.dust; } });
     for (const o of [...s.orders]) { const r = G.deliver(s, o.id, now, rng); if (r.ok) { goldIn += r.gold; dustIn += r.dust; } }
-    for (const q of QUESTS) { const r = G.claim(s, q.id, rng); if (r.ok) { goldIn += r.gold; dustIn += r.dust; } }
+    for (const q of G.questsOf(s.daily.day)) { const r = G.claim(s, q.id, rng); if (r.ok) { goldIn += r.gold; dustIn += r.dust; } }
     const w: Record<string, number> = {};
     for (const o of s.orders) for (const x of o.items) w[x.crop] = (w[x.crop] ?? 0) + x.n;
+    const t = G.greet(s, now, rng);
+    if (t.ok) tips += t.gold;
+    for (const r of [t, G.checkIn(s, rng), G.takeGift(s, now, rng), ...ACHIEVEMENTS.map((a) => G.achieve(s, a.id, rng))]) if (r.ok) { goldIn += r.gold; dustIn += r.dust; }
+    s.extra.shop.shelves.forEach((x, i) => { const m = Object.keys(s.produce).find((c) => c.includes('.') && s.produce[c] > 0); if (!x && m) G.setShelf(s, i, m, now); });
     for (const [c, n] of Object.entries(s.produce)) if (n > (w[c] ?? 0)) { const r = G.sell(s, c, n - (w[c] ?? 0)); if (r.ok) goldIn += r.gold; }
   };
   const spend = () => {
@@ -40,7 +44,9 @@ export function simulate({ gaps, active }: Profile, days: number, seed: number) 
     const buy = Math.min(50, holes, Math.floor((s.gold - 60) / COMMON_POT_PRICE));
     if (buy > 0) G.buyPot(s, 'clay', buy);
     G.fillSlots(s);
-    if (s.discovered.length < POTS.length) for (const r of [2, 1, 0]) { // ghép cho đủ bộ sưu tập
+    const show = free().filter((p) => potDef(p.def).rarity > 0).sort((a, b) => G.potBeauty(b) - G.potBeauty(a)); // đem chậu dư ra tiệm trưng
+    s.extra.shop.stands.forEach((x, i) => { if (x === null && show.length) G.setStand(s, i, show.shift()!.id, now); });
+    if (s.discovered.length < POTS.length) for (const r of [3, 2, 1, 0]) { // ghép cho đủ bộ sưu tập
       const f = free().filter((p) => potDef(p.def).rarity === r && p.plus === 0);
       const a = f.find((x) => f.some((y) => y.id > x.id && y.def === x.def)), b = a && f.find((y) => y.id > a.id && y.def === a.def);
       if (a && b) { if (spare() >= FUSE_FEE[r]) paying(() => G.fuse(s, a.id, b.id, rng)); break; }
@@ -85,7 +91,7 @@ export function simulate({ gaps, active }: Profile, days: number, seed: number) 
     const v = placed();
     at[day] = {
       tiers: s.tiers, level: s.level, gold: s.gold, goldIn, dustIn, best: Math.max(...s.pots.map((p) => p.plus)),
-      avgPlus: Math.round((v.reduce((a, p) => a + p.plus, 0) / v.length) * 10) / 10, album: s.discovered.length, delivered: s.stats.delivered,
+      avgPlus: Math.round((v.reduce((a, p) => a + p.plus, 0) / v.length) * 10) / 10, album: s.discovered.length, delivered: s.stats.delivered, tips: Math.round((tips / goldIn) * 1000) / 1000,
     };
   }
   return { at, tierDay };

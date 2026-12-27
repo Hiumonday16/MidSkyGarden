@@ -28,6 +28,7 @@ def test_matches_typescript(trace):
     if trace['stock']:
         for c in rules.CROPS:
             p.stacks[c] = Stack(item=c, amount=trace['stock'])
+            p.stacks[f'{c}.gold'] = Stack(item=f'{c}.gold', amount=2)
     for i, step in enumerate(trace['log']):
         rolls = iter(step['rolls'])
         got = rules.apply(p, step['action'], step['now'], lambda: next(rolls))
@@ -36,7 +37,8 @@ def test_matches_typescript(trace):
             got['pot'] = pot_json(got['pot'])
         assert got == step['result'], (i, step['action'])
         assert next(rolls, None) is None, (i, 'số lần random khác nhau')
-        assert [p.gold, p.dust, p.level, p.xp, p.tiers, len(rules.live(p)), p.order_seq, rules.garden_value(p)] == step['after'], (i, step['action'])
+        assert [p.gold, p.dust, p.level, p.xp, p.tiers, len(rules.live(p)), p.order_seq, rules.garden_value(p),
+                rules.beauty(p), p.extra['shop']['till']] == step['after'], (i, step['action'])
     f = trace['final']
     assert [pot_json(x) for x in rules.live(p)] == f['pots']
     assert {k: s.amount for k, s in p.stacks.items() if s.amount} == {k: n for k, n in f['produce'].items() if n}
@@ -48,6 +50,7 @@ def test_matches_typescript(trace):
             for o in rules.open_orders(p)] == f['orders']
     assert {'day': p.daily_day, 'harvest': p.daily_harvest, 'deliver': p.daily_deliver, 'enhance': p.daily_enhance, 'claimed': p.daily_claimed} == f['daily']
     assert {d.definition for d in p.decor} == set(f['decor'])
+    assert p.extra == f['extra']
     st = f['stats']
     assert (p.harvests, p.sold, p.gold_earned, p.enhances, p.enhance_fails, p.fusions, p.recycles, p.delivered) == tuple(
         st[k] for k in ('harvests', 'sold', 'goldEarned', 'enhances', 'enhanceFails', 'fusions', 'recycles', 'delivered'))

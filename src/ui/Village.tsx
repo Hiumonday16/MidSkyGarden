@@ -7,11 +7,12 @@ import * as remote from '../remote';
 import { sfx } from '../sound';
 import { store, useGame } from '../store';
 import { MembersOnly } from './Account';
-import { CropImg, PotImg, fmt, social, useBusy } from './bits';
+import { Avatar, CropImg, PotImg, fmt, social, useBusy } from './bits';
+import { OtherProfile } from './Profile';
 import { toast } from './toast';
 
 /** Tải một trang từ server; gọi lại `load` sau mỗi thay đổi. */
-function useRemote<T>(get: () => Promise<T>, key = '') {
+export function useRemote<T>(get: () => Promise<T>, key = '') {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -19,10 +20,10 @@ function useRemote<T>(get: () => Promise<T>, key = '') {
   useEffect(() => { void load(); }, [load]);
   return [data, load, error] as const;
 }
-const Wait = ({ error, retry }: { error: string; retry: () => void }) =>
+export const Wait = ({ error, retry }: { error: string; retry: () => void }) =>
   error ? <div className="row"><span className="grow">{error}</span><button onClick={retry}>Thử lại</button></div> : <p className="muted">Đang tải…</p>;
 
-async function visit(by: { code: string } | { name: string }, close: () => void) {
+export async function visit(by: { code: string } | { name: string }, close: () => void) {
   try { await store.visit(by); close(); } catch (e) { toast((e as Error).message, 'bad'); }
 }
 
@@ -30,21 +31,23 @@ type Tab = 'board' | 'market' | 'friends';
 export function Village({ close }: { close: () => void }) {
   useGame();
   const [tab, setTab] = useState<Tab>('board');
-  const { sales, requests } = store.news;
+  const { requests } = store.news;
+  const [who, setWho] = useState('');
+  if (who) return <OtherProfile name={who} back={() => setWho('')} close={close} />;
   return (
     <>
       <div className="seg">
         <button aria-pressed={tab === 'board'} onClick={() => setTab('board')}>Xếp hạng</button>
-        <button aria-pressed={tab === 'market'} onClick={() => setTab('market')}>Sạp Mây{sales > 0 && ' •'}</button>
+        <button aria-pressed={tab === 'market'} onClick={() => setTab('market')}>Chợ Mây</button>
         <button aria-pressed={tab === 'friends'} onClick={() => setTab('friends')}>Bạn bè{requests > 0 && ' •'}</button>
       </div>
-      {tab === 'board' ? <Boards close={close} /> : <MembersOnly>{tab === 'market' ? <Market /> : <FriendList close={close} />}</MembersOnly>}
+      {tab === 'board' ? <Boards close={close} show={setWho} /> : <MembersOnly>{tab === 'market' ? <Market /> : <FriendList close={close} show={setWho} />}</MembersOnly>}
     </>
   );
 }
 
-const KINDS: [BoardKind, string][] = [['level', 'Cấp cao nhất'], ['wealth', 'Giàu nhất'], ['pot', 'Chậu hiếm nhất']];
-function Boards({ close }: { close: () => void }) {
+const KINDS: [BoardKind, string][] = [['level', 'Cấp cao nhất'], ['wealth', 'Giàu nhất'], ['pot', 'Chậu hiếm nhất'], ['hearts', 'Tiệm nhiều tim']];
+function Boards({ close, show }: { close: () => void; show: (name: string) => void }) {
   const [kind, setKind] = useState<BoardKind>('level');
   const [data, load, error] = useRemote<Record<BoardKind, Board>>(remote.board);
   return (
@@ -55,9 +58,9 @@ function Boards({ close }: { close: () => void }) {
           {data[kind].top.map((r, i) => (
             <li key={r.name} className={`row ${r.me ? 'me' : ''}`}>
               <b className="place">{['🥇', '🥈', '🥉'][i] ?? i + 1}</b>
-              {kind === 'pot' && r.pot && <PotImg def={r.pot} plus={r.plus} size={44} />}
-              <span className="grow"><b>{r.name}</b>
-                <small>{kind === 'level' ? `${r.tiers} tầng mây` : kind === 'wealth' ? `Cấp ${r.level}` : r.pot && `${potDef(r.pot).name} +${r.plus}`}</small>
+              {kind === 'pot' && r.pot ? <PotImg def={r.pot} plus={r.plus} size={44} /> : <Avatar look={r.avatar} size={40} />}
+              <span className="grow"><button className="link" onClick={() => show(r.name)}>{r.name}</button>
+                <small>{kind === 'level' ? `${r.tiers} tầng mây` : kind === 'wealth' ? `Cấp ${r.level}` : kind === 'hearts' ? `💗 ${fmt(r.hearts)} tim` : r.pot && `${potDef(r.pot).name} +${r.plus}`}</small>
               </span>
               {kind === 'level' && <b>Cấp {r.level}</b>}
               {kind === 'wealth' && <b>🪙 {fmt(r.wealth)}</b>}
@@ -84,8 +87,7 @@ function Market() {
     <>
       {!data ? <Wait error={error} retry={load} /> : (
         <>
-          <Stall mine={data.mine} go={go} busy={busy} />
-          <h3>Hàng của mọi người</h3>
+          <p>Hàng của mọi người. Bạn bày bán ở quầy trong Tiệm Mây của mình.</p>
           <select aria-label="Lọc theo cây" value={crop} onChange={(e) => setCrop(e.target.value)}>
             <option value="">Mọi loại, mới bày trước</option>
             {known.map((c) => <option key={c.id} value={c.id}>{c.name}, rẻ nhất trước</option>)}
@@ -110,7 +112,7 @@ function Market() {
   );
 }
 
-function Stall({ mine, go, busy }: { mine: Listing[]; go: (job: () => Promise<unknown>) => void; busy: boolean }) {
+export function Counter({ mine, go, busy }: { mine: Listing[]; go: (job: () => Promise<unknown>) => void; busy: boolean }) {
   const s = useGame();
   const have = CROPS.filter((c) => s.produce[c.id] > 0);
   const [crop, setCrop] = useState('');
@@ -123,7 +125,7 @@ function Stall({ mine, go, busy }: { mine: Listing[]; go: (job: () => Promise<un
   const due = sold.reduce((a, x) => a + Math.floor((x.amount * x.price * MARKET.keep) / 100), 0);
   return (
     <div className="panel">
-      <div className="row"><b className="grow">Sạp của bạn</b><small>{open.length}/{MARKET.slots} chỗ</small></div>
+      <div className="row"><b className="grow">Quầy của bạn</b><small>{open.length}/{MARKET.slots} chỗ</small></div>
       {due > 0 && <button className="primary" disabled={busy} onClick={() => go(async () => {
         const r = await social({ type: 'collect' });
         if (r) { sfx('coin'); toast(`+${fmt(r.gold)} Gold`, 'good'); }
@@ -148,7 +150,7 @@ function Stall({ mine, go, busy }: { mine: Listing[]; go: (job: () => Promise<un
           <button disabled={busy} onClick={() => go(() => social({ type: 'list', crop: c.id, amount: n, price: p }))}>
             Bày bán, thu về 🪙 {fmt(Math.floor((n * p * MARKET.keep) / 100))}
           </button>
-          <small>Phí sạp 5%. Bán nhanh ngay bây giờ được 🪙 {fmt(n * c.price)}.</small>
+          <small>Phí quầy 5%. Bán nhanh ngay bây giờ được 🪙 {fmt(n * c.price)}.</small>
         </>
       ) : !c && <small>Kho chưa có nông sản để bày.</small>}
     </div>
@@ -159,7 +161,7 @@ const ago = (ms: number) => {
   const m = Math.round((Date.now() - ms) / 60_000);
   return m < 3 ? 'Đang chơi' : m < 60 ? `${m} phút trước` : m < 1440 ? `${Math.round(m / 60)} giờ trước` : `${Math.round(m / 1440)} ngày trước`;
 };
-function FriendList({ close }: { close: () => void }) {
+function FriendList({ close, show }: { close: () => void; show: (name: string) => void }) {
   const [data, load, error] = useRemote<Friends>(remote.friends);
   const [name, setName] = useState('');
   const [open, setOpen] = useState('');
@@ -196,6 +198,7 @@ function FriendList({ close }: { close: () => void }) {
             <button aria-expanded={open === n.name} aria-label={`Tùy chọn với ${n.name}`} onClick={() => setOpen(open === n.name ? '' : n.name)}>⋯</button>
             {open === n.name && (
               <div className="row wrap full">
+                <button onClick={() => show(n.name)}>Hồ sơ</button>
                 <button disabled={busy} onClick={() => go('unfriend', n.name)}>Hủy kết bạn</button>
                 <button disabled={busy} onClick={() => go('report', n.name, 'Đã gửi báo cáo')}>Báo cáo tên</button>
                 <button className="danger" disabled={busy} onClick={() => go('block', n.name, `Đã chặn ${n.name}`)}>Chặn</button>

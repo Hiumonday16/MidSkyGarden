@@ -1,8 +1,8 @@
 import * as Phaser from 'phaser';
-import { decorDef, SLOTS_PER_TIER, TIERS } from '../core/config';
-import { findPot, plantProgress, plantStage } from '../core/game';
+import { AWNINGS, EVENTS, decorDef, SLOTS_PER_TIER, TIERS } from '../core/config';
+import { canGift, eventAt, findPot, guests, plantProgress, plantStage } from '../core/game';
 import { bus, store, type Events } from '../store';
-import { PHASES, artSize, drawArt, drawCan, drawDrop, drawPot, drawShelf, drawSky, plantArt, skyMix } from './art';
+import { PHASES, SHOP_H, artSize, drawArt, drawCan, drawDrop, drawItem, drawPot, drawShelf, drawShop, drawSky, plantArt, skyMix } from './art';
 
 export const dpr = Math.min(3, window.devicePixelRatio || 1);
 const FONT = '"Nunito Variable", system-ui, sans-serif';
@@ -11,6 +11,11 @@ const TOP = 130;    // chừa chỗ cho thanh trên
 const HEAD = 100;   // tên tầng và cây trang trí, tính từ dưới mép kệ của tầng trên
 const BOTTOM = 170; // chừa chỗ cho thanh dưới và nút nhanh
 const TAP_SLOP = 8;
+/** Khoảng trên và dưới Tiệm Mây, chừa chỗ cho khách và các nút thu hoạch nhanh. */
+const SHOP_GAP = 100;
+/** Khách mây đứng chờ trước tiệm. */
+export const GUEST_FACES = ['🐰', '🐻', '🦊', '🐱', '🐸', '🐼', '🦉', '🐿️'];
+const EVENT_FACES = { meteor: '🌠', rainbow: '🌈', butterfly: '🦋' };
 const POT_ART = 270;       // bề rộng một chậu trong hình gốc
 const PLANT_SCALE = 1.7;   // cây trong hình gốc nhỏ hơn chậu
 const BUSH_SCALE = 1.3;    // bụi hoa rộng hơn cây thường
@@ -48,9 +53,12 @@ export class GardenScene extends Phaser.Scene {
   private builtDecor = '';
   private seen = store.shown;
   private skies: Phaser.GameObjects.Image[] = [];
+  private shop: { x: number; y: number; w: number; items: Phaser.GameObjects.Container; key: string; look: string } | null = null;
+  private gift: Phaser.GameObjects.Container | null = null;
   private stars: Phaser.GameObjects.Container | null = null;
   private shelves: { img: Phaser.GameObjects.Image; y: number; h: number; tint: number }[] = [];
   private night = -1;
+  private painted = 0;
   private cell = 0;
   private velocity = 0;
   private drag: { y: number; scroll: number; moved: boolean; lastY: number; lastT: number } | null = null;
@@ -64,7 +72,7 @@ export class GardenScene extends Phaser.Scene {
     this.textures.addCanvas('can', drawCan(52 * dpr));
     this.textures.addCanvas('drop', drawDrop(24 * dpr));
     this.build();
-    this.scrollTo(this.maxScroll);
+    this.goHome();
     this.scale.on('resize', () => this.rebuild());
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -84,7 +92,7 @@ export class GardenScene extends Phaser.Scene {
         this.drag.lastY = y; this.drag.lastT = p.time;
       } else {
         const { x, y: wy } = this.world(p);
-        this.input.setDefaultCursor(this.hit(x, wy) === null ? 'default' : 'pointer');
+        this.input.setDefaultCursor(this.hit(x, wy) === null && !this.onGift(p.x / dpr, p.y / dpr) ? 'default' : 'pointer');
       }
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
@@ -94,7 +102,9 @@ export class GardenScene extends Phaser.Scene {
       this.velocity = 0;
       const { x, y } = this.world(p);
       const h = this.hit(x, y);
-      if (h === 'tier') bus.emit('tier', undefined);
+      if (this.onGift(p.x / dpr, p.y / dpr)) bus.emit('gift', undefined);
+      else if (h === 'tier') bus.emit('tier', undefined);
+      else if (h === 'shop') bus.emit('shop', undefined);
       else if (h !== null && !store.visiting && this.onDrop(h, x, y)) bus.emit('water', h);
       else if (h !== null) bus.emit('slot', h);
     });
@@ -108,6 +118,7 @@ export class GardenScene extends Phaser.Scene {
     this.off.push(
       bus.on('fx', (fx) => this.effect(fx)),
       bus.on('watering', (slots) => slots.forEach((ix, n) => this.time.delayedCall(n * 70, () => this.pour(ix)))),
+      bus.on('toShop', () => this.glideTo(this.maxScroll)),
       bus.on('toTier', (t) => { if (store.shown.decor.join() !== this.builtDecor) this.rebuild(); this.goTo(t); }), // vẽ lại trước vì vẽ lại sẽ dừng cuộn
     );
     this.events.once(Phaser.Scenes.Events.DESTROY, () => this.off.forEach((f) => f()));
@@ -121,8 +132,11 @@ export class GardenScene extends Phaser.Scene {
   }
   private scrollTo(y: number) { this.cameras.main.scrollY = Phaser.Math.Clamp(y, 0, this.maxScroll); }
 
-  private goTo(tier: number) {
-    const y = Phaser.Math.Clamp(this.tierTop[tier] - 100, 0, this.maxScroll);
+  /** Chỗ đứng khi mới vào: thấy trọn tầng 1, tiệm nằm ngay bên dưới. */
+  private goHome() { this.scrollTo(Math.min(this.maxScroll, this.shop!.y + 30 - (this.viewH - BOTTOM))); }
+
+  private goTo(tier: number) { this.glideTo(Phaser.Math.Clamp(this.tierTop[tier] - 100, 0, this.maxScroll)); }
+  private glideTo(y: number) {
     this.velocity = 0;
     if (this.calm) return this.scrollTo(y);
     this.glide = this.tweens.add({ targets: this.cameras.main, scrollY: y, duration: 650, ease: 'Cubic.InOut' });
@@ -134,7 +148,13 @@ export class GardenScene extends Phaser.Scene {
     return v.drop.visible && Math.hypot(x - v.x - v.drop.x, y - v.y - v.drop.y) < 25;
   }
 
-  private hit(x: number, y: number): number | 'tier' | null {
+  private onGift(x: number, y: number) {
+    return !!this.gift?.visible && Math.hypot(x - this.gift.x, y - this.gift.y) < 36;
+  }
+
+  private hit(x: number, y: number): number | 'tier' | 'shop' | null {
+    const m = this.shop;
+    if (m && Math.abs(x - m.x) < m.w / 2 && y > m.y && y < m.y + SHOP_H + 20) return 'shop';
     const i = this.slots.findIndex((s) => Math.abs(x - s.x) < s.w / 2 && y > s.y - s.h && y < s.y + 24);
     if (i >= 0) return i;
     const open = store.shown.tiers;
@@ -158,6 +178,7 @@ export class GardenScene extends Phaser.Scene {
   private build() {
     this.tweens.killAll();
     this.children.removeAll(true);
+    this.shop = this.gift = null;
     this.slots = []; this.clouds = []; this.tierTop = []; this.skies = []; this.shelves = []; this.night = -1;
     const s = store.shown;
     this.seen = s;
@@ -175,8 +196,8 @@ export class GardenScene extends Phaser.Scene {
     const shelfH = artSize('shelf').h * shelfK, hang = shelfH * 0.72 - 20; // phần kệ tầng trên thõng xuống
     const tierH = HEAD + hang + rows * (rowH + 30);
     const shown = Math.min(TIERS.length, s.tiers + (store.visiting ? 0 : 2)); // chỉ dựng tầng đã mở và hai tầng kế
-    this.worldH = Math.max(H, TOP + BOTTOM + tierH * shown);
-    const base = this.worldH - BOTTOM;
+    this.worldH = Math.max(H, TOP + BOTTOM + SHOP_H + SHOP_GAP + tierH * shown);
+    const base = this.worldH - BOTTOM - SHOP_H - SHOP_GAP;
     for (let t = 0; t < shown; t++) this.tierTop[t] = base - tierH * (t + 1);
 
     // Bầu trời đứng yên sau vườn, bốn buổi chồng lên nhau và mờ dần sang nhau.
@@ -229,7 +250,76 @@ export class GardenScene extends Phaser.Scene {
         }
       }
     }
+    this.addShop(W / 2, this.worldH - BOTTOM - SHOP_H - SHOP_GAP + 28, Math.min(W - 16, 620));
+    this.addGift(W);
     this.paintSky();
+  }
+
+  // ---- Tầng 0: Tiệm Mây ----
+  private addShop(x: number, y: number, w: number) {
+    const cloudW = w * 0.42;
+    for (const [dx, k] of [[-0.36, 1], [0.36, 1], [0, 1.25]]) this.art(x + dx * w, y + SHOP_H + 4, 'cloud-1', cloudW * k).setAlpha(0.95);
+    this.add.image(x, y, 'drop').setName('shop').setOrigin(0.5, 0);
+    this.shop = { x, y, w, items: this.add.container(0, 0), key: '', look: '' };
+    this.paintShop();
+  }
+  /** Vẽ lại phần nào của tiệm vừa đổi: mặt tiền, hàng trưng bày, khách đứng chờ. */
+  private paintShop() {
+    const m = this.shop!, s = store.shown, x = s.extra.shop, wait = store.visiting ? 0 : guests(s, store.now()).waiting;
+    const look = `${x.awning}|${x.sign}|${Math.round(m.w)}`;
+    if (look !== m.look) {
+      m.look = look;
+      const front = this.children.getByName('shop') as Phaser.GameObjects.Image;
+      front.setTexture('drop');
+      this.canvasTexture('shopfront', drawShop(m.w, (AWNINGS.find((a) => a.id === x.awning) ?? AWNINGS[0]).colors, x.sign, dpr));
+      front.setTexture('shopfront').setScale(1 / dpr);
+    }
+    const pots = x.stands.map((id) => findPot(s, id));
+    const key = JSON.stringify([pots.map((p) => p && [p.def, p.plus]), x.shelves, Math.min(wait, 5), wait]);
+    if (key === m.key) return;
+    m.key = key;
+    m.items.removeAll(true);
+    const put = <T extends Phaser.GameObjects.GameObject>(o: T) => { m.items.add(o); return o; };
+    x.shelves.forEach((item, i) => {
+      const cx = m.x + ((i + 0.5) / x.shelves.length - 0.5) * (m.w - 90);
+      if (!item) return void put(this.add.ellipse(cx, m.y + 154, 26, 5, 0x7a4a22, 0.35));
+      const name = `item:${item}`, px = Math.round(40 * dpr);
+      if (!this.textures.exists(name)) this.textures.addCanvas(name, drawItem(item, px));
+      const img = put(this.add.image(cx, m.y + 157, name).setOrigin(0.5, 1).setScale(1 / dpr));
+      if (img.displayHeight > 46) img.setScale((46 / img.displayHeight) * (1 / dpr));
+      if (item.includes('.') && !this.calm) this.tweens.add({ targets: img, y: img.y - 4, duration: 1100, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+    });
+    const gap = Math.min(96, (m.w - 40) / pots.length), size = Math.min(74, gap * 0.8);
+    pots.forEach((p, i) => {
+      const cx = m.x + (i - (pots.length - 1) / 2) * gap;
+      put(this.add.ellipse(cx, m.y + 219, size * 0.9, 13, 0x6b3f1c, 0.45));
+      put(this.add.ellipse(cx, m.y + 216, size * 0.86, 11, 0xffe9c4));
+      if (p) {
+        const px = Math.round(size * dpr), t = `show:${p.def}+${p.plus}@${px}`;
+        if (!this.textures.exists(t)) this.textures.addCanvas(t, drawPot(p.def, p.plus, px));
+        put(this.add.image(cx, m.y + 219, t).setOrigin(0.5, 1).setScale(1 / dpr));
+      } else if (!store.visiting) put(this.text(cx, m.y + 204, '+', 24, '#7a4a22'));
+    });
+    for (let i = 0; i < Math.min(wait, 5); i++) {
+      const cx = m.x + (i - (Math.min(wait, 5) - 1) / 2) * 46, face = put(this.text(cx, m.y + SHOP_H + 2, GUEST_FACES[(i * 3 + x.served) % GUEST_FACES.length], 27, '#fff', EMOJI));
+      if (!this.calm) this.tweens.add({ targets: face, y: face.y - 6, duration: 420 + i * 60, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+    }
+    if (wait) put(this.text(m.x, m.y + SHOP_H + 26, `${wait} khách đang đợi`, 14, '#ffffff').setStroke('#4a3b5c', 5));
+  }
+
+  /** Quà sự kiện bay qua trời, đứng yên theo màn hình. */
+  private addGift(W: number) {
+    this.gift = this.add.container(W * 0.8, 170, [
+      this.add.circle(0, 0, 27, 0xffffff, 0.92).setStrokeStyle(3, 0xf2b632), this.text(0, 1, '', 30, '#fff', EMOJI),
+    ]).setScrollFactor(0).setVisible(false);
+  }
+  private paintGift(time: number) {
+    const g = this.gift!, now = store.now(), on = !store.visiting && canGift(store.shown, now);
+    g.setVisible(on);
+    if (!on) return;
+    const face = g.list[1] as Phaser.GameObjects.Text, icon = EVENT_FACES[eventAt(now).kind as (typeof EVENTS.kinds)[number]];
+    if (face.text !== icon) face.setText(icon);
+    if (!this.calm) g.setPosition(this.viewW * (0.5 + 0.36 * Math.sin(time / 5200)), 176 + 14 * Math.sin(time / 900));
   }
 
   /** Độ đậm của từng buổi theo giờ chung; mây và kệ ngả màu theo. */
@@ -319,15 +409,17 @@ export class GardenScene extends Phaser.Scene {
 
   update(time: number, delta: number) {
     const same = store.shown.stats.startedAt === this.seen.stats.startedAt;
-    if (!same) { this.rebuild(); this.scrollTo(this.maxScroll); } // sang vườn khác
+    if (!same) { this.rebuild(); this.goHome(); } // sang vườn khác
     this.seen = store.shown;
     this.paintSky();
     if (store.shown.tiers === this.builtTiers && store.shown.decor.join() !== this.builtDecor) this.rebuild();
     if (store.shown.tiers !== this.builtTiers) {
       const grew = store.shown.tiers > this.builtTiers;
       this.rebuild();
-      if (grew) this.goTo(store.shown.tiers - 1); else this.scrollTo(this.maxScroll);
+      if (grew) this.goTo(store.shown.tiers - 1); else this.goHome();
     }
+    if (time - this.painted > 250) { this.painted = time; this.paintShop(); }
+    this.paintGift(time);
     if (!this.drag && Math.abs(this.velocity) > 0.02) {
       this.scrollTo(this.cameras.main.scrollY + this.velocity * delta);
       this.velocity *= Math.pow(0.95, delta / 16);
@@ -418,7 +510,9 @@ export class GardenScene extends Phaser.Scene {
     const t = this.text(v.x + (icon ? 14 : 0), v.y - v.h * 0.72, text, 20, '#ffffff').setStroke('#4a3b5c', 5);
     this.tweens.add({ targets: t, y: t.y - 46, ...up, onComplete: () => t.destroy() });
     if (icon) {
-      const img = this.art(v.x - 16, t.y, icon, 30);
+      const key = `fx:${icon}`;
+      if (icon.includes('.') && !this.textures.exists(key)) this.textures.addCanvas(key, drawItem(icon.slice(5), 30 * dpr));
+      const img = icon.includes('.') ? this.add.image(v.x - 16, t.y, key).setScale(1 / dpr) : this.art(v.x - 16, t.y, icon, 30);
       this.tweens.add({ targets: img, y: img.y - 46, ...up, onComplete: () => img.destroy() });
     }
     if (!burst || this.calm) return;

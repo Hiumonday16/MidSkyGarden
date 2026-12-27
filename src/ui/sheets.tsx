@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { COMMON_POT_PRICE, CROPS, DECOR, POTS, SLOTS_PER_TIER, TIERS, cropDef, potDef } from '../core/config';
+import { COMMON_POT_PRICE, DAY_OFFSET_HOURS, RACK_PRICE, RARITIES, STARS, STAR_CUT, CROPS, DECOR, POTS, SLOTS_PER_TIER, TIERS, cropDef, potDef } from '../core/config';
 import * as G from '../core/game';
 import { ONLINE, bus, store, useGame } from '../store';
 import { sfx, sound } from '../sound';
-import { AccountSettings } from './Account';
+import { AccountSettings, DeleteAccount } from './Account';
 import type { Sheet } from './App';
-import { Art, CropImg, PotCard, PotImg, RarityTag, act, duration, fmt, pct, useBusy, useNow } from './bits';
+import { Art, CropImg, PotCard, PotImg, RarityTag, act, bonusText, duration, fmt, itemName, useBusy, useNow } from './bits';
 import { toast } from './toast';
 
 export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () => void; open: (s: Sheet) => void; onPlant: (c: string) => void }) {
@@ -42,13 +42,13 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
         <PotImg def={pot.def} plus={pot.plus} size={64} />
         <div className="grow">
           <b>{potDef(pot.def).name}{pot.plus ? ` +${pot.plus}` : ''}</b> <RarityTag def={pot.def} />
-          <div className="muted">{pct(G.potBonus(pot))} cơ hội thu gấp đôi</div>
+          <div className="muted">{bonusText(G.potBonus(pot))}</div>
         </div>
         <button onClick={() => open({ kind: 'pots', potId: pot.id })}>Đập chậu</button>
       </div>
       {plant ? (
         <div className="panel">
-          <div className="row"><CropImg crop={plant.crop} /><b>{cropDef(plant.crop).name}</b></div>
+          <div className="row"><CropImg crop={plant.crop} /><span className="grow"><b>{cropDef(plant.crop).name}</b><small><Mastery crop={plant.crop} /></small></span></div>
           {now >= plant.readyAt ? <p>Đã chín, chạm vào cây để thu hoạch.</p> : (
             <>
               <p>Còn {duration(plant.readyAt - now)}</p>
@@ -65,14 +65,14 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
           <ul className="list">
             {[...CROPS.filter((c) => G.cropUnlocked(s, c.id)).reverse(), ...CROPS.filter((c) => !G.cropUnlocked(s, c.id)).slice(0, 2)].map((c) => {
               const unlocked = G.cropUnlocked(s, c.id);
-              const cost = G.seedCost(s, c.id);
+              const cost = G.seedCost(s, c.id), stars = G.stars(s, c.id);
               return (
                 <li key={c.id}>
                   <button className="crop" disabled={busy || !unlocked || s.gold < cost}
                     onClick={() => run(async () => { if (await act({ type: 'plant', slots: [ix], crop: c.id })) { sfx('plant'); onPlant(c.id); close(); } })}>
                     <span className="big">{unlocked ? <CropImg crop={c.id} /> : '🔒'}</span>
-                    <span className="grow"><b>{c.name}</b>
-                      <small>{unlocked ? `${duration(c.minutes * 60_000)} · bán ${fmt(c.price)} · ${c.xp} XP · ✨\u00a0${(c.dust * 100).toLocaleString('vi-VN')}%` : `Cần cấp ${c.level}, tầng ${c.tier}`}</small>
+                    <span className="grow"><b>{c.name}</b>{stars > 0 && <span className="stars" aria-label={`${stars} sao thành thạo`}>{'★'.repeat(stars)}</span>}
+                      <small>{unlocked ? `${duration(G.growMs(s, c.id))} · bán ${fmt(c.price)} · ${c.xp} XP · ✨\u00a0${(c.dust * 100).toLocaleString('vi-VN')}%` : `Cần cấp ${c.level}, tầng ${c.tier}`}</small>
                     </span>
                     <span>{cost ? `🪙 ${fmt(cost)}` : 'Miễn phí'}</span>
                   </button>
@@ -85,6 +85,12 @@ export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () 
       )}
     </>
   );
+}
+
+/** Trồng một loại đủ nhiều thì lên sao và chín nhanh hơn. */
+function Mastery({ crop }: { crop: string }) {
+  const s = useGame(), n = G.stars(s, crop), grown = s.extra.grown[crop] ?? 0;
+  return <><span className="stars">{'★'.repeat(n)}{'☆'.repeat(STARS.length - n)}</span> {n < STARS.length ? `Thu hoạch ${fmt(grown)}/${fmt(STARS[n])} để lên sao, mỗi sao chín nhanh hơn ${STAR_CUT}%` : 'Đã thành thạo'}</>;
 }
 
 export function TierSheet({ close }: { close: () => void }) {
@@ -121,7 +127,8 @@ export function BagSheet() {
   });
   const need: Record<string, number> = {};
   for (const o of s.orders) for (const i of o.items) need[i.crop] = (need[i.crop] ?? 0) + i.n;
-  if (!items.length) return <p>Kho đang trống. Thu hoạch cây để có nông sản mang bán.</p>;
+  const mutants = Object.keys(s.produce).filter((i) => G.mutantOf(i) && s.produce[i] > 0);
+  if (!items.length && !mutants.length) return <p>Kho đang trống. Thu hoạch cây để có nông sản mang bán.</p>;
   return (
     <>
       <ul className="list">
@@ -134,7 +141,17 @@ export function BagSheet() {
           </li>
         ))}
       </ul>
-      <button className="primary" disabled={busy} onClick={() => sell({ type: 'sellAll' })}>Bán tất cả, nhận {fmt(total)} Gold</button>
+      {total > 0 && <button className="primary" disabled={busy} onClick={() => sell({ type: 'sellAll' })}>Bán tất cả nông sản thường, nhận {fmt(total)} Gold</button>}
+      {mutants.length > 0 && <>
+        <h3>Đột biến</h3>
+        <p className="muted">Bán được giá cao, hoặc trưng trên kệ hoa ở Tiệm Mây.</p>
+        <ul className="list">
+          {mutants.map((i) => (
+            <li key={i} className="row"><CropImg crop={i} /><span className="grow"><b>{itemName(i)} × {s.produce[i]}</b><small>{fmt(G.itemPrice(i))} Gold mỗi cái</small></span>
+              <button aria-label={`Bán 1 ${itemName(i)}`} disabled={busy} onClick={() => sell({ type: 'sell', crop: i, amount: 1 })}>Bán 1</button></li>
+          ))}
+        </ul>
+      </>}
     </>
   );
 }
@@ -143,6 +160,7 @@ export function ShopSheet({ close }: { close: () => void }) {
   const s = useGame();
   const [busy, run] = useBusy();
   const [tab, setTab] = useState<'pots' | 'decor'>('pots');
+  const now = useNow(1000);
   const buy = (def: string, n: number) => run(async () => { if (await act({ type: 'buy', def, n })) { sfx('coin'); toast(`Đã mua ${n > 1 ? `${n} ` : ''}${potDef(def).name}`, 'good'); } });
   const tabs = (
     <div className="seg">
@@ -176,10 +194,25 @@ export function ShopSheet({ close }: { close: () => void }) {
       </ul>
     </>
   );
+  const midnight = (G.dayOf(now) + 1) * 86_400_000 - DAY_OFFSET_HOURS * 3_600_000;
   return (
     <>
       {tabs}
-      <p>Mỗi chậu Thường giá {fmt(COMMON_POT_PRICE)} Gold. Hai chậu cùng mẫu ghép chắc chắn lên bậc Tốt.</p>
+      <div className="row"><h3 className="grow">Quầy chậu hôm nay</h3><small>Đổi sau {duration(midnight - now)}</small></div>
+      <div className="rack">
+        {s.extra.rack.map((x, ix) => {
+          const d = potDef(x.def), price = RACK_PRICE[d.rarity], mine = s.discovered.includes(x.def);
+          return (
+            <div key={ix} className={`pot-card ${x.sold ? 'sold' : ''}`} style={{ '--rarity': RARITIES[d.rarity].color } as React.CSSProperties}>
+              {!mine && !x.sold && <i className="new">Mới</i>}
+              <PotImg def={x.def} size={78} /><span className="pot-name">{d.name}</span><small>{RARITIES[d.rarity].name}</small>
+              <button disabled={busy || x.sold || s.gold < price} aria-label={`Mua ${d.name}`} onClick={() => run(async () => { if (await act({ type: 'rack', ix })) { sfx('coin'); toast(`Đã mua ${d.name}`, 'good'); } })}>{x.sold ? 'Đã mua' : `🪙 ${fmt(price)}`}</button>
+            </div>
+          );
+        })}
+      </div>
+      <h3>Chậu Thường</h3>
+      <p>Mỗi chậu Thường giá {fmt(COMMON_POT_PRICE)} Gold. Hai chậu cùng mẫu ghép chắc chắn lên bậc Hiếm.</p>
       <ul className="list">
         {POTS.filter((p) => p.rarity === 0).map((p) => (
           <li key={p.id} className="row">
@@ -203,12 +236,13 @@ export function SettingsSheet({ close }: { close: () => void }) {
   const copy = async () => {
     const st = s.stats;
     const text = [
-      `MidSkyGarden · báo cáo chơi thử M6 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
+      `MidSkyGarden · báo cáo chơi thử M9 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
       `Thời gian từ lúc bắt đầu: ${Math.round((Date.now() - st.startedAt) / 60000)} phút (tốc độ hiện tại x${s.clock.speed})`,
       `Cấp ${s.level}, ${s.tiers} tầng, ${s.gold} Gold, ${s.dust} Bụi Mây`,
       `Thu hoạch ${st.harvests}, bán ${st.sold}, kiếm ${st.goldEarned} Gold`,
       `Giao ${st.delivered} đơn, giá trị vườn ${G.gardenValue(s)}, trang trí ${s.decor.length}/${DECOR.length}`,
       `Đập chậu ${st.enhances} lần (trượt ${st.enhanceFails}), fusion ${st.fusions}, tái chế ${st.recycles}`,
+      `Điểm danh ${s.extra.checkin.n} ngày, đón ${s.extra.shop.served} khách, độ đẹp tiệm ${G.beauty(s)}, đột biến ${s.extra.mutants}, tim ${st.hearts}`,
       `Bộ sưu tập ${s.discovered.length}/${POTS.length}, chậu cao nhất +${Math.max(0, ...s.pots.map((p) => p.plus))}`,
     ].join('\n');
     try { await navigator.clipboard.writeText(text); toast('Đã sao chép báo cáo', 'good'); }
@@ -240,7 +274,8 @@ export function SettingsSheet({ close }: { close: () => void }) {
           </button>
         ))}
       </div>
-      <h3>Sau khi chơi</h3>
+      <h3>Góp ý</h3>
+      <p className="muted">Báo cáo gồm tiến độ chơi, không có thông tin cá nhân. Sao chép rồi gửi kèm góp ý của bạn.</p>
       <button onClick={copy}>Sao chép báo cáo chơi thử</button>
       {!store.account.signedIn && <h3>Chơi lại</h3>}
       {store.account.signedIn ? null : confirm
@@ -250,6 +285,7 @@ export function SettingsSheet({ close }: { close: () => void }) {
               try { await store.reset(); close(); } catch (e) { toast((e as Error).message, 'bad'); }
             })}>Xóa và chơi lại</button></div>
         : <button onClick={() => setConfirm(true)}>Chơi lại từ đầu</button>}
+      {ONLINE && <><h3>Xóa dữ liệu</h3><DeleteAccount /></>}
     </>
   );
 }

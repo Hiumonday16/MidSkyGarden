@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Brief } from '../core/social';
-import { logout } from '../remote';
+import { erase, logout } from '../remote';
 import { store, useGame } from '../store';
 import { fmt, social, useBusy } from './bits';
 import { toast } from './toast';
@@ -99,7 +99,6 @@ export function AccountSettings() {
   useGame();
   const a = store.account;
   const [busy, run] = useBusy();
-  const link = a.code && `${location.origin}${location.pathname}?vuon=${a.code}`;
   return (
     <>
       <h3>Tài khoản</h3>
@@ -115,8 +114,36 @@ export function AccountSettings() {
         </>
       ) : <SignIn />}
       <p><a href="/privacy">Chính sách riêng tư</a></p>
+    </>
+  );
+}
+
+/** Người chơi tự xóa tài khoản, phải gõ đúng chữ để tránh bấm nhầm. */
+export function DeleteAccount() {
+  const [open, setOpen] = useState(false), [word, setWord] = useState('');
+  const [busy, run] = useBusy();
+  if (!open) return <button onClick={() => setOpen(true)}>Xóa tài khoản và vườn…</button>;
+  return (
+    <form className="panel" onSubmit={(e) => { e.preventDefault(); void run(async () => {
+      try { await erase(); gis()?.disableAutoSelect(); location.replace(location.pathname); } catch (x) { toast((x as Error).message, 'bad'); }
+    }); }}>
+      <b>Xóa hẳn vườn, chậu, bạn bè và tên của bạn. Không lấy lại được.</b>
+      <label className="field">Gõ XÓA để xác nhận<input value={word} autoComplete="off" onChange={(e) => setWord(e.target.value)} /></label>
+      <div className="row"><button type="button" className="grow" onClick={() => { setOpen(false); setWord(''); }}>Giữ lại</button>
+        <button className="danger grow" disabled={busy || word.trim().toUpperCase() !== 'XÓA'}>Xóa vĩnh viễn</button></div>
+    </form>
+  );
+}
+
+export function ShareLink() {
+  useGame();
+  const a = store.account;
+  const [busy, run] = useBusy();
+  const link = a.code && `${location.origin}${location.pathname}?vuon=${a.code}`;
+  return (
+    <>
       <h3>Link vườn công khai</h3>
-      <p className="muted">Ai có link đều xem được vườn, không sửa được và không thấy Gold hay kho của bạn.</p>
+      <p className="muted">Ai có link đều xem được vườn và ghé Tiệm Mây, không sửa được và không thấy Gold hay kho của bạn.</p>
       {link ? (
         <div className="row wrap">
           <button className="primary" onClick={async () => {

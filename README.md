@@ -4,9 +4,11 @@ Game nông trại 2D trên web: trồng cây trong chậu, giao đơn hàng, đ�
 
 Chơi tại https://midskygarden.onrender.com (server miễn phí, lần mở đầu có thể chờ khoảng một phút).
 
-- 18 loại cây, 100 tầng mây, mỗi tầng 8 ô. Trời chuyển từ bình minh tới đêm trong 24 phút.
-- 16 mẫu chậu, 4 độ hiếm, 16 cấp. Nâng cấp bằng Gold và Bụi Mây, hoặc bằng phôi.
-- Đăng nhập Google để giữ vườn trên mọi máy; bảng xếp hạng, Sạp Mây, đổi chậu mù, bạn bè, link vườn công khai.
+- 30 loại cây, 100 tầng mây, mỗi tầng 8 ô. Cây có thể đột biến thành bản Vàng hoặc Cầu Vồng, trồng nhiều thì lên sao.
+- 25 mẫu chậu, 5 độ hiếm, 16 cấp. Nâng cấp bằng Gold và Bụi Mây, hoặc bằng phôi. Mỗi ngày có 3 chậu mới ở quầy.
+- Tiệm Mây ở tầng 0: trưng chậu và hoa, đón khách mây, bày bán, nhận tim từ người ghé thăm.
+- Điểm danh, ba nhiệm vụ đổi mỗi ngày, sự kiện ngắn hai giờ một lần, 11 thành tích và danh hiệu.
+- Đăng nhập Google để giữ vườn trên mọi máy; bảng xếp hạng, chợ, đổi chậu mù, bạn bè, trang cá nhân, link vườn công khai.
 
 Game có hai bản dùng chung giao diện:
 
@@ -48,7 +50,7 @@ Luật chơi có hai bản: TypeScript (offline, mô phỏng) và Python (server
 | `src/game/`, `src/ui/` | Khu vườn (Phaser 4) và các bảng (React) |
 | `src/assets/atlas.webp` | Toàn bộ hình của game trong một file, do `tools/cut_art.py` cắt từ hình gốc trong `image/` (không nằm trong git) |
 | `server/app/rules.py` | Luật chơi chạy thật trên server |
-| `server/app/social.py` | Phần nhiều người chơi: tên, Sạp Mây, đổi chậu mù, bạn bè, xếp hạng, xem vườn |
+| `server/app/social.py` | Phần nhiều người chơi: tên, chợ, đổi chậu mù, bạn bè, tim, hồ sơ, xếp hạng, xem vườn, xóa tài khoản |
 | `src/sound.ts` | Nhạc nền và hiệu ứng âm thanh, tạo bằng Web Audio |
 | `server/app/models.py` | Các bảng dữ liệu và ràng buộc |
 | `server/app/api.py` | API, phiên khách, đăng nhập Google, chống gửi lặp |
@@ -86,7 +88,7 @@ Trước khi mở cho người lạ: giới hạn số lần tạo vườn và s
 ## Cân bằng
 
 - **Mở tầng:** cứ 3 cấp mở được một tầng, giá tầng n khoảng 300 × (n−1)³ Gold, ba tầng đầu rẻ hơn. Người mới mở tầng 2 trong khoảng 10 phút.
-  Người chơi đều 3 lượt mỗi ngày mở tầng 5 sau khoảng 5 ngày, tầng 10 sau 2–3 tuần. Tầng 100 là mục tiêu rất dài hạn.
+  Người chơi đều 3 lượt mỗi ngày mở tầng 5 sau khoảng 4 ngày, tầng 10 sau khoảng 2 tuần. Tầng 100 là mục tiêu rất dài hạn.
 - **Đập bằng Gold:** +1 đến +3 chắc chắn, giảm dần còn 8% ở +16. Mỗi lần trượt cộng thêm một phần tư tỷ lệ gốc.
 - **Đập bằng phôi:** tối đa 3 phôi, tỷ lệ = tổng giá trị phôi ÷ giá trị cần của cấp, có trần theo cấp (từ 100% xuống 45%).
   Phôi +0 cho chậu +0 là 100%, cho chậu +1 là 92%. Phôi cùng cấp cùng độ hiếm luôn chạm trần. Chậu chính càng hiếm thì cần càng nhiều.
@@ -100,7 +102,8 @@ Trước khi mở cho người lạ: giới hạn số lần tạo vườn và s
 - Hạt giống tính tiền ngay khi trồng, không cần mua trước vào kho.
 - Hết Gold thì cà rốt miễn phí, để người chơi không bị kẹt.
 - Có 100 tầng mây, mỗi tầng 8 ô (plan: 3 tầng, 6 ô).
-- Chậu có 16 cấp (plan: 7) và 16 mẫu. Bốn mẫu Gốm Khói, Tử Đằng, Ngọc Lục, Hồng Ngọc đang dùng hình pha màu tạm.
+- Chậu có 16 cấp (plan: 7), 25 mẫu và 5 độ hiếm. Mẫu chưa có hình riêng từng cấp thì dùng lớp trang trí chung vẽ bằng code (`src/game/art.ts`).
+- 12 cây mới dùng hình tạm do `tools/new_crops.py` vẽ, Tiệm Mây vẽ bằng code.
 - Các bụi hoa là cây trồng, không còn là đồ trang trí.
 - Đăng nhập bằng Google thay cho email và mật khẩu.
 - Bắt đầu với 200 Gold. Cây chín nhanh hơn plan 25–50% (cà rốt 30 giây, hoa trăng 6 giờ), giá và tỷ lệ Bụi Mây chỉnh theo.
