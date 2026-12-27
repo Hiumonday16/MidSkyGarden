@@ -148,6 +148,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 #ui > .toasts { pointer-events: none; }
 .loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; }
 .loading > span { font-size: 64px; }
+.loading > p { max-width: 420px; margin: 0; }
 .toasts { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 66px); left: 50%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; width: calc(100% - 32px); z-index: 5; }
 .toast { background: var(--ink); color: #fff; font-weight: 800; padding: 8px 16px; border-radius: 14px; animation: drop .2s ease-out; }
 .toast.good { background: var(--leaf-dark); } .toast.bad { background: var(--danger); }

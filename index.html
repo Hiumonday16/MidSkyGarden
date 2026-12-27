@@ -6,11 +6,23 @@
     <meta name="theme-color" content="#bfe3f7" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪴</text></svg>" />
     <title>MidSkyGarden – Vườn Lưng Trời</title>
+    <meta name="description" content="MidSkyGarden là game nông trại 2D miễn phí trên web: trồng cây trong chậu, ghép chậu hiếm và leo 100 tầng mây cùng bạn bè." />
+    <!-- Bằng chứng sở hữu trang cho Google Search Console, đừng xóa -->
+    <meta name="google-site-verification" content="jlg7acrKWWNh335b1nl61Ssz0_dV_LPmR100YhQASIo" />
     <meta name="claude:search" content="Game nông trại 2D trên mây, bản chơi thử. Người chơi trồng cây trong chậu, thu hoạch và bán nông sản, cường hóa và ghép chậu, mở các tầng mây cao hơn. Hình hoạt họa màu pastel. A casual cloud garden farming game." />
   </head>
   <body>
     <div id="garden"></div>
-    <div id="ui"></div>
+    <div id="ui">
+      <!-- Hiện trong lúc tải game; React thay bằng giao diện thật -->
+      <main class="loading">
+        <span aria-hidden="true">🪴</span>
+        <b>MidSkyGarden</b>
+        <p>Game nông trại miễn phí trên web: trồng cây trong chậu, ghép chậu hiếm và leo 100 tầng mây cùng bạn bè. Đăng nhập Google chỉ dùng để giữ vườn của bạn trên mọi máy.</p>
+        <p lang="en">A free cloud farming game in your browser. Google sign-in is only used to save your garden.</p>
+        <a href="/privacy">Chính sách riêng tư · Privacy policy</a>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
