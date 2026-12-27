@@ -123,13 +123,14 @@ export const PLUS_BONUS = 0.05;
 
 /**
  * Đập bằng phôi: tỷ lệ = tổng giá phôi / (giá cần của cấp × hệ số độ hiếm chậu chính), không vượt quá trần của cấp.
+ * Giá gốc bám theo số Gold để ghép ra chậu đó, cộng thêm phần thưởng cho chậu hiếm.
  * Giá phôi = giá gốc theo độ hiếm + keepPct% tổng giá cần của các cấp đã lên. Số nguyên để client và server ra y hệt nhau.
  */
 export const FORGE = {
   maxFodder: 3,
   need: [150, 163, 270, 480, 825, 1425, 2550, 4350, 7500, 12750, 21750, 36750, 63000, 106500, 180000, 300000],
   cap: [1, 0.98, 0.96, 0.94, 0.92, 0.9, 0.86, 0.82, 0.78, 0.74, 0.7, 0.65, 0.6, 0.55, 0.5, 0.45],
-  price: [150, 400, 1250, 6000, 20000],
+  price: [150, 750, 3500, 18000, 100000],
   rarityPct: [100, 125, 150, 200, 250],
   keepPct: 80,
 };

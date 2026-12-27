@@ -180,6 +180,11 @@ describe('đập bằng phôi', () => {
       if (n > 1) expect(FORGE.cap[n]).toBeLessThan(FORGE.cap[n - 1]);
     }
     expect(rate(4, [['mint', 0]])).toBeGreaterThan(rate(4, [['clay', 0]])); // phôi hiếm hơn thì tốt hơn
+    // Chậu hiếm phải đáng giá khi làm phôi cho chậu Thường cấp cao
+    expect(rate(7, [['frost', 0], ['frost', 0], ['frost', 0]])).toBeCloseTo(0.52, 2);
+    expect(rate(7, [['lava', 0]])).toBeCloseTo(0.8, 1);
+    expect(rate(10, [['crescent', 0]])).toBe(FORGE.cap[10]);
+    expect(rate(15, [['crescent', 0], ['crescent', 0], ['crescent', 0]])).toBeCloseTo(0.18, 2);
     expect(rate(4, [['clay', 0]], 'cauldron')).toBeLessThan(rate(4, [['clay', 0]])); // chậu chính hiếm hơn thì khó hơn
   });
   it('trượt giữ nguyên cấp nhưng mất phôi, không tốn Gold hay Bụi Mây', () => {

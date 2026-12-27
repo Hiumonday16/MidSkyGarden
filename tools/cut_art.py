@@ -4,6 +4,8 @@ Chạy lại khi đổi hình:  python tools/cut_art.py   (cần pillow, numpy, 
 Hình gốc khá nặng nên không nằm trong git.
 """
 import json
+import re
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -11,17 +13,17 @@ from PIL import Image
 from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parent.parent
-POTS = '16 chậu v1.png'
+POTS = 'Chậu gốc - 12 mẫu.png'
 FLOWERS = 'Cute Cartoon Garden Growth Sprite Sheet.png'
 WORLD = 'fa9bfebc-c0a0-435a-8ee8-876e12fe1721.png'
 VINE = 'Gemini_Generated_Image_7e1194f980c9b4f6.png'
-# Chậu theo cấp +0…+16, nền đen
-LEVEL_FILE = 'Gemini_Generated_Image_0da0fa6cd75b63df'
-LEVELS = {'clay': f'{LEVEL_FILE}.jpeg', 'pebble': f'{LEVEL_FILE} (1).jpeg', 'pine': f'{LEVEL_FILE} (2).jpeg', 'porcelain': f'{LEVEL_FILE} (3).jpeg',
-          'slate': 'Gốm Khói 1-16.jpeg'}
+# Chậu theo cấp +0…+16, nền đen: đặt tên file là "<Tên chậu> 1-16" thì tự được nhận, tên chậu lấy từ config.ts
+POT_NAMES = {name: id for id, name in re.findall(r"id: '(\w+)', name: '([^']+)', rarity:", (ROOT / 'src/core/config.ts').read_text(encoding='utf8'))}
+LEVELS = dict(sorted((POT_NAMES[unicodedata.normalize('NFC', f.stem).removesuffix(' 1-16')], f.name) for f in (ROOT / 'image').glob('* 1-16.*')))
 # Các tấm chia ô đều nhau, nền trong suốt: tên file -> tên hình theo thứ tự trái sang phải, trên xuống dưới
-POT_GRIDS = {'chau-moi-1': ['bamboo', 'gear', 'aquarium', 'frost'], 'chau-moi-2': ['amethyst', 'dragon', 'lava', 'candy'],
-             'chau-moi-3': ['stump', 'cauldron', 'neon', 'angel']}
+POT_GRIDS = {'Chậu gốc - Tre Đan, Bánh Răng, Bể Cá, Băng Giá': ['bamboo', 'gear', 'aquarium', 'frost'],
+             'Chậu gốc - Tinh Thể, Rồng Ngọc, Dung Nham, Bánh Kẹo': ['amethyst', 'dragon', 'lava', 'candy'],
+             'Chậu gốc - Gốc Cây Thần, Vạc Phù Thủy, Neon, Cánh Thiên Thần': ['stump', 'cauldron', 'neon', 'angel']}
 CROP_GRIDS = {'cay-moi-1': ['tomato', 'corn'], 'cay-moi-2': ['blueberry', 'watermelon'], 'cay-moi-3': ['pineapple', 'dragonfruit'],
               'cay-moi-4': ['peony', 'orchid'], 'cay-moi-5': ['bougainvillea', 'chrysanthemum'], 'cay-moi-6': ['crystal', 'starflower']}
 
