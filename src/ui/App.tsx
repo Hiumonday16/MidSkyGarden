@@ -8,18 +8,19 @@ import { OrdersSheet } from './OrdersSheet';
 import { PotsSheet } from './PotsSheet';
 import { ProfileSheet } from './Profile';
 import { Reveal } from './Reveal';
-import { GuestStall, StallSheet } from './Stall';
+import { GuestStall, StallSheet, collectTill, type StallTab } from './Stall';
 import { TodaySheet, achReady, takeGift, todayCalls } from './Today';
 import { Village } from './Village';
-import { Avatar, CropImg, act, fmt, itemName, useBusy, useNow } from './bits';
+import { WishSheet, WishShowcase, wishReady } from './Wish';
+import { Avatar, CropImg, act, fmt, short, itemName, useBusy, useNow } from './bits';
 import { onToast, toast } from './toast';
 
 export type Sheet =
   | { kind: 'slot'; ix: number } | { kind: 'tier' } | { kind: 'bag' }
   | { kind: 'pots'; potId?: number } | { kind: 'orders' } | { kind: 'shop' } | { kind: 'village' } | { kind: 'settings' }
-  | { kind: 'today' } | { kind: 'stall'; tab?: 'show' | 'sell' } | { kind: 'profile'; tab?: 'me' | 'achievements' };
+  | { kind: 'today' } | { kind: 'stall'; tab?: StallTab } | { kind: 'wish' } | { kind: 'profile'; tab?: 'me' | 'achievements' };
 
-const TITLES = { tier: 'Mở tầng mây', bag: 'Kho', pots: 'Chậu', orders: 'Đơn hàng', shop: 'Cửa hàng', village: 'Làng Mây', settings: 'Cài đặt', today: 'Hôm nay', stall: 'Tiệm Mây', profile: 'Trang cá nhân' };
+const TITLES = { tier: 'Mở tầng mây', bag: 'Kho', pots: 'Chậu', orders: 'Đơn hàng', shop: 'Cửa hàng', village: 'Làng Mây', settings: 'Cài đặt', today: 'Hôm nay', stall: 'Tiệm Mây', profile: 'Trang cá nhân', wish: 'Vòng quay' };
 
 const isReady = (ix: number) => { const p = store.state.slots[ix]?.plant; return !!p && store.now() >= p.readyAt; };
 /** Ô đang chờ server trả lời; chạm thêm lần nữa thì bỏ qua. */
@@ -65,9 +66,12 @@ function guide(s: G.GameState): string | null {
   if (!st.harvests) return 'Bấm giọt nước trên cây để tưới cho mau chín, rồi chạm vào cây chín để thu hoạch';
   if (!st.enhances) return 'Mở Chậu, đập một chậu lên +1 để tăng cơ hội thu gấp đôi';
   if (!st.fusions) return 'Mở Chậu, ghép hai chậu Đất Nung giống nhau lên bậc Hiếm';
-  if (!st.delivered) return 'Gom đủ nông sản rồi mở Đơn hàng để giao, khách trả cao hơn bán nhanh';
+  if (!st.sold && s.extra.shop.goods.length) return 'Khách mây đang tới mua. Tiền nằm ở Tiệm Mây, chờ một chút rồi thu';
+  if (!st.sold && !s.extra.shop.goods.length) return 'Mở Kho, chạm vào cà rốt rồi bày lên quầy để khách tới mua';
+  if (!st.delivered) return 'Gom đủ nông sản rồi mở Đơn hàng để giao, khách trả cao hơn bán ở quầy';
   if (s.tiers < 2) return `Lên cấp ${TIERS[1].level} và gom ${fmt(TIERS[1].gold)} Gold để mở tầng 2`;
-  if (!s.extra.shop.served && s.extra.shop.stands.every((x) => x === null)) return 'Cuộn xuống dưới tầng 1, bày một chậu ở Tiệm Mây để khách mây ghé thăm';
+  if (!s.extra.wish.n && wishReady()) return 'Bấm 🎡 để thử vòng quay, bạn có sẵn Kim Cương';
+  if (s.extra.shop.stands.every((x) => x === null) && G.fillable(s)) return 'Trưng một chậu dư ở Tiệm Mây, tiệm đẹp thì khách trả thêm';
   return null;
 }
 
@@ -122,7 +126,7 @@ function Garden() {
   const dry = s.slots.flatMap((x, i) => (x.plant && !x.plant.watered && now < x.plant.readyAt ? [i] : []));
   const calls = s.orders.filter((o) => G.canDeliver(s, o, now)).length;
   const gifts = todayCalls(s, now), medals = achReady(s).length;
-  const waiting = G.guests(s, now).waiting;
+  const till = G.guests(s, now).till, unsold = G.stockable(s, true).reduce((a, x) => a + x.n, 0);
   // Mỗi ngày vào lần đầu thì mở bảng Hôm nay; người mới tinh thì để họ trồng cây trước.
   useEffect(() => { const x = store.state; if (x.stats.harvests && x.extra.checkin.day !== x.daily.day) setSheet((cur) => cur ?? { kind: 'today' }); }, [s.daily.day]);
   // Tên tab báo số cây đã chín khi người chơi đang ở tab khác.
@@ -135,6 +139,7 @@ function Garden() {
 
   const plantAll = () => run(async () => { if (await act({ type: 'plant', slots: empty, crop: lastCrop })) sfx('plant'); });
   const news = store.news.requests ? 1 : 0, shopNews = store.news.sales || store.news.hearts;
+  const stockAll = () => run(async () => { const r = await act({ type: 'stockAll', keep: true }); if (r) { sfx('plant'); toast(`Đã bày ${fmt(r.stocked)} món lên quầy`, 'good'); } });
 
   return (
     <>
@@ -144,17 +149,21 @@ function Garden() {
           <b>Cấp {s.level}</b>
           <span className="xp"><i style={{ width: `${(s.xp / xpToNext(s.level)) * 100}%` }} /></span>
         </div>
-        <span className="coin" title="Gold">🪙 {fmt(s.gold)}</span>
-        <span className="coin" title="Bụi Mây">✨ {fmt(s.dust)}</span>
+        <span className="coin" title={`${fmt(s.gold)} Gold`}>🪙 {short(s.gold)}</span>
+        <span className="coin" title={`${fmt(s.dust)} Bụi Mây`}>✨ {short(s.dust)}</span>
+        <button className="coin" title={`${fmt(s.gems)} Kim Cương`} aria-label={`${fmt(s.gems)} Kim Cương, mở vòng quay`} onClick={() => go({ kind: 'wish' })}>💎 {short(s.gems)}</button>
         <button className="icon gift" aria-label="Hôm nay" onClick={() => go({ kind: 'today' })}>🎁{gifts > 0 && <i className="badge" aria-label={`${gifts} phần thưởng chờ nhận`}>{gifts}</i>}</button>
       </header>
+      {!sheet && <button className="spinner" aria-label="Vòng quay" onClick={() => go({ kind: 'wish' })}><span aria-hidden>🎡</span>{wishReady() && <i className="badge" aria-label="Đủ Kim Cương để quay">!</i>}</button>}
       {hint && !sheet && <p className="hint">{hint}</p>}
 
       {!sheet && (
         <div className="quick">
           {ready.length > 0 && <button className="primary" disabled={busy} onClick={() => run(() => harvestSlots(ready))}>Thu hoạch {ready.length} cây</button>}
           {dry.length > 1 && <button className="water" disabled={busy} onClick={() => run(() => waterSlots(dry))}>💧 Tưới {dry.length} cây</button>}
-          {(waiting >= 3 || shopNews > 0) && <button onClick={() => { bus.emit('toShop', undefined); setSheet({ kind: 'stall', tab: store.news.sales && !store.news.hearts && waiting < 3 ? 'sell' : 'show' }); }}>🏮 {store.news.hearts ? 'Tiệm có tim mới' : store.news.sales ? 'Tiệm bán được hàng' : `${waiting} khách ở tiệm`}</button>}
+          {till > 0 && <button className="till" disabled={busy} onClick={() => run(collectTill)}>🏮 Thu 🪙 {fmt(till)}</button>}
+          {unsold > 0 && <button disabled={busy} onClick={stockAll}>🧺 Bày bán {fmt(unsold)} món</button>}
+          {shopNews > 0 && <button onClick={() => { bus.emit('toShop', undefined); setSheet({ kind: 'stall', tab: store.news.sales ? 'market' : 'goods' }); }}>{store.news.hearts ? '💗 Tiệm có tim mới' : '🏪 Chợ Mây có người mua'}</button>}
           {empty.length > 0 && s.stats.harvests > 0 && (
             <button disabled={busy} onClick={plantAll}>Trồng <CropImg crop={crop.id} size={26} /> vào {empty.length} chậu</button>
           )}
@@ -162,15 +171,16 @@ function Garden() {
       )}
 
       {sheet && (
-        <SheetFrame title={sheet.kind === 'slot' ? `Ô ${(sheet.ix % SLOTS_PER_TIER) + 1}, tầng ${Math.floor(sheet.ix / SLOTS_PER_TIER) + 1}` : TITLES[sheet.kind]} wide={sheet.kind === 'pots'} onClose={close} key={sheet.kind}>
+        <SheetFrame title={sheet.kind === 'slot' ? `Ô ${(sheet.ix % SLOTS_PER_TIER) + 1}, tầng ${Math.floor(sheet.ix / SLOTS_PER_TIER) + 1}` : TITLES[sheet.kind]} wide={sheet.kind === 'pots'} dark={sheet.kind === 'wish'} onClose={close} key={sheet.kind}>
           {sheet.kind === 'slot' && <SlotSheet ix={sheet.ix} close={close} open={setSheet} onPlant={setLastCrop} />}
           {sheet.kind === 'tier' && <TierSheet close={close} />}
-          {sheet.kind === 'bag' && <BagSheet />}
+          {sheet.kind === 'bag' && <BagSheet openStall={() => setSheet({ kind: 'stall' })} />}
           {sheet.kind === 'pots' && <PotsSheet initial={sheet.potId} />}
           {sheet.kind === 'orders' && <OrdersSheet />}
           {sheet.kind === 'shop' && <ShopSheet close={close} />}
           {sheet.kind === 'village' && <Village close={close} />}
           {sheet.kind === 'today' && <TodaySheet openProfile={() => setSheet({ kind: 'profile', tab: 'achievements' })} />}
+          {sheet.kind === 'wish' && <WishSheet />}
           {sheet.kind === 'stall' && <StallSheet initial={sheet.tab} />}
           {sheet.kind === 'profile' && <ProfileSheet open={setSheet} initial={sheet.tab} />}
           {sheet.kind === 'settings' && <SettingsSheet close={close} />}
@@ -189,12 +199,13 @@ function Garden() {
           ))}
       </nav>
       <Reveal />
+      <WishShowcase />
       <Toasts />
     </>
   );
 }
 
-function SheetFrame({ title, wide, onClose, children }: { title: string; wide?: boolean; onClose: () => void; children: React.ReactNode }) {
+function SheetFrame({ title, wide, dark, onClose, children }: { title: string; wide?: boolean; dark?: boolean; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const cb = useRef(onClose);
   cb.current = onClose;
@@ -207,7 +218,7 @@ function SheetFrame({ title, wide, onClose, children }: { title: string; wide?: 
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <section className={`sheet ${wide ? 'wide' : ''}`} role="dialog" aria-label={title} tabIndex={-1} ref={ref}>
+      <section className={`sheet ${wide ? 'wide' : ''} ${dark ? 'dark' : ''}`} role="dialog" aria-label={title} tabIndex={-1} ref={ref}>
         <div className="sheet-head"><h2>{title}</h2><button className="icon" aria-label="Đóng" onClick={onClose}>✕</button></div>
         <div className="sheet-body">{children}</div>
       </section>

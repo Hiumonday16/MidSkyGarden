@@ -71,7 +71,7 @@ export function ProfileSheet({ open, initial = 'me' }: { open: (s: Sheet) => voi
           <button onClick={() => open({ kind: 'stall' })}>Sắp xếp Tiệm Mây</button>
           <h3>Số liệu</h3>
           <Figures rows={[['Giá trị vườn', G.gardenValue(s)], ['Thu hoạch', s.stats.harvests], ['Đơn đã giao', s.stats.delivered], ['Mẫu chậu', `${s.discovered.length}/${POTS.length}`],
-            ['Sao thành thạo', G.metric(s, 'stars')], ['Đột biến', s.extra.mutants], ['Khách đã đón', shop.served], ['Tim nhận được', s.stats.hearts]]} />
+            ['Sao thành thạo', G.metric(s, 'stars')], ['Đột biến', s.extra.mutants], ['Khách đã mua', shop.served], ['Tim nhận được', s.stats.hearts]]} />
           {ONLINE && (a.signedIn && a.name ? <ShareLink /> : <MembersOnly>{null}</MembersOnly>)}
         </>
       )}
@@ -88,8 +88,8 @@ function Achievements() {
       <ul className="list">
         {ACHIEVEMENTS.map((a) => {
           const step = G.achStep(s, a.id), goal = a.goals[step], have = G.metric(s, a.id), prize = ACH_PRIZES[step];
-          const gift = goal === undefined ? '' : a.id === 'album' && step === a.goals.length - 1 ? `✨ ${prize.dust} · 🪴 chậu ${potDef(ALBUM_POT).name}`
-            : [prizeText(prize.gold * s.tiers, prize.dust), prize.pot !== undefined && `🪴 chậu ${RARITIES[prize.pot].name}`].filter(Boolean).join(' · ');
+          const gift = goal === undefined ? '' : a.id === 'album' && step === a.goals.length - 1 ? `${prizeText(prize)} · 🪴 chậu ${potDef(ALBUM_POT).name}`
+            : [prizeText({ ...prize, gold: prize.gold * s.tiers }), prize.pot !== undefined && `🪴 chậu ${RARITIES[prize.pot].name}`].filter(Boolean).join(' · ');
           return (
             <li key={a.id} className="row">
               <span className="big" aria-hidden>{a.icon}</span>

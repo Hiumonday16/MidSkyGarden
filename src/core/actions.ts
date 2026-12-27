@@ -1,6 +1,6 @@
 // Mọi hành động của người chơi, gọi theo tên. Bản offline chạy file này; server chạy bản Python tương đương
 // (server/app/rules.py). Hai bên được so khớp bằng server/tests/golden.json.
-import { CROPS, type Metric } from './config';
+import type { Metric, WheelId } from './config';
 import * as G from './game';
 import type { GameState, Pot, Result, Rng } from './game';
 
@@ -11,15 +11,16 @@ export type Action =
   | { type: 'place'; slot: number; pot: number }
   | { type: 'take'; slot: number }
   | { type: 'tier' }
-  | { type: 'sell'; crop: string; amount: number }
-  | { type: 'sellAll' }
+  | { type: 'stock'; item: string; amount: number }
+  | { type: 'stockAll'; keep: boolean }
+  | { type: 'wish'; wheel: WheelId; n: number }
   | { type: 'fill' }
   | { type: 'buy'; def: string; n: number }
   | { type: 'lock'; pot: number }
   | { type: 'enhance'; pot: number }
   | { type: 'forge'; pot: number; fodder: number[] }
   | { type: 'fuse'; a: number; b: number }
-  | { type: 'recycle'; pot: number }
+  | { type: 'recycle'; pots: number[] }
   | { type: 'decor'; def: string }
   | { type: 'deliver'; order: number }
   | { type: 'discard'; order: number }
@@ -35,18 +36,17 @@ export type Action =
   | ({ type: 'look' } & G.Look);
 
 export interface Harvested { slot: number; crop: string; amount: number; dust: number; mutant: string | null }
-interface Won { gold: number; dust: number; pot?: Pot }
 export interface Results {
   plant: { planted: number }; harvest: { items: Harvested[]; levelUps: number };
   water: { watered: number[] }; place: object; take: object; tier: object; lock: object;
-  sell: { gold: number }; sellAll: { gold: number };
+  stock: object; stockAll: { stocked: number }; wish: { pots: Pot[]; isNew: boolean[] };
   buy: { pot: Pot }; recycle: { dust: number };
   enhance: { success: boolean; plus: number }; forge: { success: boolean; plus: number }; fill: { placed: number };
   fuse: { pot: Pot; upgraded: boolean; isNew: boolean; refund: number };
   decor: object; discard: object;
-  deliver: { gold: number; dust: number; levelUps: number }; claim: Won;
-  rack: { pot: Pot }; checkin: Won; achieve: Won; gift: { kind: G.EventKind; gold: number; dust: number; item: string | null };
-  stand: object; shelf: object; addStand: object; look: object; greet: { guests: number; gold: number; dust: number };
+  deliver: { gold: number; dust: number; gems: number; levelUps: number }; claim: G.Won;
+  rack: { pot: Pot }; checkin: G.Won; achieve: G.Won; gift: { kind: G.EventKind; gold: number; dust: number; item: string | null };
+  stand: object; shelf: object; addStand: object; look: object; greet: { guests: number; gold: number };
 }
 export type ResultOf<A extends Action> = Result<Results[A['type']]>;
 
@@ -69,11 +69,6 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
       }
       return items.length ? { ok: true, items, levelUps } as Result : { ok: false, error };
     }
-    case 'sellAll': {
-      let gold = 0;
-      for (const c of CROPS) if (s.produce[c.id]) { const r = G.sell(s, c.id, s.produce[c.id]); if (r.ok) gold += r.gold; }
-      return gold ? { ok: true, gold } as Result : { ok: false, error: 'Kho đang trống' };
-    }
     case 'water': {
       const watered: number[] = [];
       let error = 'Không có cây để tưới';
@@ -83,14 +78,16 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     case 'place': return G.placePot(s, a.slot, a.pot);
     case 'take': return G.removePot(s, a.slot);
     case 'tier': return G.unlockTier(s);
-    case 'sell': return G.sell(s, a.crop, a.amount);
+    case 'stock': return G.stock(s, a.item, a.amount, now);
+    case 'stockAll': return G.stockAll(s, a.keep, now);
+    case 'wish': return G.wish(s, a.wheel, a.n, rng);
     case 'buy': return G.buyPot(s, a.def, a.n);
     case 'fill': return G.fillSlots(s);
     case 'lock': return G.toggleLock(s, a.pot);
     case 'enhance': return G.enhance(s, a.pot, rng);
     case 'forge': return G.forge(s, a.pot, a.fodder, rng);
     case 'fuse': return G.fuse(s, a.a, a.b, rng);
-    case 'recycle': return G.recycle(s, a.pot);
+    case 'recycle': return G.recycle(s, a.pots);
     case 'decor': return G.buyDecor(s, a.def);
     case 'deliver': return G.deliver(s, a.order, now, rng);
     case 'discard': return G.discard(s, a.order, now, rng);
@@ -102,7 +99,7 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     case 'stand': return G.setStand(s, a.ix, a.pot, now);
     case 'shelf': return G.setShelf(s, a.ix, a.item, now);
     case 'addStand': return G.addStand(s);
-    case 'greet': return G.greet(s, now, rng);
+    case 'greet': return G.greet(s, now);
     case 'look': return G.setLook(s, a);
   }
 }

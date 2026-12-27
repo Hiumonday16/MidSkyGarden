@@ -19,7 +19,8 @@ it('lên tầng đều tay: nhanh lúc đầu, chậm dần, không ai đứng y
   expect(steady.tierDay[10]).toBeGreaterThanOrEqual(14);
   expect(steady.tierDay[10]).toBeLessThanOrEqual(30);
   expect(light.at[120].tiers).toBeGreaterThanOrEqual(7);
-  for (const r of [light, steady, heavy]) expect(r.at[30].tips).toBeLessThan(0.15); // khách mây chỉ là khoản thêm, trồng cây vẫn là chính
+  for (const r of [light, steady, heavy]) expect(r.at[30].stocked).toBeLessThan(r.at[30].goldIn * 0.05); // khách mua kịp, hàng không bị ứ trên quầy
+  expect(steady.at[1].goldIn).toBeLessThan(3000); // ngày đầu phải chờ khách, tiền không về ào ạt
   expect(heavy.at[60].tiers).toBeLessThan(35); // còn rất xa tầng 100
 });
 

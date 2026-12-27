@@ -10,8 +10,6 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
-from new_crops import add_new_crops
-
 ROOT = Path(__file__).resolve().parent.parent
 POTS = '16 chậu v1.png'
 FLOWERS = 'Cute Cartoon Garden Growth Sprite Sheet.png'
@@ -21,16 +19,17 @@ VINE = 'Gemini_Generated_Image_7e1194f980c9b4f6.png'
 LEVEL_FILE = 'Gemini_Generated_Image_0da0fa6cd75b63df'
 LEVELS = {'clay': f'{LEVEL_FILE}.jpeg', 'pebble': f'{LEVEL_FILE} (1).jpeg', 'pine': f'{LEVEL_FILE} (2).jpeg', 'porcelain': f'{LEVEL_FILE} (3).jpeg',
           'slate': 'Gốm Khói 1-16.jpeg'}
-POTS2 = 'Gemini_Generated_Image_30afd7f53fbda2ef.png'  # bảng 24 chậu, lấy 12 mẫu mới ở nửa dưới
+# Các tấm chia ô đều nhau, nền trong suốt: tên file -> tên hình theo thứ tự trái sang phải, trên xuống dưới
+POT_GRIDS = {'chau-moi-1': ['bamboo', 'gear', 'aquarium', 'frost'], 'chau-moi-2': ['amethyst', 'dragon', 'lava', 'candy'],
+             'chau-moi-3': ['stump', 'cauldron', 'neon', 'angel']}
+CROP_GRIDS = {'cay-moi-1': ['tomato', 'corn'], 'cay-moi-2': ['blueberry', 'watermelon'], 'cay-moi-3': ['pineapple', 'dragonfruit'],
+              'cay-moi-4': ['peony', 'orchid'], 'cay-moi-5': ['bougainvillea', 'chrysanthemum'], 'cay-moi-6': ['crystal', 'starflower']}
 
 # Tên hình -> (file, một điểm nằm trong hình đó)
 SPRITES = {}
 for i, name in enumerate(['clay', 'porcelain', 'pine', 'pebble', 'indigo', 'mint', 'peach', 'dewglass',
                           'bronze', 'crescent', 'rainbow', 'coral']):
     SPRITES[f'pot-{name}'] = (POTS, (260 + i % 4 * 337, 200 + i // 4 * 337))
-for i, name in enumerate(['bamboo', 'gear', 'aquarium', 'frost', 'amethyst', 'dragon', 'lava', 'candy',
-                          'stump', 'cauldron', 'neon', 'angel']):
-    SPRITES[f'pot-{name}'] = (POTS2, ((133, 333, 531, 730)[i % 4], (655, 842, 1040)[i // 4]))
 STAGES = ['sprout', 'young', 'budding', 'ready']
 for crop, src, boxes in [
     ('carrot', WORLD, [(112, 145), (238, 145), (372, 145), (513, 145)]),
@@ -69,21 +68,20 @@ SPRITES['shelf'] = (WORLD, (760, 960))
 SKIES = {'sky-0': (30, 703, 384, 877), 'sky-1': (410, 703, 763, 877), 'sky-2': (789, 703, 1143, 877), 'sky-3': (1172, 705, 1510, 875)}
 
 
-def tint(im, turn, sat, val, where=None):
-    """Xoay màu cả hình, hoặc chỉ những điểm mà where(h, s, v) đúng."""
-    a = np.array(im).astype(float) / 255
-    mx, mn = a[..., :3].max(2), a[..., :3].min(2)
-    d = np.where(mx > mn, mx - mn, 1)
-    r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    h = np.where(mx == r, (g - b) / d % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) / 6
-    s = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
-    pick = np.ones_like(h, bool) if where is None else where(h, s, mx)
-    nh, ns, nv = (h + turn) % 1, np.clip(s * sat, 0, 1), np.clip(mx * val, 0, 1)
-    i, f = np.floor(nh * 6).astype(int) % 6, nh * 6 % 1
-    p, q, t = nv * (1 - ns), nv * (1 - ns * f), nv * (1 - ns * (1 - f))
-    rgb = np.stack([np.choose(i, [nv, q, p, p, t, nv]), np.choose(i, [t, nv, nv, q, p, p]), np.choose(i, [p, p, t, nv, nv, q])], 2)
-    a[..., :3] = np.where(pick[..., None], rgb, a[..., :3])
-    return Image.fromarray((a * 255).round().astype('uint8'))
+def cut_grid(file, cols, rows, names, scale, out):
+    """Tấm hình chia ô đều: mỗi ô một hình, bỏ các đốm lẻ rồi thu nhỏ về cỡ chung của bộ hình."""
+    im = np.array(Image.open(ROOT / 'image' / f'{file}.png').convert('RGBA'))
+    h, w = im.shape[0] // rows, im.shape[1] // cols
+    for i, name in enumerate(names):
+        cell = im[i // cols * h:(i // cols + 1) * h, i % cols * w:(i % cols + 1) * w].copy()
+        labels, n = nd.label(cell[..., 3] > 40)
+        sizes = nd.sum(cell[..., 3] > 40, labels, range(1, n + 1))
+        keep = nd.binary_dilation(np.isin(labels, np.flatnonzero(sizes > 60) + 1), iterations=2)
+        cell[..., 3] = np.where(keep, cell[..., 3], 0)
+        ys, xs = np.where(cell[..., 3] > 0)
+        assert xs.min() > 0 and xs.max() < w - 1, f'{name}: hình chạm mép ô'
+        cut = Image.fromarray(cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+        out[name] = cut.resize((round(cut.width * scale), round(cut.height * scale)), Image.LANCZOS)
 
 
 def cut_levels(name, file, out):
@@ -116,7 +114,7 @@ def cut_levels(name, file, out):
 
 def main():
     sheets = {}
-    for f in (POTS, POTS2, FLOWERS, WORLD, VINE):
+    for f in (POTS, FLOWERS, WORLD, VINE):
         im = np.array(Image.open(ROOT / 'image' / f).convert('RGBA'))
         labels, _ = nd.label(im[..., 3] > 170)
         sheets[f] = im, labels
@@ -155,7 +153,10 @@ def main():
     for name, file in LEVELS.items():
         cut_levels(name, file, out)
         out.pop(f'pot-{name}', None)
-    add_new_crops(out, tint)
+    for file, names in POT_GRIDS.items():
+        cut_grid(file, 2, 2, [f'pot-{n}' for n in names], 0.75, out)
+    for file, names in CROP_GRIDS.items():
+        cut_grid(file, 5, 2, [k for n in names for k in (*(f'{n}-{s}' for s in STAGES), f'icon-{n}')], 0.62, out)
     im, _ = sheets[VINE]
     cols = np.where((im[..., 3] > 40).any(0))[0]
     vine = Image.fromarray(im[:, cols.min():cols.max() + 1])

@@ -299,7 +299,7 @@ def test_shop_is_shown_to_visitors(app):
     assert buyer.get('/api/profile?name=khong co ai').status_code == 404
     say(seller, type='block', name=buyer.get('/api/state').json['account']['name'])
     assert buyer.get(f'/api/profile?name={name}').status_code == 404
-    assert not say(seller, type='recycle', pot=pot)['ok']
+    assert not say(seller, type='recycle', pots=[pot])['ok']
     assert say(seller, type='swap', pot=pot)['error'] == 'Chậu đang đặt trong vườn hoặc đã khóa'
 
 

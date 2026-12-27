@@ -40,7 +40,7 @@ def state_json(p: Player, now: int) -> dict:
         return now + (ms - now) * speed
 
     return {
-        'version': 1, 'gold': p.gold, 'dust': p.dust, 'level': p.level, 'xp': p.xp, 'tiers': p.tiers, 'nextPotId': 0,
+        'version': 1, 'gold': p.gold, 'dust': p.dust, 'gems': p.gems, 'level': p.level, 'xp': p.xp, 'tiers': p.tiers, 'nextPotId': 0,
         'pots': [pot_json(x) for x in rules.live(p)],
         'slots': [{
             'pot': s.pot.id if s.pot else None,
@@ -84,7 +84,7 @@ def _reply(p: Player, **extra):
 
 def _enter(p: Player):
     """Mở vườn đã có."""
-    rules.tick(p, now_ms(), _rng)
+    rules.tick(p, now_ms(), _rng, current_app.config['GAME_SPEED'])
     social.score(p)
     p.last_seen_at = datetime.now(timezone.utc)
     old = datetime.now(timezone.utc) - timedelta(days=1)
@@ -93,11 +93,11 @@ def _enter(p: Player):
 
 def _create() -> Player:
     p = rules.new_player()
-    rules.tick(p, now_ms(), _rng)
+    rules.tick(p, now_ms(), _rng, current_app.config['GAME_SPEED'])
     db.session.add(p)
     db.session.flush()
     social.score(p)
-    db.session.add(Ledger(player_id=p.id, reason='start', gold=p.gold, dust=p.dust))
+    db.session.add(Ledger(player_id=p.id, reason='start', gold=p.gold, dust=p.dust, gems=p.gems))
     return p
 
 
@@ -259,10 +259,10 @@ def garden():
         return jsonify({'error': 'Vườn này không mở cho khách'}), 404
     s = state_json(p, now_ms())
     x, blank = s['extra'], rules.with_defaults(None)
-    blank['shop'] |= {k: x['shop'][k] for k in ('stands', 'shelves', 'served', 'awning', 'sign', 'hello')}
+    blank['shop'] |= {k: x['shop'][k] for k in ('goods', 'stands', 'shelves', 'served', 'awning', 'sign', 'hello')}
     blank['look'] = x['look']
     placed = {v['pot'] for v in s['slots']} | set(x['shop']['stands'])
-    s |= {'gold': 0, 'dust': 0, 'xp': 0, 'produce': {}, 'orders': [], 'discovered': [], 'extra': blank,
+    s |= {'gold': 0, 'dust': 0, 'gems': 0, 'xp': 0, 'produce': {}, 'orders': [], 'discovered': [], 'extra': blank,
           'pots': [{**x, 'fails': 0, 'locked': False} for x in s['pots'] if x['id'] in placed]}
     return jsonify({'state': s, 'name': p.name or 'Khách', 'value': rules.garden_value(p), **social.shop_json(me, p, now_ms())})
 
@@ -285,14 +285,17 @@ def action():
     if done:
         return _reply(p, result=done.result)
 
-    gold, dust, now = p.gold, p.dust, now_ms()
+    before, now = (p.gold, p.dust, p.gems), now_ms()
     result = rules.apply(p, a, now, _rng, current_app.config['GAME_SPEED'], ACTIONS)
     p.last_seen_at = datetime.now(timezone.utc)
     db.session.flush()  # chậu mới có id sau bước này
     if isinstance(result.get('pot'), Pot):
         result['pot'] = pot_json(result['pot'])
-    if (p.gold, p.dust) != (gold, dust):
-        db.session.add(Ledger(player_id=p.id, reason=name, gold=p.gold - gold, dust=p.dust - dust))
+    if name == 'wish' and result['ok']:
+        result['pots'] = [pot_json(x) for x in result['pots']]
+    gold, dust, gems = (new - old for new, old in zip((p.gold, p.dust, p.gems), before))
+    if gold or dust or gems:
+        db.session.add(Ledger(player_id=p.id, reason=name, gold=gold, dust=dust, gems=gems))
     social.score(p)
     db.session.add(ActionRequest(player_id=p.id, key=key, result=result))
     db.session.commit()

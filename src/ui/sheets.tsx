@@ -5,7 +5,8 @@ import { ONLINE, bus, store, useGame } from '../store';
 import { sfx, sound } from '../sound';
 import { AccountSettings, DeleteAccount } from './Account';
 import type { Sheet } from './App';
-import { Art, CropImg, PotCard, PotImg, RarityTag, act, bonusText, duration, fmt, itemName, useBusy, useNow } from './bits';
+import { Art, CropImg, PotCard, PotImg, RarityTag, act, bonusText, duration, fmt, useBusy, useNow } from './bits';
+import { GoodsPicker } from './Stall';
 import { toast } from './toast';
 
 export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () => void; open: (s: Sheet) => void; onPlant: (c: string) => void }) {
@@ -116,42 +117,14 @@ export function TierSheet({ close }: { close: () => void }) {
   );
 }
 
-export function BagSheet() {
+export function BagSheet({ openStall }: { openStall: () => void }) {
   const s = useGame();
-  const items = CROPS.filter((c) => s.produce[c.id] > 0);
-  const total = items.reduce((a, c) => a + c.price * s.produce[c.id], 0);
-  const [busy, run] = useBusy();
-  const sell = (a: { type: 'sell'; crop: string; amount: number } | { type: 'sellAll' }) => run(async () => {
-    const r = await act(a);
-    if (r) { sfx('coin'); toast(`+${fmt(r.gold)} Gold`, 'good'); }
-  });
-  const need: Record<string, number> = {};
-  for (const o of s.orders) for (const i of o.items) need[i.crop] = (need[i.crop] ?? 0) + i.n;
-  const mutants = Object.keys(s.produce).filter((i) => G.mutantOf(i) && s.produce[i] > 0);
-  if (!items.length && !mutants.length) return <p>Kho đang trống. Thu hoạch cây để có nông sản mang bán.</p>;
+  const now = useNow(1000);
+  const g = G.guests(s, now), onSale = g.goods.reduce((a, x) => a + x.n, 0);
   return (
     <>
-      <ul className="list">
-        {items.map((c) => (
-          <li key={c.id} className="row">
-            <CropImg crop={c.id} />
-            <span className="grow"><b>{c.name} × {s.produce[c.id]}</b><small>{fmt(c.price)} Gold mỗi cái{need[c.id] ? ` · đơn hàng cần ${need[c.id]}` : ''}</small></span>
-            <button aria-label={`Bán 1 ${c.name}`} disabled={busy} onClick={() => sell({ type: 'sell', crop: c.id, amount: 1 })}>Bán 1</button>
-            <button aria-label={`Bán hết ${c.name}`} disabled={busy} onClick={() => sell({ type: 'sell', crop: c.id, amount: s.produce[c.id] })}>Bán hết</button>
-          </li>
-        ))}
-      </ul>
-      {total > 0 && <button className="primary" disabled={busy} onClick={() => sell({ type: 'sellAll' })}>Bán tất cả nông sản thường, nhận {fmt(total)} Gold</button>}
-      {mutants.length > 0 && <>
-        <h3>Đột biến</h3>
-        <p className="muted">Bán được giá cao, hoặc trưng trên kệ hoa ở Tiệm Mây.</p>
-        <ul className="list">
-          {mutants.map((i) => (
-            <li key={i} className="row"><CropImg crop={i} /><span className="grow"><b>{itemName(i)} × {s.produce[i]}</b><small>{fmt(G.itemPrice(i))} Gold mỗi cái</small></span>
-              <button aria-label={`Bán 1 ${itemName(i)}`} disabled={busy} onClick={() => sell({ type: 'sell', crop: i, amount: 1 })}>Bán 1</button></li>
-          ))}
-        </ul>
-      </>}
+      <GoodsPicker />
+      <button onClick={openStall}>{onSale ? `Xem quầy, còn ${fmt(onSale)} món đang bán` : 'Sang Tiệm Mây'}</button>
     </>
   );
 }

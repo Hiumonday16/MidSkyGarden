@@ -23,13 +23,14 @@ Time = Annotated[datetime, mapped_column(DateTime(timezone=True))]
 
 class Player(db.Model):
     __tablename__ = 'players'
-    __table_args__ = (CheckConstraint('gold >= 0', name='gold'), CheckConstraint('dust >= 0', name='dust'),
+    __table_args__ = (CheckConstraint('gold >= 0', name='gold'), CheckConstraint('dust >= 0', name='dust'), CheckConstraint('gems >= 0', name='gems'),
                       Index('uq_players_name', text('lower(name)'), unique=True))
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     created_at: Mapped[Time] = mapped_column(server_default=func.now())
     last_seen_at: Mapped[Time] = mapped_column(server_default=func.now())
     gold: Mapped[int] = mapped_column(BigInteger)
     dust: Mapped[int] = mapped_column(BigInteger)
+    gems: Mapped[int] = mapped_column(BigInteger, default=0, server_default='0')  # Kim Cương
     level: Mapped[int] = mapped_column(default=1)
     xp: Mapped[int] = mapped_column(BigInteger, default=0)
     tiers: Mapped[int] = mapped_column(default=1)
@@ -152,7 +153,7 @@ class Session(db.Model):
 
 
 class Ledger(db.Model):
-    """Mọi thay đổi Gold và Bụi Mây. Tổng các dòng phải bằng số dư của người chơi."""
+    """Mọi thay đổi Gold, Bụi Mây và Kim Cương. Tổng các dòng phải bằng số dư của người chơi."""
     __tablename__ = 'ledger'
     __table_args__ = (Index('ix_ledger_player_id_id', 'player_id', 'id'),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -160,6 +161,7 @@ class Ledger(db.Model):
     reason: Mapped[str] = mapped_column(String(32))
     gold: Mapped[int] = mapped_column(BigInteger)
     dust: Mapped[int] = mapped_column(BigInteger)
+    gems: Mapped[int] = mapped_column(BigInteger, default=0, server_default='0')
     at: Mapped[Time] = mapped_column(server_default=func.now())
 
 

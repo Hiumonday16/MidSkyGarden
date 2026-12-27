@@ -8,6 +8,8 @@ import { bus, store } from '../store';
 import { toast } from './toast';
 
 export const fmt = (n: number) => n.toLocaleString('vi-VN');
+/** Số dư trên thanh trên: từ 100 nghìn thì viết gọn. */
+export const short = (n: number) => (n < 1e5 ? fmt(n) : n < 1e6 ? `${fmt(Math.floor(n / 1e3))}K` : `${fmt(Math.floor(n / 1e4) / 100)}tr`);
 export const pct = (n: number) => (n > 0 && n < 0.01 ? `${(Math.ceil(n * 1000) / 10).toLocaleString('vi-VN')}%` : `${Math.round(n * 100)}%`);
 
 /** Cơ hội thu thêm của một chậu. Trên 100% thì chắc chắn gấp đôi, phần dư là cơ hội gấp ba. */
@@ -29,7 +31,7 @@ export function useNow(ms: number) {
 }
 
 export const itemName = (item: string) => { const m = mutantOf(item); return cropDef(itemCrop(item)).name + (m ? ` ${m.name}` : ''); };
-export const prizeText = (gold: number, dust: number, xp = 0) => [gold && `🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, xp && `${fmt(xp)} XP`].filter(Boolean).join(' · ');
+export const prizeText = ({ gold = 0, dust = 0, gems = 0, xp = 0 }: { gold?: number; dust?: number; gems?: number; xp?: number }) => [gold && `🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, gems && `💎 ${gems}`, xp && `${fmt(xp)} XP`].filter(Boolean).join(' · ');
 
 /** Lần đầu có một mẫu Huyền Thoại trở lên thì mở màn riêng. */
 function celebrate(r: object, known: string[]) {

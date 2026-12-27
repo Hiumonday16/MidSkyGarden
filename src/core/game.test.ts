@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACHIEVEMENTS, ACH_PRIZES, CHECKIN, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, EVENTS, FORGE, FUSE_FEE, MAX_PLUS, MUTANTS, ORDERS, POTS, POT_VALUES, QUESTS, RACK_PRICE, SHOP, STARS, START_GOLD, TIERS, VALUE_TIERS, cropDef, potDef } from './config';
+import { ACHIEVEMENTS, ACH_PRIZES, CHECKIN, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, EVENTS, FORGE, FUSE_FEE, MAX_PLUS, MUTANTS, ORDERS, POTS, POT_VALUES, QUESTS, RACK_PRICE, SHOP, STARS, START_GOLD, TIERS, VALUE_TIERS, WHEELS, cropDef, potDef } from './config';
 import { applyAction } from './actions';
 import * as G from './game';
 
@@ -85,9 +85,38 @@ describe('bán hàng', () => {
   it('không bán quá số đang có, không nhận số âm', () => {
     const s = G.newGame(T0);
     s.produce.carrot = 3;
-    bad(G.sell(s, 'carrot', 4)); bad(G.sell(s, 'carrot', -1)); bad(G.sell(s, 'carrot', 0));
-    expect(ok(G.sell(s, 'carrot', 3)).gold).toBe(12);
-    expect(s.gold).toBe(START_GOLD + 12);
+    for (const n of [4, 0, -1, 1.5, NaN]) bad(G.stock(s, 'carrot', n, T0));
+    ok(G.stock(s, 'carrot', 3, T0));
+    bad(G.stock(s, 'carrot', 1, T0)); bad(G.stock(s, 'carrot', -4, T0));
+    ok(G.stock(s, 'carrot', -3, T0));
+    expect([s.produce.carrot, s.extra.shop.goods]).toEqual([3, []]);
+  });
+  it('khách ghé theo giờ, xoay vòng các món, thu tiền một lần', () => {
+    const s = G.newGame(T0), every = SHOP.every * 1000;
+    s.produce = { carrot: 5, pumpkin: 3 };
+    bad(G.greet(s, T0 + 99 * every));
+    ok(G.stock(s, 'carrot', 5, T0)); ok(G.stock(s, 'pumpkin', 3, T0));
+    const [c, p] = ['carrot', 'pumpkin'].map((x) => G.itemPrice(x));
+    expect(G.guests(s, T0 + every - 1)).toMatchObject({ waiting: 0, till: 0, next: T0 + every });
+    expect(G.guests(s, T0 + 2.5 * every)).toMatchObject({ waiting: 2, till: 2 * c + 2 * p, next: T0 + 3 * every });
+    G.tick(s, T0 + 2.5 * every, () => 0.5); // ghi lại giữa chừng thì phút lẻ không mất
+    expect(G.guests(s, T0 + 3 * every).waiting).toBe(3);
+    expect(ok(G.greet(s, T0 + 99 * every))).toEqual({ ok: true, guests: 5, gold: 5 * c + 3 * p });
+    expect([s.gold, s.stats.sold, s.stats.goldEarned, s.extra.shop.goods]).toEqual([START_GOLD + 5 * c + 3 * p, 8, 5 * c + 3 * p, []]);
+    bad(G.greet(s, T0 + 200 * every));
+    s.produce.carrot = 1; // quầy trống lâu rồi mới bày lại thì khách không tới dồn
+    ok(G.stock(s, 'carrot', 1, T0 + 200 * every));
+    expect(G.guests(s, T0 + 201 * every - 1).waiting).toBe(0);
+  });
+  it('bày hết thì chừa lại hàng cho đơn đang mở, không động tới đột biến', () => {
+    const s = G.newGame(T0);
+    s.orders = [{ id: 1, place: 0, items: [{ crop: 'carrot', n: 4 }], gold: 1, xp: 1, dust: 0, at: T0 }];
+    s.produce = { carrot: 4, 'carrot.gold': 1 };
+    bad(G.stockAll(s, true, T0));
+    s.produce.carrot = 6;
+    expect(ok(G.stockAll(s, true, T0)).stocked).toBe(2);
+    expect(ok(G.stockAll(s, false, T0)).stocked).toBe(4);
+    expect(s.produce).toEqual({ carrot: 0, 'carrot.gold': 1 });
   });
 });
 
@@ -208,7 +237,8 @@ describe('fusion và tái chế', () => {
     bad(G.fuse(s, a, a, seq())); bad(G.fuse(s, a, b, seq())); bad(G.fuse(s, c, d, seq()));
     bad(G.fuse(s, a, 1, seq())); // chậu 1 đang ở trong vườn
     const { s: s2, ids: [x, y] } = withPots('clay', 'clay');
-    G.toggleLock(s2, x); bad(G.fuse(s2, x, y, seq())); bad(G.recycle(s2, x));
+    G.toggleLock(s2, x); bad(G.fuse(s2, x, y, seq())); bad(G.recycle(s2, [y, x]));
+    expect(G.findPot(s2, y)).toBeTruthy(); // một chậu bị từ chối thì chậu kia cũng còn
   });
   it('hoàn 50% Bụi Mây tiêu chuẩn', () => {
     const { s, ids: [a, b] } = withPots('clay', 'clay');
@@ -226,9 +256,12 @@ describe('fusion và tái chế', () => {
   });
   it('tái chế trả Bụi Mây, không trả Gold', () => {
     const { s, ids: [a] } = withPots('crescent');
-    expect(ok(G.recycle(s, a)).dust).toBe(30);
+    expect(ok(G.recycle(s, [a])).dust).toBe(30);
     expect(s.gold).toBe(1e6);
-    bad(G.recycle(s, a));
+    bad(G.recycle(s, [a])); bad(G.recycle(s, []));
+    const { s: t, ids } = withPots('clay', 'mint');
+    bad(G.recycle(t, [ids[0], ids[0]]));
+    expect(ok(G.recycle(t, ids)).dust).toBe(5);
   });
 });
 
@@ -353,7 +386,8 @@ it('buổi chơi thử 10 phút ở tốc độ x10 đủ để đập chậu v�
   for (let sec = 0; sec <= 600; sec += 5) {
     const now = G.gameNow(s, T0 + sec * 1000);
     s.slots.forEach((_, i) => { if (G.harvest(s, i, now, seq(0.99, 0.99)).ok) { /* thu */ } });
-    for (const [c, n] of Object.entries(s.produce)) if (n) G.sell(s, c, n);
+    for (const [c, n] of Object.entries(s.produce)) if (n) G.stock(s, c, n, now);
+    G.greet(s, now);
     if (!firstEnhance && G.enhance(s, 1, seq(0)).ok) firstEnhance = sec || 1;
     if (!firstFuse && G.fuse(s, 5, 6, seq(0, 0)).ok) firstFuse = sec || 1;
     const best = CROPS.filter((c) => G.cropUnlocked(s, c.id) && c.minutes <= 5).at(-1)!;
@@ -407,14 +441,15 @@ describe('phần thêm từ M7 đến M9', () => {
       expect(ok(G.harvest(s, 5, T0 + 60_000, seq(roll, 0.9, 0.9))).amount).toBe(amount);
     }
   });
-  it('đột biến là phần thêm, bán giá cao và không bị bán chung', () => {
+  it('đột biến là phần thêm, bán giá cao và không bị bày chung', () => {
     const s = fresh();
     const pay = (roll: number) => { G.plantCrop(s, 0, 'carrot', NOON); return ok(G.harvest(s, 0, NOON + 60_000, seq(0.9, 0.9, roll))); };
     expect([pay(0.001).mutant, pay(0.01).mutant, pay(0.02).mutant]).toEqual(['rainbow', 'gold', null]);
     expect(s.produce).toMatchObject({ carrot: 3, 'carrot.gold': 1, 'carrot.rainbow': 1 });
-    ok(applyAction(s, { type: 'sellAll' }, NOON, half));
+    ok(applyAction(s, { type: 'stockAll', keep: false }, NOON, half));
     expect(s.produce).toMatchObject({ carrot: 0, 'carrot.gold': 1 });
-    expect(ok(G.sell(s, 'carrot.gold', 1)).gold).toBe(4 * MUTANTS[1].times);
+    ok(G.stock(s, 'carrot', -3, NOON)); ok(G.stock(s, 'carrot.gold', 1, NOON));
+    expect(ok(G.greet(s, NOON + HOUR)).gold).toBe(4 * MUTANTS[1].times);
     expect(['carrot', 'carrot.gold', 'carrot.', 'carrot.x', 'x.gold', 'carrot.gold.gold'].map(G.isItem)).toEqual([true, true, false, false, false, false]);
   });
   it('trồng nhiều thì lên sao và chín nhanh hơn', () => {
@@ -457,30 +492,21 @@ describe('phần thêm từ M7 đến M9', () => {
     bad(G.achieve(s, 'album', half));
     for (const a of ACHIEVEMENTS) { expect(G.metric(s, a.id)).toBeGreaterThanOrEqual(0); expect(a.goals.length).toBeLessThanOrEqual(ACH_PRIZES.length); }
   });
-  it('khách mây chỉ tới khi tiệm có đồ, tối đa 12 khách, trả theo cách bày lúc họ tới', () => {
-    const { s, ids: [a, b] } = withPots('indigo', 'crescent');
-    G.tick(s, NOON, half);
-    bad(G.greet(s, NOON + 9 * HOUR, half));
-    ok(G.setStand(s, 0, a, NOON));
-    const low = G.tipOf(s);
-    expect(G.guests(s, NOON + HOUR - 1).waiting).toBe(0);
-    ok(G.setStand(s, 1, b, NOON + 2 * HOUR));
-    const high = G.tipOf(s);
-    expect(high).toBeGreaterThan(low);
-    expect(G.guests(s, NOON + 5 * HOUR)).toMatchObject({ waiting: 5, till: 2 * low + 3 * high });
-    const gold = s.gold;
-    expect(ok(G.greet(s, NOON + 5.5 * HOUR, () => 0.01))).toEqual({ ok: true, guests: 5, gold: 2 * low + 3 * high, dust: 5 });
-    expect(s.gold - gold).toBe(2 * low + 3 * high);
-    expect(G.guests(s, NOON + 6 * HOUR).waiting).toBe(1); // nửa giờ lẻ không bị mất
-    expect(ok(G.greet(s, NOON + 99 * HOUR, half)).guests).toBe(SHOP.cap);
-    bad(G.greet(s, NOON + 99 * HOUR, half));
-    ok(G.setStand(s, 0, null, NOON + 99 * HOUR)); ok(G.setStand(s, 1, null, NOON + 99 * HOUR));
-    bad(G.greet(s, NOON + 200 * HOUR, half));
+  it('tiệm đẹp thì khách trả thêm, chỉ tính cho khách tới sau khi trưng', () => {
+    const { s, ids: [a] } = withPots('angel');
+    G.findPot(s, a)!.plus = 16;
+    s.produce = { lotus: 100 };
+    const every = SHOP.every * 1000, one = (pct: number) => Math.floor((G.itemPrice('lotus') * G.takeOf(s) * (100 + pct)) / 100);
+    ok(G.stock(s, 'lotus', 100, NOON));
+    expect(G.charm(s)).toBe(0);
+    ok(G.setStand(s, 0, a, NOON + 2 * every));
+    expect(G.charm(s)).toBeGreaterThan(0); expect(G.charm(s)).toBeLessThan(SHOP.charm);
+    expect(G.guests(s, NOON + 3 * every).till).toBe(2 * one(0) + one(G.charm(s)));
   });
   it('chậu trưng bày không trồng, không ghép, không làm phôi được', () => {
     const { s, ids: [a, b] } = withPots('mint', 'mint');
     ok(G.setStand(s, 0, a, T0));
-    bad(G.setStand(s, 1, a, T0)); bad(G.placePot(s, 5, a)); bad(G.fuse(s, a, b, half)); bad(G.recycle(s, a)); bad(G.forge(s, b, [a], half));
+    bad(G.setStand(s, 1, a, T0)); bad(G.placePot(s, 5, a)); bad(G.fuse(s, a, b, half)); bad(G.recycle(s, [a])); bad(G.forge(s, b, [a], half));
     bad(G.setStand(s, 1, 1, T0)); bad(G.setStand(s, 3, b, T0)); bad(G.setStand(s, 1, null, T0));
     for (let i = 0; i < 3; i++) ok(G.addStand(s));
     bad(G.addStand(s));
@@ -503,5 +529,32 @@ describe('phần thêm từ M7 đến M9', () => {
     ok(G.setLook(s, look));
     expect([s.extra.look.avatar, s.extra.shop.sign]).toEqual(['pot:clay', 'Góc Nắng']);
     for (const x of [{ avatar: 'pot:angel' }, { avatar: 'crop:lotus' }, { avatar: 'clay' }, { avatar: 'pot:clay:x' }, { title: 'Thợ rèn mây' }, { sign: 'Chữ tự do' }, { awning: 'x' }]) bad(G.setLook(s, { ...look, ...x }));
+  });
+});
+
+describe('vòng quay', () => {
+  const rich = () => { const s = G.newGame(T0); s.gold = s.gems = 1e9; return s; };
+  it('tỷ lệ cộng lại đủ 100%', () => { for (const w of Object.values(WHEELS)) expect(w.odds.reduce((a, b) => a + b)).toBe(10_000); });
+  it('trừ đúng tiền, từ chối số lượt lạ hoặc thiếu tiền', () => {
+    const s = G.newGame(T0);
+    expect([ok(G.wish(s, 'gem', 1, seq(0.9, 0))).pots.length, s.gems, s.gold]).toEqual([1, 20, START_GOLD]);
+    expect([ok(G.wish(s, 'gold', 1, seq(0.9, 0))).pots.length, s.gems, s.gold]).toEqual([1, 20, START_GOLD - WHEELS.gold.cost]);
+    bad(G.wish(s, 'gem', 10, seq())); bad(G.wish(s, 'gold', 1, seq())); bad(G.wish(rich(), 'gold', 3, seq())); bad(G.wish(rich(), 'gold', 0, seq()));
+    expect(s.extra.wish).toEqual({ gold: 1, gem: 1, n: 2 });
+  });
+  it('từng mốc tỷ lệ ra đúng độ hiếm', () => {
+    const at = (wheel: 'gold' | 'gem', roll: number) => potDef(ok(G.wish(rich(), wheel, 1, seq(roll / 10_000, 0))).pots[0].def).rarity;
+    expect([0, 1, 9, 10, 149, 150, 1609, 1610, 9999].map((r) => at('gold', r))).toEqual([4, 3, 3, 2, 2, 1, 1, 0, 0]);
+    expect([9, 10, 259, 260, 1999, 2000, 9999].map((r) => at('gem', r))).toEqual([4, 3, 3, 2, 2, 1, 1]);
+  });
+  it('quay 10 luôn có chậu bậc bảo đảm, quay mãi chưa trúng thì chắc chắn có', () => {
+    for (const id of ['gold', 'gem'] as const) {
+      const w = WHEELS[id], s = rich(), low = () => 0.99999;
+      expect(Math.max(...ok(G.wish(s, id, 10, low)).pots.map((p) => potDef(p.def).rarity))).toBe(w.sure);
+      let n = 10, r = w.sure >= w.pity.rarity ? 9 : 0;
+      if (r) continue;
+      while (r < w.pity.rarity) { r = potDef(ok(G.wish(s, id, 1, low)).pots[0].def).rarity; n++; }
+      expect([n, s.extra.wish[id]]).toEqual([w.pity.after, 0]);
+    }
   });
 });

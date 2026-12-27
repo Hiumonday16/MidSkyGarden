@@ -88,7 +88,7 @@ Trước khi mở cho người lạ: giới hạn số lần tạo vườn và s
 ## Cân bằng
 
 - **Mở tầng:** cứ 3 cấp mở được một tầng, giá tầng n khoảng 300 × (n−1)³ Gold, ba tầng đầu rẻ hơn. Người mới mở tầng 2 trong khoảng 10 phút.
-  Người chơi đều 3 lượt mỗi ngày mở tầng 5 sau khoảng 4 ngày, tầng 10 sau khoảng 2 tuần. Tầng 100 là mục tiêu rất dài hạn.
+  Người chơi đều 3 lượt mỗi ngày mở tầng 5 sau khoảng 1 tuần, tầng 10 sau khoảng 2 tuần rưỡi. Tầng 100 là mục tiêu rất dài hạn.
 - **Đập bằng Gold:** +1 đến +3 chắc chắn, giảm dần còn 8% ở +16. Mỗi lần trượt cộng thêm một phần tư tỷ lệ gốc.
 - **Đập bằng phôi:** tối đa 3 phôi, tỷ lệ = tổng giá trị phôi ÷ giá trị cần của cấp, có trần theo cấp (từ 100% xuống 45%).
   Phôi +0 cho chậu +0 là 100%, cho chậu +1 là 92%. Phôi cùng cấp cùng độ hiếm luôn chạm trần. Chậu chính càng hiếm thì cần càng nhiều.
@@ -103,13 +103,15 @@ Trước khi mở cho người lạ: giới hạn số lần tạo vườn và s
 - Hết Gold thì cà rốt miễn phí, để người chơi không bị kẹt.
 - Có 100 tầng mây, mỗi tầng 8 ô (plan: 3 tầng, 6 ô).
 - Chậu có 16 cấp (plan: 7), 25 mẫu và 5 độ hiếm. Mẫu chưa có hình riêng từng cấp thì dùng lớp trang trí chung vẽ bằng code (`src/game/art.ts`).
-- 12 cây mới dùng hình tạm do `tools/new_crops.py` vẽ, Tiệm Mây vẽ bằng code.
+- Tiệm Mây vẽ bằng code.
+- Không có bán nhanh. Hàng bày ở Tiệm Mây, mỗi phút một khách tới mua.
+- Có Kim Cương và hai vòng quay chậu, tỷ lệ công bố trong game. Kim Cương chỉ kiếm bằng cách chơi.
 - Các bụi hoa là cây trồng, không còn là đồ trang trí.
 - Đăng nhập bằng Google thay cho email và mật khẩu.
 - Bắt đầu với 200 Gold. Cây chín nhanh hơn plan 25–50% (cà rốt 30 giây, hoa trăng 6 giờ), giá và tỷ lệ Bụi Mây chỉnh theo.
 - Giao đơn xong thì 5 phút sau có khách mới, bỏ đơn thì chờ 10 phút (plan: 15 phút).
 - Đơn chỉ hỏi 4 loại cây mở gần nhất. Cây càng lâu chín thì đơn cần càng ít.
-- Giá trị vườn có 7 mốc, khách trả cao hơn bán nhanh từ 30% đến 60%. Cứ thêm 4 tầng thì đơn đặt nhiều thêm một lần nữa.
+- Giá trị vườn có 7 mốc, khách trả cao hơn giá gốc từ 30% đến 60%. Cứ thêm 4 tầng thì đơn đặt nhiều thêm một lần nữa.
 - Mỗi món trang trí có chỗ cố định trong vườn, mua một lần.
 - Nhiệm vụ hướng dẫn là các dòng gợi ý trên màn hình, chưa có phần thưởng riêng.
 - Đập chậu, ghép chậu và tái chế đã chạy trên server, sớm hơn mốc M2.

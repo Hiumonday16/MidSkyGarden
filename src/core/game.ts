@@ -2,8 +2,8 @@
 import {
   ACHIEVEMENTS, ACH_PRIZES, ALBUM_POT, AWNINGS, CHECKIN, COMMON_POT_PRICE, CROPS, DAY_OFFSET_HOURS, DECOR, DEFAULT_SPEED, ENHANCE, EVENTS,
   FIRST_TITLE, FORGE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_UP_RATE, HELLOS, MAX_PLUS, MUTANTS, ORDERS, PITY_STEP, PLUS_BONUS, POTS, POT_VALUES,
-  QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, START_DUST, START_GOLD, START_SPARES,
-  TIERS, VALUE_TIERS, WATER_CUT, cropDef, decorDef, potDef, xpToNext, type Metric, type QuestDef,
+  QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, START_DUST, START_GEMS, START_GOLD, START_SPARES,
+  TIERS, TIER_GEMS, VALUE_TIERS, WATER_CUT, WHEELS, cropDef, decorDef, potDef, xpToNext, type Metric, type Prize, type QuestDef, type WheelId,
 } from './config';
 
 export const SAVE_VERSION = 3;
@@ -21,9 +21,10 @@ export interface OrderItem { crop: string; n: number }
 /** place 0–2 là đơn thường, 3 là đơn đặc biệt. Trước giờ `at` thì khách chưa tới. */
 export interface Order { id: number; place: number; items: OrderItem[]; gold: number; xp: number; dust: number; at: number }
 export interface Daily { day: number; harvest: number; deliver: number; enhance: number; claimed: string[] }
-/** Tiệm Mây ở tầng 0. `since` là lúc tính khách lần cuối; `waiting` khách đang đợi với tổng tiền thưởng `till`. */
+/** Tiệm Mây ở tầng 0. `goods` là hàng trên quầy; `since` là lúc tính khách lần cuối; `waiting` khách đã mua từ lần thu tiền trước, tiền của họ nằm ở `till`. */
 export interface Shop {
   stands: (number | null)[]; shelves: (string | null)[];
+  goods: { item: string; n: number }[];
   since: number; waiting: number; till: number; served: number;
   awning: string; sign: string; hello: string;
 }
@@ -42,20 +43,23 @@ export interface Extra {
   grown: Record<string, number>;
   mutants: number;
   shop: Shop;
+  /** Số lượt đã quay chưa gặp bậc được bảo đảm của mỗi vòng, và tổng số lượt đã quay. */
+  wish: { gold: number; gem: number; n: number };
   look: { avatar: string; title: string };
 }
 export const newExtra = (): Extra => ({
   today: { water: 0, fuse: 0, greet: 0, gifts: 0 },
   rack: [], checkin: { day: 0, n: 0 }, gift: 0, achieved: {}, grown: {}, mutants: 0,
   shop: {
-    stands: Array(SHOP.stands).fill(null), shelves: Array(SHOP.shelves).fill(null), since: 0, waiting: 0, till: 0, served: 0,
+    stands: Array(SHOP.stands).fill(null), shelves: Array(SHOP.shelves).fill(null), goods: [], since: 0, waiting: 0, till: 0, served: 0,
     awning: AWNINGS[0].id, sign: SIGNS[0], hello: HELLOS[0],
   },
+  wish: { gold: 0, gem: 0, n: 0 },
   look: { avatar: `crop:${CROPS[0].id}`, title: FIRST_TITLE },
 });
 export interface GameState {
   version: number;
-  gold: number; dust: number; level: number; xp: number; tiers: number;
+  gold: number; dust: number; gems: number; level: number; xp: number; tiers: number;
   nextPotId: number;
   pots: Pot[];
   slots: Slot[];
@@ -78,7 +82,7 @@ export function newGame(realNow: number): GameState {
   const pots = [...starters.map((p) => p.id), ...START_SPARES].map((def, i) => ({ id: i + 1, def, plus: 0, fails: 0, locked: false }));
   return {
     version: SAVE_VERSION,
-    gold: START_GOLD, dust: START_DUST, level: 1, xp: 0, tiers: 1,
+    gold: START_GOLD, dust: START_DUST, gems: START_GEMS, level: 1, xp: 0, tiers: 1,
     nextPotId: pots.length + 1,
     pots,
     slots: Array.from({ length: SLOTS_PER_TIER }, (_, i) => ({ pot: i < starters.length ? pots[i].id : null, plant: null })),
@@ -210,6 +214,8 @@ export function placePot(s: GameState, slotIx: number, potId: number): Result {
   return { ok: true };
 }
 
+/** Còn chậu rảnh bậc Hiếm trở lên để đem trưng. */
+export const fillable = (s: GameState) => s.pots.some((p) => isFree(s, p) && potDef(p.def).rarity > 0);
 /** Đặt chậu rảnh tốt nhất vào mọi ô trống. */
 export function fillSlots(s: GameState): Result<{ placed: number }> {
   const free = s.pots.filter((p) => isFree(s, p)).sort((a, b) => potBonus(b) - potBonus(a) || a.id - b.id);
@@ -232,23 +238,13 @@ export function unlockTier(s: GameState): Result {
   if (s.level < t.level) return fail(`Cần cấp ${t.level}`);
   if (s.gold < t.gold) return fail('Không đủ Gold');
   s.gold -= t.gold;
+  s.gems += TIER_GEMS;
   s.tiers++;
   for (let i = 0; i < SLOTS_PER_TIER; i++) s.slots.push({ pot: null, plant: null });
   return { ok: true };
 }
 
-// ---- Mua bán ----
-export function sell(s: GameState, item: string, amount: number): Result<{ gold: number }> {
-  if (!Number.isInteger(amount) || amount <= 0) return fail('Số lượng không hợp lệ');
-  if ((s.produce[item] ?? 0) < amount) return fail('Không đủ nông sản');
-  const gold = itemPrice(item) * amount;
-  s.produce[item] -= amount;
-  s.gold += gold;
-  s.stats.sold += amount;
-  s.stats.goldEarned += gold;
-  return { ok: true, gold };
-}
-
+// ---- Mua chậu ----
 function addPot(s: GameState, def: string): Pot {
   const pot = { id: s.nextPotId++, def, plus: 0, fails: 0, locked: false };
   s.pots.push(pot);
@@ -386,14 +382,19 @@ export function fuse(s: GameState, aId: number, bId: number, rng: Rng):
   return { ok: true, pot: addPot(s, def), upgraded, isNew, refund: pv.refund };
 }
 
-export function recycle(s: GameState, potId: number): Result<{ dust: number }> {
-  const p = findPot(s, potId);
-  if (!p) return fail('Không tìm thấy chậu');
-  if (!isFree(s, p)) return fail('Chậu đang đặt trong vườn hoặc đã khóa');
-  const dust = RARITIES[potDef(p.def).rarity].recycle;
-  s.pots = s.pots.filter((x) => x.id !== potId);
+/** Tái chế một hoặc nhiều chậu; có chậu nào không được thì không chậu nào bị mất. */
+export function recycle(s: GameState, ids: number[]): Result<{ dust: number }> {
+  if (!ids.length || new Set(ids).size !== ids.length) return fail('Danh sách chậu không hợp lệ');
+  let dust = 0;
+  for (const id of ids) {
+    const p = findPot(s, id);
+    if (!p) return fail('Không tìm thấy chậu');
+    if (!isFree(s, p)) return fail('Chậu đang đặt trong vườn hoặc đã khóa');
+    dust += RARITIES[potDef(p.def).rarity].recycle;
+  }
+  s.pots = s.pots.filter((x) => !ids.includes(x.id));
   s.dust += dust;
-  s.stats.recycles++;
+  s.stats.recycles += ids.length;
   return { ok: true, dust };
 }
 
@@ -446,6 +447,7 @@ function makeOrder(s: GameState, place: number, at: number, rng: Rng): Order {
 
 /** Chạy trước mỗi hành động và khi vào game: đủ khách, và sang ngày mới thì có nhiệm vụ mới. */
 export function tick(s: GameState, now: number, rng: Rng) {
+  settle(s, now);
   for (let i = 0; i < ORDERS.count; i++) if (!s.orders.some((o) => o.place === i)) s.orders.push(makeOrder(s, i, now, rng));
   const day = dayOf(now);
   if (s.daily.day !== day) {
@@ -466,7 +468,7 @@ function nextOrder(s: GameState, done: Order, at: number, rng: Rng) {
   s.orders.sort((a, b) => a.place - b.place);
 }
 
-export function deliver(s: GameState, orderId: number, now: number, rng: Rng): Result<{ gold: number; dust: number; levelUps: number }> {
+export function deliver(s: GameState, orderId: number, now: number, rng: Rng): Result<{ gold: number; dust: number; gems: number; levelUps: number }> {
   const o = s.orders.find((x) => x.id === orderId);
   if (!o) return fail('Đơn này không còn nữa');
   if (now < o.at) return fail('Khách chưa tới');
@@ -474,13 +476,15 @@ export function deliver(s: GameState, orderId: number, now: number, rng: Rng): R
   for (const i of o.items) s.produce[i.crop] -= i.n;
   s.gold += o.gold;
   s.dust += o.dust;
+  const gems = o.place === SPECIAL ? ORDERS.special.gems : 0;
+  s.gems += gems;
   s.stats.goldEarned += o.gold;
   s.stats.sold += o.items.reduce((a, i) => a + i.n, 0);
   s.stats.delivered++;
   s.daily.deliver++;
   const levelUps = addXp(s, o.xp);
   nextOrder(s, o, now + ORDERS.waitDelivered * 60_000, rng);
-  return { ok: true, gold: o.gold, dust: o.dust, levelUps };
+  return { ok: true, gold: o.gold, dust: o.dust, gems, levelUps };
 }
 
 export function discard(s: GameState, orderId: number, now: number, rng: Rng): Result {
@@ -497,15 +501,16 @@ export const questsOf = (day: number): QuestDef[] => QUESTS.map((pool, i) => poo
 export const questDone = (s: GameState, q: QuestDef) =>
   q.kind === 'harvest' || q.kind === 'deliver' || q.kind === 'enhance' ? s.daily[q.kind] : s.extra.today[q.kind];
 
-type Won = { gold: number; dust: number; pot?: Pot };
-function award(s: GameState, prize: { gold: number; dust: number; pot?: number }, rng: Rng, def?: string): Won {
-  const gold = prize.gold * s.tiers;
-  s.gold += gold;
-  s.dust += prize.dust;
-  if (def) return { gold, dust: prize.dust, pot: addPot(s, def) };
-  if (prize.pot === undefined) return { gold, dust: prize.dust };
+export type Won = { gold: number; dust: number; gems: number; pot?: Pot };
+function award(s: GameState, prize: Prize, rng: Rng, def?: string): Won {
+  const won = { gold: prize.gold * s.tiers, dust: prize.dust, gems: prize.gems ?? 0 };
+  s.gold += won.gold;
+  s.dust += won.dust;
+  s.gems += won.gems;
+  if (def) return { ...won, pot: addPot(s, def) };
+  if (prize.pot === undefined) return won;
   const pool = POTS.filter((p) => p.rarity === prize.pot);
-  return { gold, dust: prize.dust, pot: addPot(s, pool[Math.floor(rng() * pool.length)].id) };
+  return { ...won, pot: addPot(s, pool[Math.floor(rng() * pool.length)].id) };
 }
 
 export function claim(s: GameState, questId: string, rng: Rng): Result<Won> {
@@ -534,6 +539,7 @@ export function metric(s: GameState, id: Metric): number {
     case 'stars': return CROPS.reduce((a, c) => a + stars(s, c.id), 0);
     case 'served': return s.extra.shop.served;
     case 'days': return s.extra.checkin.n;
+    case 'wishes': return s.extra.wish.n;
     default: return s.stats[id];
   }
 }
@@ -588,21 +594,54 @@ export function beauty(s: GameState) {
   return stands.reduce<number>((a, id) => { const p = findPot(s, id); return a + (p ? potBeauty(p) : 0); }, 0)
     + shelves.reduce<number>((a, x) => a + (x ? itemBeauty(x) : 0), 0);
 }
-/** Tiền thưởng của một khách với cách trưng bày hiện tại. */
-export const tipOf = (s: GameState) => Math.floor((SHOP.tip * s.tiers * (s.tiers + 4) * (100 + beauty(s))) / 500);
-const hourMs = SHOP.hourMinutes * 60_000;
-/** Khách đang đợi và tiền thưởng của họ, tính tới lúc `now`. Tiệm trống thì không có khách. */
+/** Phần trăm khách trả thêm nhờ tiệm đẹp. */
+export const charm = (s: GameState) => { const b = beauty(s); return Math.floor((SHOP.charm * b) / (b + SHOP.charmHalf)); };
+/** Số món nhiều nhất một khách mua. */
+export const takeOf = (s: GameState) => SHOP.take + s.tiers;
+const visitMs = SHOP.every * 1000;
+/** Quầy hàng tính tới lúc `now`: khách lần lượt ghé, xoay vòng qua các món. Hết hàng thì không ai tới. */
 export function guests(s: GameState, now: number) {
-  const shop = s.extra.shop;
-  const n = beauty(s) && shop.since ? Math.max(0, Math.min(SHOP.cap - shop.waiting, Math.floor((now - shop.since) / hourMs))) : 0;
-  return { waiting: shop.waiting + n, till: shop.till + n * tipOf(s), next: shop.since + (n + 1) * hourMs };
+  const shop = s.extra.shop, goods = shop.goods.map((x) => ({ ...x })), pct = 100 + charm(s), take = takeOf(s);
+  let came = 0, units = 0, till = shop.till;
+  for (let left = goods.length ? Math.floor((now - shop.since) / visitMs) : 0; left > 0 && goods.length; left--) {
+    const i = (shop.served + shop.waiting + came++) % goods.length, x = goods[i], n = Math.min(x.n, take);
+    till += Math.floor((itemPrice(x.item) * n * pct) / 100);
+    units += n;
+    x.n -= n;
+    if (!x.n) goods.splice(i, 1);
+  }
+  return { waiting: shop.waiting + came, till, goods, units, came, next: shop.since + (came + 1) * visitMs };
 }
-/** Ghi lại khách đã tới. Gọi trước khi đổi đồ trưng bày để khách cũ vẫn trả theo cách bày cũ. */
+/** Ghi lại các lượt mua đã xong. Gọi trước khi đổi hàng hoặc đồ trưng bày để khách cũ vẫn trả theo giá cũ. */
 function settle(s: GameState, now: number) {
-  const shop = s.extra.shop, g = guests(s, now), came = g.waiting - shop.waiting;
-  shop.since = beauty(s) && shop.since && g.waiting < SHOP.cap ? shop.since + came * hourMs : now;
-  shop.waiting = g.waiting;
-  shop.till = g.till;
+  const shop = s.extra.shop, g = guests(s, now);
+  shop.since = g.goods.length ? shop.since + g.came * visitMs : now;
+  Object.assign(shop, { waiting: g.waiting, till: g.till, goods: g.goods });
+  s.stats.sold += g.units;
+}
+/** Bày thêm lên quầy; số âm là cất bớt về kho. */
+export function stock(s: GameState, item: string, amount: number, now: number): Result {
+  settle(s, now);
+  const { goods } = s.extra.shop, i = goods.findIndex((x) => x.item === item), have = i < 0 ? 0 : goods[i].n;
+  if (!Number.isInteger(amount) || !amount) return fail('Số lượng không hợp lệ');
+  if (amount > 0 ? (s.produce[item] ?? 0) < amount : have < -amount) return fail('Không đủ nông sản');
+  addItem(s, item, -amount);
+  if (i < 0) goods.push({ item, n: amount });
+  else if (have + amount) goods[i].n += amount;
+  else goods.splice(i, 1);
+  return { ok: true };
+}
+/** Nông sản thường có thể bày; `keep` thì chừa lại đủ cho các đơn đang mở. */
+export function stockable(s: GameState, keep: boolean) {
+  const need: Record<string, number> = {};
+  if (keep) for (const o of s.orders) for (const i of o.items) need[i.crop] = (need[i.crop] ?? 0) + i.n;
+  return CROPS.map((c) => ({ item: c.id, n: (s.produce[c.id] ?? 0) - (need[c.id] ?? 0) })).filter((x) => x.n > 0);
+}
+export function stockAll(s: GameState, keep: boolean, now: number): Result<{ stocked: number }> {
+  const all = stockable(s, keep);
+  if (!all.length) return fail(keep ? 'Nông sản trong kho đang để dành cho đơn hàng' : 'Kho đang trống');
+  for (const x of all) stock(s, x.item, x.n, now);
+  return { ok: true, stocked: all.reduce((a, x) => a + x.n, 0) };
 }
 export function setStand(s: GameState, ix: number, potId: number | null, now: number): Result {
   const { stands } = s.extra.shop;
@@ -634,19 +673,41 @@ export function addStand(s: GameState): Result {
   stands.push(null);
   return { ok: true };
 }
-export function greet(s: GameState, now: number, rng: Rng): Result<{ guests: number; gold: number; dust: number }> {
+/** Thu tiền khách đã trả. */
+export function greet(s: GameState, now: number): Result<{ guests: number; gold: number }> {
   settle(s, now);
   const shop = s.extra.shop, n = shop.waiting, gold = shop.till;
-  if (!n) return fail('Chưa có khách nào tới');
-  let dust = 0;
-  for (let i = 0; i < n; i++) if (rng() < SHOP.dustRate) dust++;
+  if (!n) return fail('Chưa có khách nào mua hàng');
   s.gold += gold;
-  s.dust += dust;
   s.stats.goldEarned += gold;
   shop.served += n;
   shop.waiting = shop.till = 0;
   s.extra.today.greet += n;
-  return { ok: true, guests: n, gold, dust };
+  return { ok: true, guests: n, gold };
+}
+
+// ---- Vòng quay ----
+/** Quay 1 hoặc 10 lượt. `isNew[i]` cho biết chậu thứ i là mẫu lần đầu có. */
+export function wish(s: GameState, wheel: WheelId, n: number, rng: Rng): Result<{ pots: Pot[]; isNew: boolean[] }> {
+  if (n !== 1 && n !== 10) return fail('Số lượt không hợp lệ');
+  const w = WHEELS[wheel], price = n === 10 ? w.ten : w.cost, purse = wheel === 'gem' ? 'gems' : 'gold';
+  if (s[purse] < price) return fail(wheel === 'gem' ? 'Không đủ Kim Cương' : 'Không đủ Gold');
+  s[purse] -= price;
+  const pots: Pot[] = [], isNew: boolean[] = [], count = s.extra.wish;
+  let best = 0;
+  for (let i = 0; i < n; i++) {
+    let r = RARITIES.length - 1, roll = Math.floor(rng() * 10_000);
+    while (r > 0 && roll >= w.odds[r]) roll -= w.odds[r--];
+    if (i === 9 && best < w.sure) r = Math.max(r, w.sure);
+    if (++count[wheel] >= w.pity.after) r = Math.max(r, w.pity.rarity);
+    if (r >= w.pity.rarity) count[wheel] = 0;
+    best = Math.max(best, r);
+    const pool = POTS.filter((p) => p.rarity === r), def = pool[Math.floor(rng() * pool.length)].id;
+    isNew.push(!s.discovered.includes(def));
+    pots.push(addPot(s, def));
+  }
+  count.n += n;
+  return { ok: true, pots, isNew };
 }
 
 /** Ảnh đại diện, danh hiệu và vẻ ngoài của tiệm: chỉ chọn trong những gì có sẵn. */

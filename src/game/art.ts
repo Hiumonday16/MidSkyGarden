@@ -116,8 +116,7 @@ export function drawSky(phase: number, width: number, height: number) {
 // ---- Chậu ----
 /** Bề rộng thân chậu trong hình gốc, để mọi mẫu lên màn hình to bằng nhau. */
 const LEVEL_BASE = 193;
-/** Mười hai mẫu ở bảng chậu thứ hai có hình nhỏ bằng nửa các mẫu đầu. */
-const baseOf = (name: string) => (FRAMES[name][2] < 200 ? 138 : 270);
+const POT_BASE = 270;
 const MAX_LOOK = 16;
 const RINGS: [from: number, ring: string, face: string, ink: string][] = [
   [14, '#e58bd0', '#fff6fd', '#5b2a6b'], [11, '#3f8fe0', '#eaf6ff', '#173a6b'], [8, '#e0a126', '#fff3cf', '#5a3208'], [5, '#8d9bb0', '#f4f7fb', '#2f3a4c'], [1, '#a5613a', '#f6e4c8', '#4a2713'],
@@ -148,7 +147,7 @@ function star(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill
 export function drawPot(def: string, plus: number, width: number) {
   const own = `pot-${def}-${plus}`;
   if (FRAMES[own]) return drawArt(own, (width * FRAMES[own][2]) / LEVEL_BASE);
-  const name = `pot-${def}`, pot = drawArt(name, (width * FRAMES[name][2]) / baseOf(name));
+  const name = `pot-${def}`, pot = drawArt(name, (width * FRAMES[name][2]) / POT_BASE);
   if (!plus) return pot;
   const pad = plus >= 4 ? width * 0.13 : 0;
   const [cv, c] = canvas(pot.width + pad * 2, pot.height + pad);

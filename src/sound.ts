@@ -67,6 +67,8 @@ const FX = {
   lose: (t: number) => { note(fxOut, hz(62), t, 0.28, 0.25, 'triangle'); note(fxOut, hz(57), t + 0.16, 0.45, 0.25, 'triangle', 0.92); },
   fizzle: (t: number) => { noise(t, 0.7, 0.35, 2200, 'lowpass', 160); note(fxOut, 320, t, 0.6, 0.2, 'sine', 0.3); },
   level: (t: number) => [67, 72, 76, 79, 84].forEach((n, i) => note(fxOut, hz(n), t + i * 0.1, 0.6, 0.2, 'triangle')),
+  spin: (t: number) => { for (let i = 0, at = 0; i < 26; i++, at += 0.03 + i * 0.0045) note(fxOut, 900 - i * 8, t + at, 0.04, 0.12, 'square'); },
+  star: (t: number) => { noise(t, 1.1, 0.2, 5200, 'bandpass', 900); note(fxOut, 1500, t, 1.1, 0.14, 'sine', 0.35); [84, 88, 91, 96].forEach((n, i) => note(fxOut, hz(n), t + 0.9 + i * 0.09, 0.7, 0.1, 'sine')); },
   tap: (t: number) => note(fxOut, 620, t, 0.05, 0.1, 'sine', 1.3),
 };
 export function sfx(name: keyof typeof FX) {

@@ -5,6 +5,7 @@ Không tự lấy giờ hay random: nhận `now` (mili giây) và `rng` từ ngo
 import copy
 import json
 import math
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -134,17 +135,23 @@ def pay(p: Player, gold: int) -> None:
     p.gold -= gold
 
 
+def pay_gems(p: Player, gems: int) -> None:
+    if p.gems < gems:
+        raise Refused('Không đủ Kim Cương')
+    p.gems -= gems
+
+
 def with_defaults(saved: dict | None) -> dict:
     """Bản sao cụm `extra`, thêm các trường mới mà vườn cũ chưa có."""
     out = copy.deepcopy(B['newExtra'])
     for k, v in copy.deepcopy(saved or {}).items():
-        out[k] = {**out[k], **v} if k in ('today', 'shop', 'checkin', 'look') else v
+        out[k] = {**out[k], **v} if k in ('today', 'shop', 'checkin', 'look', 'wish') else v
     return out
 
 
 # ---- Người chơi mới ----
 def new_player() -> Player:
-    p = Player(gold=B['startGold'], dust=B['startDust'], level=1, xp=0, tiers=1, harvests=0, sold=0, gold_earned=0,
+    p = Player(gold=B['startGold'], dust=B['startDust'], gems=B['startGems'], level=1, xp=0, tiers=1, harvests=0, sold=0, gold_earned=0,
                enhances=0, enhance_fails=0, fusions=0, recycles=0, delivered=0, order_seq=0,
                daily_day=0, daily_harvest=0, daily_deliver=0, daily_enhance=0, daily_claimed=[], daily_swaps=0, hearts=0, extra=with_defaults(None))
     starters = [x['id'] for x in B['pots'][:B['starterPots']]]
@@ -300,38 +307,14 @@ def tier(p, a, now, rng, speed):
     if p.level < t['level']:
         raise Refused(f"Cần cấp {t['level']}")
     pay(p, t['gold'])
+    p.gems += B['tierGems']
     p.tiers += 1
     for _ in range(B['slotsPerTier']):
         p.slots.append(Slot(ix=len(p.slots), pot=None, watered=False))
     return {}
 
 
-# ---- Mua bán ----
-def sell_item(p, item, amount):
-    if amount <= 0:
-        raise Refused('Số lượng không hợp lệ')
-    stack = p.stacks.get(item)
-    if stack is None or stack.amount < amount:
-        raise Refused('Không đủ nông sản')
-    gold = item_price(item) * amount
-    stack.amount -= amount
-    p.gold += gold
-    p.sold += amount
-    p.gold_earned += gold
-    return gold
-
-
-def sell(p, a, now, rng, speed):
-    return {'gold': sell_item(p, a['crop'], a['amount'])}
-
-
-def sell_all(p, a, now, rng, speed):
-    gold = sum(sell_item(p, s.item, s.amount) for s in list(p.stacks.values()) if s.amount and s.item in CROPS)
-    if not gold:
-        raise Refused('Kho đang trống')
-    return {'gold': gold}
-
-
+# ---- Mua chậu ----
 def buy(p, a, now, rng, speed):
     if POTS[a['def']]['rarity'] != 0:
         raise Refused('Chỉ chậu Thường mới mua được tùy thích')
@@ -465,13 +448,21 @@ def fuse(p, a, now, rng, speed):
 
 
 def recycle(p, a, now, rng, speed):
-    pot = find_pot(p, a['pot'])
-    if not is_free(p, pot):
-        raise Refused('Chậu đang đặt trong vườn hoặc đã khóa')
-    dust = B['rarities'][rarity(pot)]['recycle']
-    consume(pot)
+    """Tái chế một hoặc nhiều chậu; có chậu nào không được thì không chậu nào bị mất."""
+    ids = a['pots']
+    if not ids or len(set(ids)) != len(ids):
+        raise Refused('Danh sách chậu không hợp lệ')
+    pots = []
+    for i in ids:
+        pot = find_pot(p, i)
+        if not is_free(p, pot):
+            raise Refused('Chậu đang đặt trong vườn hoặc đã khóa')
+        pots.append(pot)
+    dust = sum(B['rarities'][rarity(x)]['recycle'] for x in pots)
+    for x in pots:
+        consume(x)
     p.dust += dust
-    p.recycles += 1
+    p.recycles += len(pots)
     return {'dust': dust}
 
 
@@ -532,9 +523,10 @@ def day_of(now: int) -> int:
     return (now + B['dayOffsetHours'] * 3_600_000) // 86_400_000
 
 
-def tick(p: Player, now: int, rng) -> None:
-    """Chạy trước mỗi hành động và khi vào game: đủ khách, và sang ngày mới thì có nhiệm vụ mới."""
+def tick(p: Player, now: int, rng, speed: int = 1) -> None:
+    """Chạy trước mỗi hành động và khi vào game: tính khách mua hàng, đủ đơn, và sang ngày mới thì có nhiệm vụ mới."""
     p.extra = with_defaults(p.extra)
+    settle(p, now, speed)
     places = {o.place for o in open_orders(p)}
     for i in range(O['count']):
         if i not in places:
@@ -569,6 +561,8 @@ def deliver(p, a, now, rng, speed):
         p.sold += i['n']
     p.gold += o.gold
     p.dust += o.dust
+    gems = O['special']['gems'] if o.place == SPECIAL else 0
+    p.gems += gems
     p.gold_earned += o.gold
     p.delivered += 1
     p.daily_deliver += 1
@@ -576,7 +570,7 @@ def deliver(p, a, now, rng, speed):
     o.status = 'delivered'
     if o.place != SPECIAL:
         make_order(p, o.place, now + O['waitDelivered'] * 60_000 // speed, rng)
-    return {'gold': o.gold, 'dust': o.dust, 'levelUps': ups}
+    return {'gold': o.gold, 'dust': o.dust, 'gems': gems, 'levelUps': ups}
 
 
 def discard(p, a, now, rng, speed):
@@ -602,7 +596,8 @@ def award(p, prize, rng, definition=None) -> dict:
     gold = prize['gold'] * p.tiers
     p.gold += gold
     p.dust += prize['dust']
-    won = {'gold': gold, 'dust': prize['dust']}
+    p.gems += prize['gems']
+    won = {'gold': gold, 'dust': prize['dust'], 'gems': prize['gems']}
     if definition:
         return {**won, 'pot': add_pot(p, definition)}
     if prize['pot'] is None:
@@ -639,7 +634,7 @@ def metric(p: Player, name: str) -> int:
         'harvests': lambda: p.harvests, 'delivered': lambda: p.delivered, 'enhances': lambda: p.enhances, 'hearts': lambda: p.hearts,
         'best': lambda: max((y.plus for y in live(p)), default=0), 'album': lambda: len(p.found), 'tiers': lambda: p.tiers,
         'mutants': lambda: x['mutants'], 'stars': lambda: sum(stars(p, c) for c in CROPS), 'served': lambda: x['shop']['served'],
-        'days': lambda: x['checkin']['n'],
+        'days': lambda: x['checkin']['n'], 'wishes': lambda: x['wish']['n'],
     }[name]()
 
 
@@ -709,12 +704,67 @@ def beauty(p: Player) -> int:
 
 
 def settle(p, now, speed) -> None:
-    """Ghi lại khách đã tới. Gọi trước khi đổi đồ trưng bày để khách cũ vẫn trả theo cách bày cũ."""
-    shop, look, hour = p.extra['shop'], beauty(p), SHOP['hourMinutes'] * 60_000 // speed
-    came = max(0, min(SHOP['cap'] - shop['waiting'], (now - shop['since']) // hour)) if look and shop['since'] else 0
-    shop['waiting'] += came
-    shop['till'] += came * (SHOP['tip'] * p.tiers * (p.tiers + 4) * (100 + look) // 500)
-    shop['since'] = shop['since'] + came * hour if look and shop['since'] and shop['waiting'] < SHOP['cap'] else now
+    """Tính các khách đã ghé mua: lần lượt từng người, xoay vòng qua các món. Hết hàng thì không ai tới.
+
+    Gọi trước khi đổi hàng hoặc đồ trưng bày để khách cũ vẫn trả theo giá cũ.
+    """
+    shop, look, every = p.extra['shop'], beauty(p), SHOP['every'] * 1000 // speed
+    goods, pct, take, came = shop['goods'], 100 + SHOP['charm'] * look // (look + SHOP['charmHalf']), SHOP['take'] + p.tiers, 0
+    left = (now - shop['since']) // every if goods else 0
+    while left > 0 and goods:
+        i = (shop['served'] + shop['waiting']) % len(goods)
+        x = goods[i]
+        n = min(x['n'], take)
+        shop['till'] += item_price(x['item']) * n * pct // 100
+        shop['waiting'] += 1
+        p.sold += n
+        x['n'] -= n
+        if not x['n']:
+            goods.pop(i)
+        came, left = came + 1, left - 1
+    shop['since'] = shop['since'] + came * every if goods else now
+
+
+def put_goods(p, item, amount) -> None:
+    """Chuyển từ kho lên quầy; số âm là cất bớt về kho."""
+    goods = p.extra['shop']['goods']
+    x = next((x for x in goods if x['item'] == item), None)
+    if amount == 0:
+        raise Refused('Số lượng không hợp lệ')
+    if amount_of(p, item) < amount if amount > 0 else (x['n'] if x else 0) < -amount:
+        raise Refused('Không đủ nông sản')
+    add_item(p, item, -amount)
+    if x is None:
+        goods.append({'item': item, 'n': amount})
+    else:
+        x['n'] += amount
+        if not x['n']:
+            goods.remove(x)
+
+
+def stock(p, a, now, rng, speed):
+    settle(p, now, speed)
+    put_goods(p, a['item'], a['amount'])
+    return {}
+
+
+def stock_all(p, a, now, rng, speed):
+    """Bày hết nông sản thường; `keep` thì chừa lại đủ cho các đơn đang mở."""
+    settle(p, now, speed)
+    need = Counter()
+    if a['keep']:
+        for o in open_orders(p):
+            for i in o.items:
+                need[i['crop']] += i['n']
+    rows = [(c, amount_of(p, c) - need[c]) for c in CROPS]
+    stocked = 0
+    for c, n in rows:
+        if n > 0:
+            put_goods(p, c, n)
+            stocked += n
+    if not stocked:
+        raise Refused('Nông sản trong kho đang để dành cho đơn hàng' if a['keep'] else 'Kho đang trống')
+    return {'stocked': stocked}
 
 
 def set_stand(p, a, now, rng, speed):
@@ -760,19 +810,48 @@ def add_stand(p, a, now, rng, speed):
 
 
 def greet(p, a, now, rng, speed):
+    """Thu tiền khách đã trả."""
     settle(p, now, speed)
     shop = p.extra['shop']
     n, gold = shop['waiting'], shop['till']
     if not n:
-        raise Refused('Chưa có khách nào tới')
-    dust = sum(rng() < SHOP['dustRate'] for _ in range(n))
+        raise Refused('Chưa có khách nào mua hàng')
     p.gold += gold
-    p.dust += dust
     p.gold_earned += gold
     shop['served'] += n
     shop['waiting'] = shop['till'] = 0
     p.extra['today']['greet'] += n
-    return {'guests': n, 'gold': gold, 'dust': dust}
+    return {'guests': n, 'gold': gold}
+
+
+# ---- Vòng quay ----
+def wish(p, a, now, rng, speed):
+    """Quay 1 hoặc 10 lượt; tỷ lệ công bố nằm trong WHEELS ở config.ts."""
+    wheel, n = a['wheel'], a['n']
+    if n not in (1, 10):
+        raise Refused('Số lượt không hợp lệ')
+    w = B['wheels'][wheel]
+    (pay_gems if wheel == 'gem' else pay)(p, w['ten'] if n == 10 else w['cost'])
+    count, pity, best, pots, is_new = p.extra['wish'], w['pity'], 0, [], []
+    for i in range(n):
+        r, roll = len(B['rarities']) - 1, math.floor(rng() * 10_000)
+        while r > 0 and roll >= w['odds'][r]:
+            roll -= w['odds'][r]
+            r -= 1
+        if i == 9 and best < w['sure']:
+            r = max(r, w['sure'])
+        count[wheel] += 1
+        if count[wheel] >= pity['after']:
+            r = max(r, pity['rarity'])
+        if r >= pity['rarity']:
+            count[wheel] = 0
+        best = max(best, r)
+        pool = [x['id'] for x in B['pots'] if x['rarity'] == r]
+        definition = pool[math.floor(rng() * len(pool))]
+        is_new.append(definition not in discovered(p))
+        pots.append(add_pot(p, definition))
+    count['n'] += n
+    return {'pots': pots, 'isNew': is_new}
 
 
 def set_look(p, a, now, rng, speed):
@@ -802,6 +881,10 @@ def _pots(v):
     return isinstance(v, list) and len(v) <= 10 and all(map(_int, v))
 
 
+def _many_pots(v):
+    return isinstance(v, list) and len(v) <= 50 and all(map(_int, v))
+
+
 def _text(v):
     return isinstance(v, str) and 0 < len(v) <= 60 and '\0' not in v
 
@@ -817,15 +900,16 @@ ACTIONS = {
     'place': (place, {'slot': _int, 'pot': _int}),
     'take': (take, {'slot': _int}),
     'tier': (tier, {}),
-    'sell': (sell, {'crop': is_item, 'amount': _int}),
-    'sellAll': (sell_all, {}),
+    'stock': (stock, {'item': is_item, 'amount': _int}),
+    'stockAll': (stock_all, {'keep': lambda v: type(v) is bool}),
+    'wish': (wish, {'wheel': _one_of(B['wheels']), 'n': _int}),
     'buy': (buy, {'def': _one_of(POTS), 'n': _int}),
     'fill': (fill, {}),
     'lock': (lock, {'pot': _int}),
     'enhance': (enhance, {'pot': _int}),
     'forge': (forge, {'pot': _int, 'fodder': _pots}),
     'fuse': (fuse, {'a': _int, 'b': _int}),
-    'recycle': (recycle, {'pot': _int}),
+    'recycle': (recycle, {'pots': _many_pots}),
     'decor': (buy_decor, {'def': _one_of(DECOR)}),
     'deliver': (deliver, {'order': _int}),
     'discard': (discard, {'order': _int}),
@@ -856,7 +940,7 @@ def check(action, actions=ACTIONS) -> str:
 def apply(p: Player, action: dict, now: int, rng, speed: int = 1, actions=ACTIONS) -> dict:
     """Chạy một hành động. Bị từ chối thì tài sản không thay đổi."""
     name = check(action, actions)
-    tick(p, now, rng)
+    tick(p, now, rng, speed)
     try:
         return {'ok': True, **actions[name][0](p, action, now, rng, speed)}
     except Refused as e:

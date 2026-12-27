@@ -167,7 +167,7 @@ function Enhance({ initial }: { initial?: number }) {
         <button disabled={busy} onClick={() => run(() => act({ type: 'lock', pot: pot.id }))}>{pot.locked ? 'Bỏ khóa' : 'Khóa giữ lại'}</button>
         {G.isFree(s, pot) && (confirm
           ? <button className="danger" disabled={busy} onClick={() => run(async () => {
-              const r = await act({ type: 'recycle', pot: pot.id });
+              const r = await act({ type: 'recycle', pots: [pot.id] });
               if (r) { toast(`+${r.dust} Bụi Mây`, 'good'); pick(sorted(store.state.pots)[0]?.id); }
             })}>Chắc chắn tái chế</button>
           : <button disabled={busy} onClick={() => setConfirm(true)}>Tái chế, nhận ✨ {RARITIES[potDef(pot.def).rarity].recycle}</button>)}

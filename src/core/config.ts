@@ -146,6 +146,10 @@ export const STARTER_POTS = 4;
 export const START_GOLD = 200;
 /** Tặng sẵn vài Bụi Mây để người chơi thử đập chậu sớm. */
 export const START_DUST = 3;
+/** Kim Cương cho ba lượt quay đầu tiên. */
+export const START_GEMS = 30;
+/** Mỗi tầng mới mở được tặng từng này Kim Cương. */
+export const TIER_GEMS = 5;
 /** Hai chậu trùng mẫu trong kho để người chơi ghép thử sớm. */
 export const START_SPARES = ['clay', 'clay'];
 /** Riêng bản offline: thời gian chạy nhanh để thấy cả vòng lặp trong một buổi chơi thử. */
@@ -167,10 +171,10 @@ export const ORDERS = {
   /** XP thưởng, tính theo % XP của số nông sản đã giao. */
   xpPct: 20,
   /** Đơn đặc biệt, mỗi ngày một đơn. */
-  special: { extra: 2, pct: 20, dust: 5 },
+  special: { extra: 2, pct: 20, dust: 5, gems: 3 },
 };
 
-/** Giá trị vườn càng cao thì khách trả càng nhiều (pct cộng thêm so với bán nhanh) và đặt đơn càng lớn. */
+/** Giá trị vườn càng cao thì khách trả càng nhiều (pct cộng thêm so với giá gốc) và đặt đơn càng lớn. */
 export const VALUE_TIERS = [
   { name: 'Vườn nhỏ', value: 0, pct: 30 },
   { name: 'Vườn xinh', value: 3_000, pct: 35 },
@@ -192,7 +196,7 @@ export const DECOR: DecorDef[] = [
 
 /** Việc được đếm trong ngày. */
 export type QuestKind = 'harvest' | 'water' | 'deliver' | 'greet' | 'enhance' | 'fuse';
-export interface QuestDef { id: string; kind: QuestKind; name: string; goal: number; gold: number; dust: number; pot?: Rarity }
+export interface QuestDef { id: string; kind: QuestKind; name: string; goal: number; gold: number; dust: number; gems?: number; pot?: Rarity }
 /** Mỗi ngày lấy một nhiệm vụ ở mỗi nhóm, xoay vòng theo ngày. Gold thưởng nhân với số tầng; `pot` là độ hiếm của chậu được tặng. */
 export const QUESTS: QuestDef[][] = [
   [
@@ -201,10 +205,10 @@ export const QUESTS: QuestDef[][] = [
     { id: 'harvest25', kind: 'harvest', name: 'Thu hoạch 25 cây', goal: 25, gold: 90, dust: 3 },
   ],
   [
-    { id: 'deliver', kind: 'deliver', name: 'Giao 3 đơn hàng', goal: 3, gold: 100, dust: 3 },
-    { id: 'greet', kind: 'greet', name: 'Đón 4 khách ở Tiệm Mây', goal: 4, gold: 100, dust: 3 },
-    { id: 'deliver5', kind: 'deliver', name: 'Giao 5 đơn hàng', goal: 5, gold: 160, dust: 4 },
-    { id: 'deliver4', kind: 'deliver', name: 'Giao 4 đơn hàng', goal: 4, gold: 130, dust: 3 },
+    { id: 'deliver', kind: 'deliver', name: 'Giao 3 đơn hàng', goal: 3, gold: 100, dust: 3, gems: 3 },
+    { id: 'greet', kind: 'greet', name: 'Bán hàng cho 30 khách', goal: 30, gold: 100, dust: 3, gems: 3 },
+    { id: 'deliver5', kind: 'deliver', name: 'Giao 5 đơn hàng', goal: 5, gold: 160, dust: 4, gems: 5 },
+    { id: 'deliver4', kind: 'deliver', name: 'Giao 4 đơn hàng', goal: 4, gold: 130, dust: 3, gems: 4 },
   ],
   [
     { id: 'enhance', kind: 'enhance', name: 'Đập chậu 3 lần', goal: 3, gold: 0, dust: 0, pot: 1 },
@@ -220,11 +224,11 @@ export const RACK_PRICE = [60, 400, 2500, 20000];
 export const RACK: [low: Rarity, high: Rarity, rate: number][] = [[1, 1, 0], [1, 2, 0.5], [2, 3, 0.25]];
 
 // ---- Điểm danh ----
-export interface Prize { gold: number; dust: number; pot?: Rarity }
+export interface Prize { gold: number; dust: number; gems?: number; pot?: Rarity }
 /** Bảy ngày một vòng. Nghỉ vài hôm vẫn điểm danh tiếp, không mất lượt. Gold nhân với số tầng. */
 export const CHECKIN: Prize[] = [
-  { gold: 40, dust: 0 }, { gold: 0, dust: 3 }, { gold: 80, dust: 0 }, { gold: 0, dust: 0, pot: 1 },
-  { gold: 120, dust: 0 }, { gold: 0, dust: 8 }, { gold: 0, dust: 5, pot: 2 },
+  { gold: 40, dust: 0, gems: 5 }, { gold: 0, dust: 3 }, { gold: 80, dust: 0, gems: 10 }, { gold: 0, dust: 0, pot: 1 },
+  { gold: 120, dust: 0, gems: 15 }, { gold: 0, dust: 8 }, { gold: 0, dust: 5, gems: 30, pot: 2 },
 ];
 
 // ---- Đột biến, thành thạo ----
@@ -246,10 +250,10 @@ export const SHOP = {
   stands: 3, shelves: 4,
   /** Giá mở thêm từng bệ trưng bày. */
   standPrices: [3000, 20000, 100000],
-  /** Khách tới mỗi `hourMinutes` phút, tối đa `cap` khách đứng chờ. */
-  hourMinutes: 60, cap: 12,
-  /** Tiền thưởng của một khách, xem tipOf. Tăng theo số tầng và độ đẹp để luôn đáng kể so với tiền bán cây. */
-  tip: 5, dustRate: 0.08,
+  /** Còn hàng thì cứ `every` giây có một khách, mua một loại, tối đa `take` + số tầng món. */
+  every: 60, take: 1,
+  /** Tiệm đẹp thì khách trả thêm: charm × đẹp / (đẹp + charmHalf) phần trăm, tiến dần tới charm. */
+  charm: 15, charmHalf: 400,
   /** Độ đẹp của chậu trưng bày theo độ hiếm, tăng 10% mỗi cấp; và của một món nông sản thường trên kệ. */
   potBeauty: [5, 12, 30, 70, 150], cropBeauty: 3,
 };
@@ -261,8 +265,21 @@ export const AWNINGS = [
 export const SIGNS = ['Tiệm Mây', 'Góc Nắng', 'Vườn Nhỏ', 'Tiệm Hoa', 'Nhà Của Gió', 'Trạm Sao', 'Quán Mầm Non', 'Hiên Chậu Quý'];
 export const HELLOS = ['Mời bạn ghé chơi!', 'Hoa mới hái sáng nay.', 'Chậu đẹp chờ người ngắm.', 'Ngồi nghỉ chân chút nhé!', 'Hôm nay trời đẹp ghê.', 'Tặng mình một tim nha!'];
 
+// ---- Vòng quay ----
+export type WheelId = 'gold' | 'gem';
+/**
+ * `odds` là tỷ lệ theo phần vạn của từng độ hiếm (1 = 0,01%), hiện nguyên trong game. Quay 10 lượt chỉ tính tiền 9 lượt
+ * và chắc chắn có ít nhất một chậu bậc `sure`. Quay `pity.after` lượt liền chưa có bậc `pity.rarity` thì lượt đó chắc chắn có.
+ */
+export const WHEELS: Record<WheelId, { cost: number; ten: number; odds: number[]; sure: Rarity; pity: { after: number; rarity: Rarity } }> = {
+  gold: { cost: 150, ten: 1350, odds: [8390, 1460, 140, 9, 1], sure: 1, pity: { after: 100, rarity: 2 } },
+  gem: { cost: 10, ten: 90, odds: [0, 8000, 1740, 250, 10], sure: 2, pity: { after: 50, rarity: 3 } },
+};
+/** Màu sao băng khi ước, theo độ hiếm. Thần Thoại là cầu vồng. */
+export const WISH_COLORS = ['#ffffff', '#58b4ff', '#b98cff', '#ffc53d', 'rainbow'];
+
 // ---- Thành tích ----
-export type Metric = 'harvests' | 'delivered' | 'enhances' | 'best' | 'album' | 'tiers' | 'mutants' | 'stars' | 'served' | 'hearts' | 'days';
+export type Metric = 'harvests' | 'delivered' | 'enhances' | 'best' | 'album' | 'tiers' | 'mutants' | 'stars' | 'served' | 'hearts' | 'days' | 'wishes';
 export interface AchDef { id: Metric; icon: string; name: string; unit: string; goals: number[]; title: string }
 /** Danh hiệu nhận được khi xong mốc thứ hai. */
 export const ACHIEVEMENTS: AchDef[] = [
@@ -274,12 +291,13 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'tiers', icon: '☁️', name: 'Leo mây', unit: 'tầng', goals: [3, 10, 25, 50, 100], title: 'Người leo mây' },
   { id: 'mutants', icon: '🌈', name: 'Hoa lạ', unit: 'lần gặp đột biến', goals: [1, 10, 50, 200], title: 'Thợ săn hoa lạ' },
   { id: 'stars', icon: '⭐', name: 'Tay nghề', unit: 'sao thành thạo', goals: [5, 20, 50, 100], title: 'Bàn tay xanh' },
-  { id: 'served', icon: '🏮', name: 'Đông khách', unit: 'khách đã đón', goals: [10, 100, 500, 2500], title: 'Chủ tiệm mát tay' },
+  { id: 'served', icon: '🏮', name: 'Đông khách', unit: 'khách đã mua hàng', goals: [100, 1500, 8000, 40000], title: 'Chủ tiệm mát tay' },
   { id: 'hearts', icon: '💗', name: 'Được yêu mến', unit: 'tim nhận được', goals: [1, 10, 50, 200], title: 'Hàng xóm thân thiện' },
   { id: 'days', icon: '📅', name: 'Bền lòng', unit: 'ngày điểm danh', goals: [7, 30, 100, 365], title: 'Bạn của khu vườn' },
+  { id: 'wishes', icon: '🌠', name: 'Ước nguyện', unit: 'lượt quay', goals: [10, 100, 500, 2000], title: 'Người gọi sao' },
 ];
 /** Thưởng theo thứ tự mốc, giống nhau cho mọi thành tích. */
-export const ACH_PRIZES: Prize[] = [{ gold: 100, dust: 5 }, { gold: 0, dust: 15, pot: 1 }, { gold: 0, dust: 40, pot: 2 }, { gold: 0, dust: 100, pot: 3 }, { gold: 0, dust: 200, pot: 3 }];
+export const ACH_PRIZES: Prize[] = [{ gold: 100, dust: 5, gems: 5 }, { gold: 0, dust: 15, gems: 15, pot: 1 }, { gold: 0, dust: 40, gems: 30, pot: 2 }, { gold: 0, dust: 100, gems: 60, pot: 3 }, { gold: 0, dust: 200, gems: 120, pot: 3 }];
 /** Mốc cuối của bộ sưu tập tặng riêng chậu này. */
 export const ALBUM_POT = 'angel';
 export const FIRST_TITLE = 'Người mới lên mây';

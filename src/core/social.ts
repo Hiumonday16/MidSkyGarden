@@ -15,7 +15,7 @@ export type SocialAction =
 interface Results { purchase: { crop: string; amount: number }; collect: { gold: number }; swap: { pot: Pot; isNew: boolean }; heart: { gold: number }; thanks: { hearts: number; gold: number } }
 export type SocialResult<A extends SocialAction> = Result<A['type'] extends keyof Results ? Results[A['type']] : object>;
 
-/** Giá bày ở Sạp Mây so với bán nhanh, và phần người bán nhận được (phần trăm). */
+/** Giá bày ở Sạp Mây so với giá gốc, và phần người bán nhận được (phần trăm). */
 export const MARKET = { min: 70, max: 130, keep: 95, slots: 8 };
 export const priceRange = (base: number) => [Math.max(1, Math.ceil((base * MARKET.min) / 100)), Math.max(1, Math.floor((base * MARKET.max) / 100))] as const;
 

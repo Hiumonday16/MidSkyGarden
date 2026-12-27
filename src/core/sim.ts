@@ -13,7 +13,7 @@ export const PROFILES: Profile[] = [
 
 function lcg(seed: number) { return () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296; }
 
-export interface Day { tiers: number; level: number; gold: number; goldIn: number; dustIn: number; best: number; avgPlus: number; album: number; delivered: number; /** Phần thu từ khách mây. */ tips: number }
+export interface Day { tiers: number; level: number; gold: number; goldIn: number; dustIn: number; best: number; avgPlus: number; album: number; delivered: number; /** Phần thu từ quầy hàng. */ tips: number; /** Tiền hàng còn nằm trên quầy lúc hết ngày. */ stocked: number; gems: number }
 
 export function simulate({ gaps, active }: Profile, days: number, seed: number) {
   const rng = lcg(seed);
@@ -31,13 +31,14 @@ export function simulate({ gaps, active }: Profile, days: number, seed: number) 
     for (const q of G.questsOf(s.daily.day)) { const r = G.claim(s, q.id, rng); if (r.ok) { goldIn += r.gold; dustIn += r.dust; } }
     const w: Record<string, number> = {};
     for (const o of s.orders) for (const x of o.items) w[x.crop] = (w[x.crop] ?? 0) + x.n;
-    const t = G.greet(s, now, rng);
+    const t = G.greet(s, now);
     if (t.ok) tips += t.gold;
-    for (const r of [t, G.checkIn(s, rng), G.takeGift(s, now, rng), ...ACHIEVEMENTS.map((a) => G.achieve(s, a.id, rng))]) if (r.ok) { goldIn += r.gold; dustIn += r.dust; }
+    for (const r of [t.ok ? { ...t, dust: 0 } : t, G.checkIn(s, rng), G.takeGift(s, now, rng), ...ACHIEVEMENTS.map((a) => G.achieve(s, a.id, rng))]) if (r.ok) { goldIn += r.gold; dustIn += r.dust; }
     s.extra.shop.shelves.forEach((x, i) => { const m = Object.keys(s.produce).find((c) => c.includes('.') && s.produce[c] > 0); if (!x && m) G.setShelf(s, i, m, now); });
-    for (const [c, n] of Object.entries(s.produce)) if (n > (w[c] ?? 0)) { const r = G.sell(s, c, n - (w[c] ?? 0)); if (r.ok) goldIn += r.gold; }
+    for (const [c, n] of Object.entries(s.produce)) if (n > (w[c] ?? 0)) G.stock(s, c, n - (w[c] ?? 0), now);
   };
   const spend = () => {
+    while (G.wish(s, 'gem', 10, rng).ok);
     budget += (goldIn - counted) * 0.4; counted = goldIn;
     while (G.unlockTier(s).ok);
     const holes = s.slots.filter((x) => x.pot === null).length - free().length;
@@ -92,6 +93,7 @@ export function simulate({ gaps, active }: Profile, days: number, seed: number) 
     at[day] = {
       tiers: s.tiers, level: s.level, gold: s.gold, goldIn, dustIn, best: Math.max(...s.pots.map((p) => p.plus)),
       avgPlus: Math.round((v.reduce((a, p) => a + p.plus, 0) / v.length) * 10) / 10, album: s.discovered.length, delivered: s.stats.delivered, tips: Math.round((tips / goldIn) * 1000) / 1000,
+      stocked: s.extra.shop.goods.reduce((a, x) => a + x.n * G.itemPrice(x.item), 0), gems: s.gems,
     };
   }
   return { at, tierDay };

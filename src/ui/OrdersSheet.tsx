@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DAY_OFFSET_HOURS, VALUE_TIERS, cropDef } from '../core/config';
+import { DAY_OFFSET_HOURS, ORDERS, VALUE_TIERS, cropDef } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { useGame } from '../store';
@@ -23,7 +23,7 @@ export function OrdersSheet() {
       <div className="panel">
         <div className="row"><b className="grow">{cur.name}</b><span>Giá trị vườn <b>{fmt(value)}</b></span></div>
         {next && <div className="meter"><i style={{ width: `${((value - cur.value) / (next.value - cur.value)) * 100}%` }} /></div>}
-        <small>Khách trả cao hơn bán nhanh {cur.pct}%.{next ? ` Đạt ${fmt(next.value)} thì trả cao hơn ${next.pct}% và đặt đơn lớn hơn.` : ''}</small>
+        <small>Khách trả cao hơn giá gốc {cur.pct}%.{next ? ` Đạt ${fmt(next.value)} thì trả cao hơn ${next.pct}% và đặt đơn lớn hơn.` : ''}</small>
       </div>
 
       <ul className="list">
@@ -45,13 +45,13 @@ export function OrdersSheet() {
                 </span>
               </div>
               <div className="row">
-                <b className="grow">{prize(o.gold, o.dust, o.xp)}</b>
+                <b className="grow">{prize({ ...o, gems: special ? ORDERS.special.gems : 0 })}</b>
                 {!special && (dropping === o.id
                   ? <button className="danger" disabled={busy} onClick={() => run(async () => { await act({ type: 'discard', order: o.id }); setDropping(0); })}>Chắc chắn bỏ</button>
                   : <button disabled={busy} onClick={() => setDropping(o.id)}>Bỏ</button>)}
                 <button className="primary" disabled={busy || !ready} onClick={() => run(async () => {
                   const r = await act({ type: 'deliver', order: o.id });
-                  if (r) { sfx('coin'); toast(`${name} cảm ơn bạn! +${prize(r.gold, r.dust)}`, 'good'); levelUp(r.levelUps); }
+                  if (r) { sfx('coin'); toast(`${name} cảm ơn bạn! +${prize(r)}`, 'good'); levelUp(r.levelUps); }
                 })}>Giao</button>
               </div>
             </li>

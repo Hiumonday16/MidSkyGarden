@@ -980,6 +980,42 @@
  "xpFactor": 22,
  "startGold": 200,
  "startDust": 3,
+ "startGems": 30,
+ "tierGems": 5,
+ "wheels": {
+  "gold": {
+   "cost": 150,
+   "ten": 1350,
+   "odds": [
+    8390,
+    1460,
+    140,
+    9,
+    1
+   ],
+   "sure": 1,
+   "pity": {
+    "after": 100,
+    "rarity": 2
+   }
+  },
+  "gem": {
+   "cost": 10,
+   "ten": 90,
+   "odds": [
+    0,
+    8000,
+    1740,
+    250,
+    10
+   ],
+   "sure": 2,
+   "pity": {
+    "after": 50,
+    "rarity": 3
+   }
+  }
+ },
  "startSpares": [
   "clay",
   "clay"
@@ -1011,7 +1047,8 @@
   "special": {
    "extra": 2,
    "pct": 20,
-   "dust": 5
+   "dust": 5,
+   "gems": 3
   }
  },
  "valueTiers": [
@@ -1076,6 +1113,7 @@
     "goal": 10,
     "gold": 50,
     "dust": 2,
+    "gems": 0,
     "pot": null
    },
    {
@@ -1084,6 +1122,7 @@
     "goal": 12,
     "gold": 50,
     "dust": 2,
+    "gems": 0,
     "pot": null
    },
    {
@@ -1092,6 +1131,7 @@
     "goal": 25,
     "gold": 90,
     "dust": 3,
+    "gems": 0,
     "pot": null
    }
   ],
@@ -1102,14 +1142,16 @@
     "goal": 3,
     "gold": 100,
     "dust": 3,
+    "gems": 3,
     "pot": null
    },
    {
     "id": "greet",
     "kind": "greet",
-    "goal": 4,
+    "goal": 30,
     "gold": 100,
     "dust": 3,
+    "gems": 3,
     "pot": null
    },
    {
@@ -1118,6 +1160,7 @@
     "goal": 5,
     "gold": 160,
     "dust": 4,
+    "gems": 5,
     "pot": null
    },
    {
@@ -1126,6 +1169,7 @@
     "goal": 4,
     "gold": 130,
     "dust": 3,
+    "gems": 4,
     "pot": null
    }
   ],
@@ -1136,6 +1180,7 @@
     "goal": 3,
     "gold": 0,
     "dust": 0,
+    "gems": 0,
     "pot": 1
    },
    {
@@ -1144,6 +1189,7 @@
     "goal": 1,
     "gold": 0,
     "dust": 0,
+    "gems": 0,
     "pot": 1
    },
    {
@@ -1152,6 +1198,7 @@
     "goal": 5,
     "gold": 0,
     "dust": 2,
+    "gems": 0,
     "pot": 1
    }
   ]
@@ -1184,36 +1231,43 @@
   {
    "gold": 40,
    "dust": 0,
+   "gems": 5,
    "pot": null
   },
   {
    "gold": 0,
    "dust": 3,
+   "gems": 0,
    "pot": null
   },
   {
    "gold": 80,
    "dust": 0,
+   "gems": 10,
    "pot": null
   },
   {
    "gold": 0,
    "dust": 0,
+   "gems": 0,
    "pot": 1
   },
   {
    "gold": 120,
    "dust": 0,
+   "gems": 15,
    "pot": null
   },
   {
    "gold": 0,
    "dust": 8,
+   "gems": 0,
    "pot": null
   },
   {
    "gold": 0,
    "dust": 5,
+   "gems": 30,
    "pot": 2
   }
  ],
@@ -1259,10 +1313,10 @@
    20000,
    100000
   ],
-  "hourMinutes": 60,
-  "cap": 12,
-  "tip": 5,
-  "dustRate": 0.08,
+  "every": 60,
+  "take": 1,
+  "charm": 15,
+  "charmHalf": 400,
   "potBeauty": [
    5,
    12,
@@ -1383,10 +1437,10 @@
   {
    "id": "served",
    "goals": [
-    10,
     100,
-    500,
-    2500
+    1500,
+    8000,
+    40000
    ],
    "title": "Chủ tiệm mát tay"
   },
@@ -1409,32 +1463,47 @@
     365
    ],
    "title": "Bạn của khu vườn"
+  },
+  {
+   "id": "wishes",
+   "goals": [
+    10,
+    100,
+    500,
+    2000
+   ],
+   "title": "Người gọi sao"
   }
  ],
  "achPrizes": [
   {
    "gold": 100,
    "dust": 5,
+   "gems": 5,
    "pot": null
   },
   {
    "gold": 0,
    "dust": 15,
+   "gems": 15,
    "pot": 1
   },
   {
    "gold": 0,
    "dust": 40,
+   "gems": 30,
    "pot": 2
   },
   {
    "gold": 0,
    "dust": 100,
+   "gems": 60,
    "pot": 3
   },
   {
    "gold": 0,
    "dust": 200,
+   "gems": 120,
    "pot": 3
   }
  ],
@@ -1467,6 +1536,7 @@
     null,
     null
    ],
+   "goods": [],
    "since": 0,
    "waiting": 0,
    "till": 0,
@@ -1474,6 +1544,11 @@
    "awning": "berry",
    "sign": "Tiệm Mây",
    "hello": "Mời bạn ghé chơi!"
+  },
+  "wish": {
+   "gold": 0,
+   "gem": 0,
+   "n": 0
   },
   "look": {
    "avatar": "crop:carrot",

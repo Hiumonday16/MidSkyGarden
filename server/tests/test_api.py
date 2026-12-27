@@ -30,8 +30,8 @@ def give(app, state, **values):
         p = db.session.get(Pot, state['pots'][0]['id'])
         p = db.session.get(Player, p.player_id)
         for k, v in values.items():
-            if k in ('gold', 'dust'):
-                db.session.add(Ledger(player_id=p.id, reason='test', gold=v - p.gold if k == 'gold' else 0, dust=v - p.dust if k == 'dust' else 0))
+            if k in ('gold', 'dust', 'gems'):
+                db.session.add(Ledger(player_id=p.id, reason='test', gold=v - p.gold if k == 'gold' else 0, dust=v - p.dust if k == 'dust' else 0, gems=v - p.gems if k == 'gems' else 0))
             setattr(p, k, v)
         db.session.commit()
         return p.id
@@ -40,7 +40,7 @@ def give(app, state, **values):
 def assert_ledger(app, pid):
     with app.app_context():
         p = db.session.get(Player, pid)
-        assert db.session.execute(select(func.sum(Ledger.gold), func.sum(Ledger.dust)).where(Ledger.player_id == pid)).one() == (p.gold, p.dust)
+        assert db.session.execute(select(func.sum(Ledger.gold), func.sum(Ledger.dust), func.sum(Ledger.gems)).where(Ledger.player_id == pid)).one() == (p.gold, p.dust, p.gems)
 
 
 def test_guest_keeps_garden(client):
@@ -154,7 +154,7 @@ def test_parallel_fuse_consumes_pair_once(app, client):
 def test_ledger_after_long_play(app, client):
     s = start(client)
     pid = give(app, s, gold=200_000, dust=500, level=12)
-    for a in [{'type': 'tier'}, {'type': 'tier'}, {'type': 'buy', 'def': 'pine', 'n': 1}, {'type': 'recycle', 'pot': s['pots'][-1]['id']},
+    for a in [{'type': 'tier'}, {'type': 'tier'}, {'type': 'buy', 'def': 'pine', 'n': 1}, {'type': 'recycle', 'pots': [s['pots'][-1]['id']]},
               {'type': 'plant', 'slots': list(range(24)), 'crop': 'moonflower'}, {'type': 'water', 'slots': [0]}] + [{'type': 'enhance', 'pot': s['pots'][0]['id']}] * 15:
         act(client, **a)
     now = client.get('/api/state').json['state']
@@ -193,7 +193,7 @@ def test_orders_and_quests(basic_quests, app, client):
     for o in s['orders'][1:]:
         assert act(client, type='deliver', order=o['id']).json['result']['error'] == 'Chưa đủ nông sản'
         stock(app, pid, o['items'])
-        assert act(client, type='deliver', order=o['id']).json['result'] == {'ok': True, 'gold': o['gold'], 'dust': o['dust'], 'levelUps': 0}
+        assert act(client, type='deliver', order=o['id']).json['result'] == {'ok': True, 'gold': o['gold'], 'dust': o['dust'], 'gems': 3 if o['place'] == 3 else 0, 'levelUps': 0}
     r = act(client, type='claim', quest='deliver').json
     assert r['result']['ok'] and r['state']['stats']['delivered'] == 3 and r['state']['daily']['claimed'] == ['deliver']
     assert act(client, type='claim', quest='deliver').json['result']['ok'] is False
@@ -218,7 +218,7 @@ def test_cannot_touch_others(app, client):
     other = app.test_client()
     theirs = start(other)
     pot = theirs['pots'][-1]['id']
-    for a in [{'type': 'enhance', 'pot': pot}, {'type': 'recycle', 'pot': pot}, {'type': 'place', 'slot': 5, 'pot': pot},
+    for a in [{'type': 'enhance', 'pot': pot}, {'type': 'recycle', 'pots': [mine['pots'][-1]['id'], pot]}, {'type': 'place', 'slot': 5, 'pot': pot},
               {'type': 'fuse', 'a': mine['pots'][-1]['id'], 'b': pot}, {'type': 'forge', 'pot': mine['pots'][0]['id'], 'fodder': [pot]},
               {'type': 'forge', 'pot': pot, 'fodder': [mine['pots'][-1]['id']]}, {'type': 'swap', 'pot': pot}]:
         assert act(client, **a).json['result'] == {'ok': False, 'error': 'Không tìm thấy chậu'}
@@ -227,7 +227,8 @@ def test_cannot_touch_others(app, client):
 
 @pytest.mark.parametrize('body', [
     0, [], 'x', {}, {'type': 'hack'}, {'type': ['plant']}, {'type': 'plant', 'slots': [], 'crop': 'carrot'}, {'type': 'plant', 'slots': [0], 'crop': 'vàng'},
-    {'type': 'plant', 'slots': [True], 'crop': 'carrot'}, {'type': 'sell', 'crop': 'carrot', 'amount': 1.5}, {'type': 'sell', 'crop': 'carrot', 'amount': '9'},
+    {'type': 'plant', 'slots': [True], 'crop': 'carrot'}, {'type': 'stock', 'item': 'carrot', 'amount': 1.5}, {'type': 'stock', 'item': 'carrot', 'amount': '9'}, {'type': 'stockAll'}, {'type': 'stockAll', 'keep': 1},
+    {'type': 'wish', 'wheel': 'x', 'n': 1}, {'type': 'wish', 'wheel': 'gem', 'n': '10'}, {'type': 'recycle', 'pots': list(range(51))}, {'type': 'sell', 'crop': 'carrot', 'amount': 1},
     {'type': 'forge', 'pot': 1, 'fodder': 2}, {'type': 'list', 'crop': 'carrot', 'amount': 2**40, 'price': 4}, {'type': 'name', 'name': ''}, {'type': 'share', 'on': 1},
     {'type': 'enhance'}, {'type': 'enhance', 'pot': 2**80}, {'type': 'buy', 'def': {}}, {'type': 'harvest', 'slots': [0] * 801},
     {'type': 'water', 'slot': 0}, {'type': 'decor', 'def': 'clay'}, {'type': 'claim', 'quest': 'x'}, {'type': 'deliver', 'order': '1'},
@@ -239,7 +240,7 @@ def test_bad_input_is_rejected(client, body):
 
 def test_odd_but_valid_numbers(client):
     start(client)
-    for a in [{'type': 'sell', 'crop': 'carrot', 'amount': -5}, {'type': 'plant', 'slots': [-1], 'crop': 'carrot'}, {'type': 'water', 'slots': [-1]},
+    for a in [{'type': 'stock', 'item': 'carrot', 'amount': -5}, {'type': 'stock', 'item': 'carrot', 'amount': 0}, {'type': 'wish', 'wheel': 'gold', 'n': -1}, {'type': 'recycle', 'pots': []}, {'type': 'plant', 'slots': [-1], 'crop': 'carrot'}, {'type': 'water', 'slots': [-1]},
               {'type': 'place', 'slot': 99, 'pot': 1}, {'type': 'plant', 'slots': [0], 'crop': 'moonflower'}]:
         r = act(client, **a)
         assert r.status_code == 200 and r.json['result']['ok'] is False
@@ -288,25 +289,49 @@ def test_old_garden_gets_new_parts(app, client):
     assert_ledger(app, pid)
 
 
-def test_guests_wait_on_the_server_clock(app, client):
+def test_guests_buy_on_the_server_clock(app, client):
     s = start(client)
-    pot = s['pots'][-1]['id']
-    assert act(client, type='stand', ix=0, pot=pot).json['result']['ok']
     pid = give(app, s)
+    stock(app, pid, [{'crop': 'carrot', 'n': 7}])
+    assert act(client, type='stock', item='carrot', amount=7).json['state']['extra']['shop']['goods'] == [{'item': 'carrot', 'n': 7}]
     with app.app_context():
         p = db.session.get(Player, pid)
         shop = {**p.extra['shop']}
-        shop['since'] -= 3 * 3_600_000 + 1000
+        shop['since'] -= 3 * rules.SHOP['every'] * 1000 + 500
         p.extra = {**p.extra, 'shop': shop}
         db.session.commit()
     r = act(client, type='greet').json['result']
-    assert r['ok'] and r['guests'] == 3 and r['gold'] == 3 * 5 * 105 // 100
+    assert r == {'ok': True, 'guests': 3, 'gold': 3 * 2 * 4}
+    assert client.get('/api/state').json['state']['extra']['shop']['goods'] == [{'item': 'carrot', 'n': 1}]
     assert not act(client, type='greet').json['result']['ok']
     assert_ledger(app, pid)
 
 
+def test_wishes(app, client):
+    s = start(client)
+    pid = give(app, s, gems=100)
+    r = act(client, type='wish', wheel='gem', n=10).json
+    assert r['state']['gems'] == 10 and len(r['result']['pots']) == len(r['result']['isNew']) == 10
+    ids = [x['id'] for x in r['result']['pots']]
+    assert len(set(ids)) == 10 and set(ids) <= {x['id'] for x in r['state']['pots']}
+    assert max(rules.POTS[x['def']]['rarity'] for x in r['result']['pots']) >= 2
+    assert act(client, type='wish', wheel='gem', n=10).json['result'] == {'ok': False, 'error': 'Không đủ Kim Cương'}
+    assert act(client, type='recycle', pots=ids).json['result']['dust'] >= 40
+    assert_ledger(app, pid)
+
+
+def test_parallel_wishes_are_paid_for(app, client):
+    s = start(client)
+    pid = give(app, s, gold=300)
+    out = parallel(app, client, [{'type': 'wish', 'wheel': 'gold', 'n': 1}] * 6)
+    assert sum(r['ok'] for r in out) == 2
+    now = client.get('/api/state').json['state']
+    assert now['gold'] == 0 and len(now['pots']) == len(s['pots']) + 2
+    assert_ledger(app, pid)
+
+
 @pytest.mark.parametrize('bad', [{'type': 'stand', 'ix': 0, 'pot': 'x'}, {'type': 'stand', 'ix': '0', 'pot': None}, {'type': 'shelf', 'ix': 0, 'item': 'carrot.x'},
-                                 {'type': 'look', 'avatar': 'crop:carrot'}, {'type': 'sell', 'crop': 'carrot.', 'amount': 1}, {'type': 'achieve', 'id': 'x'}])
+                                 {'type': 'look', 'avatar': 'crop:carrot'}, {'type': 'stock', 'item': 'carrot.', 'amount': 1}, {'type': 'achieve', 'id': 'x'}])
 def test_new_actions_check_their_fields(client, bad):
     start(client)
     assert client.post('/api/actions', json=bad, headers={'Idempotency-Key': uuid.uuid4().hex}).status_code == 400

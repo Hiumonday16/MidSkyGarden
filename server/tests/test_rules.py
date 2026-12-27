@@ -35,9 +35,11 @@ def test_matches_typescript(trace):
         with_ids(p, ids)
         if 'pot' in got:
             got['pot'] = pot_json(got['pot'])
+        if 'pots' in got:
+            got['pots'] = [pot_json(x) for x in got['pots']]
         assert got == step['result'], (i, step['action'])
         assert next(rolls, None) is None, (i, 'số lần random khác nhau')
-        assert [p.gold, p.dust, p.level, p.xp, p.tiers, len(rules.live(p)), p.order_seq, rules.garden_value(p),
+        assert [p.gold, p.dust, p.gems, p.level, p.xp, p.tiers, len(rules.live(p)), p.order_seq, rules.garden_value(p),
                 rules.beauty(p), p.extra['shop']['till']] == step['after'], (i, step['action'])
     f = trace['final']
     assert [pot_json(x) for x in rules.live(p)] == f['pots']
@@ -79,3 +81,20 @@ def test_published_forge_rates(plus, fodder, rate):
         wins += rules.forge(p, {'pot': 1, 'fodder': list(range(2, fodder + 2))}, 0, rng.random, 1)['success']
         assert len(rules.live(p)) == 1
     assert abs(wins / n - rate) < 0.012
+
+
+@pytest.mark.parametrize('wheel', ['gold', 'gem'])
+def test_published_wheel_odds(wheel):
+    """50.000 lượt quay lẻ khớp tỷ lệ công bố; phần được bảo đảm chỉ làm bậc cao ra nhiều hơn."""
+    w, rng, n = rules.B['wheels'][wheel], random.Random(5), 50_000
+    p, got = rules.new_player(), [0] * 5
+    p.gold = p.gems = 10**12
+    known = p.found
+    for _ in range(n):
+        p.extra['wish'][wheel] = 0  # bỏ phần bảo đảm để đo đúng tỷ lệ gốc
+        p.pots = []
+        got[rules.rarity(rules.wish(p, {'wheel': wheel, 'n': 1}, 0, rng.random, 1)['pots'][0])] += 1
+    assert len(known) <= len(rules.POTS)
+    for hits, odd in zip(got, w['odds']):
+        want = n * odd / 10_000
+        assert abs(hits - want) <= 4 * want**.5 + 1

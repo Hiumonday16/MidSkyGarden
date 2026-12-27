@@ -11,17 +11,17 @@ export const EVENT_INFO: Record<G.EventKind, { icon: string; name: string; gift:
   rainbow: { icon: '🌈', name: 'Cầu vồng ghé vườn', gift: 'Gold' },
   butterfly: { icon: '🦋', name: 'Bướm vàng', gift: 'một nông sản Vàng' },
 };
-const label = (p: Prize) => [p.gold > 0 && '🪙', p.dust > 0 && `✨${p.dust}`, p.pot !== undefined && '🪴'].filter(Boolean).join(' ');
-export const thank = (r: { gold: number; dust: number; pot?: G.Pot }) => {
+const label = (p: Prize) => [p.gold > 0 && '🪙', p.dust > 0 && `✨${p.dust}`, p.gems && `💎${p.gems}`, p.pot !== undefined && '🪴'].filter(Boolean).join(' ');
+export const thank = (r: G.Won) => {
   sfx('coin');
-  toast([prizeText(r.gold, r.dust) && `+${prizeText(r.gold, r.dust)}`, r.pot && `chậu ${potDef(r.pot.def).name}`].filter(Boolean).join(' và '), 'good');
+  toast([prizeText(r) && `+${prizeText(r)}`, r.pot && `chậu ${potDef(r.pot.def).name}`].filter(Boolean).join(' và '), 'good');
 };
 
 export async function takeGift() {
   const r = await act({ type: 'gift' });
   if (!r) return;
   sfx('level');
-  toast(`${EVENT_INFO[r.kind].icon} Bạn nhận được ${r.item ? itemName(r.item) : prizeText(r.gold, r.dust)}`, 'good');
+  toast(`${EVENT_INFO[r.kind].icon} Bạn nhận được ${r.item ? itemName(r.item) : prizeText(r)}`, 'good');
 }
 
 /** Số việc trong ngày đang chờ nhận thưởng. */
@@ -60,7 +60,7 @@ export function TodaySheet({ openProfile }: { openProfile: () => void }) {
       <ul className="list">
         {G.questsOf(s.daily.day).map((q) => {
           const got = Math.min(q.goal, G.questDone(s, q)), claimed = s.daily.claimed.includes(q.id);
-          const prize = [prizeText(q.gold * s.tiers, q.dust), q.pot !== undefined && `🪴 một chậu ${RARITIES[q.pot].name}`].filter(Boolean).join(' · ');
+          const prize = [prizeText({ ...q, gold: q.gold * s.tiers }), q.pot !== undefined && `🪴 một chậu ${RARITIES[q.pot].name}`].filter(Boolean).join(' · ');
           return (
             <li key={q.id} className="row">
               <span className="grow"><b>{q.name}</b><small>{prize}</small><span className="meter"><i style={{ width: `${(got / q.goal) * 100}%` }} /></span></span>

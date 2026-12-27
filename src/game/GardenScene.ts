@@ -51,6 +51,7 @@ export class GardenScene extends Phaser.Scene {
   private worldH = 0;
   private builtTiers = 0;
   private builtDecor = '';
+  private sold = { n: -1, till: 0 };
   private seen = store.shown;
   private skies: Phaser.GameObjects.Image[] = [];
   private shop: { x: number; y: number; w: number; items: Phaser.GameObjects.Container; key: string; look: string } | null = null;
@@ -179,6 +180,7 @@ export class GardenScene extends Phaser.Scene {
     this.tweens.killAll();
     this.children.removeAll(true);
     this.shop = this.gift = null;
+    this.sold = { n: -1, till: 0 };
     this.slots = []; this.clouds = []; this.tierTop = []; this.skies = []; this.shelves = []; this.night = -1;
     const s = store.shown;
     this.seen = s;
@@ -265,7 +267,10 @@ export class GardenScene extends Phaser.Scene {
   }
   /** Vẽ lại phần nào của tiệm vừa đổi: mặt tiền, hàng trưng bày, khách đứng chờ. */
   private paintShop() {
-    const m = this.shop!, s = store.shown, x = s.extra.shop, wait = store.visiting ? 0 : guests(s, store.now()).waiting;
+    const m = this.shop!, s = store.shown, x = s.extra.shop, g = guests(s, store.now());
+    const n = x.served + g.waiting; // tổng khách từ trước tới giờ, tăng lên là vừa có người mua
+    if (this.sold.n >= 0 && n > this.sold.n && !store.visiting) this.customer(g.till - this.sold.till);
+    this.sold = { n, till: g.till };
     const look = `${x.awning}|${x.sign}|${Math.round(m.w)}`;
     if (look !== m.look) {
       m.look = look;
@@ -275,7 +280,7 @@ export class GardenScene extends Phaser.Scene {
       front.setTexture('shopfront').setScale(1 / dpr);
     }
     const pots = x.stands.map((id) => findPot(s, id));
-    const key = JSON.stringify([pots.map((p) => p && [p.def, p.plus]), x.shelves, Math.min(wait, 5), wait]);
+    const key = JSON.stringify([pots.map((p) => p && [p.def, p.plus]), x.shelves, g.goods, g.till]);
     if (key === m.key) return;
     m.key = key;
     m.items.removeAll(true);
@@ -300,11 +305,43 @@ export class GardenScene extends Phaser.Scene {
         put(this.add.image(cx, m.y + 219, t).setOrigin(0.5, 1).setScale(1 / dpr));
       } else if (!store.visiting) put(this.text(cx, m.y + 204, '+', 24, '#7a4a22'));
     });
-    for (let i = 0; i < Math.min(wait, 5); i++) {
-      const cx = m.x + (i - (Math.min(wait, 5) - 1) / 2) * 46, face = put(this.text(cx, m.y + SHOP_H + 2, GUEST_FACES[(i * 3 + x.served) % GUEST_FACES.length], 27, '#fff', EMOJI));
-      if (!this.calm) this.tweens.add({ targets: face, y: face.y - 6, duration: 420 + i * 60, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+    // giỏ hàng xếp trước quầy, khách đứng dạo khi còn hàng
+    const baskets = g.goods.slice(0, Math.max(3, Math.floor((m.w - 90) / 58))), step = Math.min(78, (m.w - 90) / Math.max(1, baskets.length));
+    baskets.forEach((good, i) => {
+      const cx = m.x + (i - (baskets.length - 1) / 2) * step, y = m.y + SHOP_H + 14, name = `item:${good.item}`;
+      if (!this.textures.exists(name)) this.textures.addCanvas(name, drawItem(good.item, Math.round(40 * dpr)));
+      for (const [dx, dy] of [[-9, -13], [9, -13], [0, -17]]) {
+        const img = put(this.add.image(cx + dx, y + dy + 8, name).setOrigin(0.5, 1).setScale(0.62 / dpr));
+        if (img.displayHeight > 28) img.setScale((28 / img.displayHeight) * img.scaleX);
+      }
+      put(this.add.graphics()).fillStyle(0xb8773f).lineStyle(2, 0x5a3a24).fillRoundedRect(cx - 24, y - 7, 48, 20, 6).strokeRoundedRect(cx - 24, y - 7, 48, 20, 6);
+      put(this.text(cx, y + 3, `×${good.n > 999 ? '999+' : good.n}`, 12, '#ffffff'));
+    });
+    if (g.goods.length) for (const side of [-1, 1]) {
+      const face = put(this.text(m.x + side * (m.w / 2 - 22), m.y + SHOP_H + 20, GUEST_FACES[(n + (side + 1)) % GUEST_FACES.length], 25, '#fff', EMOJI));
+      if (!this.calm) this.tweens.add({ targets: face, y: face.y - 5, duration: 520 + side * 70, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     }
-    if (wait) put(this.text(m.x, m.y + SHOP_H + 26, `${wait} khách đang đợi`, 14, '#ffffff').setStroke('#4a3b5c', 5));
+    const note = store.visiting ? '' : g.till ? `Khách trả ${g.till.toLocaleString('vi-VN')} Gold, chạm để thu` : g.goods.length ? 'Đang chờ khách' : 'Chạm để bày hàng';
+    if (note) put(this.text(m.x, m.y + SHOP_H + 42, note, 14, '#ffffff').setStroke('#4a3b5c', 5));
+  }
+  /** Một khách đi vào, trả tiền rồi đi ra phía bên kia. */
+  private customer(paid: number) {
+    const m = this.shop!, cam = this.cameras.main.scrollY;
+    if (this.calm || paid <= 0 || m.y > cam + this.viewH || m.y + SHOP_H < cam) return;
+    const y = m.y + SHOP_H + 22, from = Math.random() < 0.5 ? -1 : 1, stop = m.x + Phaser.Math.Between(-60, 60);
+    const face = this.text(m.x + from * (m.w / 2 + 30), y, GUEST_FACES[Math.floor(Math.random() * GUEST_FACES.length)], 30, '#fff', EMOJI).setAlpha(0);
+    this.tweens.add({ targets: face, y: y - 7, duration: 170, yoyo: true, repeat: 14, ease: 'Sine.Out' });
+    this.tweens.chain({
+      targets: face,
+      tweens: [{ x: stop, alpha: 1, duration: 1300 }, {
+        x: m.x - from * (m.w / 2 + 30), alpha: 0, delay: 600, duration: 1700, ease: 'Quad.In',
+        onStart: () => {
+          const t = this.text(stop, y - 30, `+${paid.toLocaleString('vi-VN')}`, 19, '#ffe27a').setStroke('#4a3b5c', 5);
+          this.tweens.add({ targets: t, y: t.y - 44, alpha: 0, duration: 1100, ease: 'Cubic.Out', onComplete: () => t.destroy() });
+        },
+      }],
+      onComplete: () => { this.tweens.killTweensOf(face); face.destroy(); },
+    });
   }
 
   /** Quà sự kiện bay qua trời, đứng yên theo màn hình. */

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { applyAction, type Action, type ResultOf } from './core/actions';
-import { gameNow, newGame, SAVE_VERSION, setSpeed, tick, type GameState } from './core/game';
+import { gameNow, newGame, SAVE_VERSION, setSpeed, tick, type GameState, type Pot } from './core/game';
+import type { WheelId } from './core/config';
 import type { Account, Brief, News, SocialAction, SocialResult } from './core/social';
 import * as remote from './remote';
 
@@ -15,7 +16,7 @@ function load(): GameState {
       if (s && s.version >= 2 && Array.isArray(s.pots) && Array.isArray(s.slots)) { // bản lưu trước M7: ba mẫu chậu tạm đổi sang mẫu mới, thêm các phần chưa có
         const base = newGame(Date.now()), renamed: Record<string, string> = { wisteria: 'gear', jade: 'dragon', ruby: 'cauldron' }, now = (d: string) => renamed[d] ?? d;
         const pots = s.pots.map((p) => ({ ...p, def: now(p.def) }));
-        return { ...base, ...s, version: SAVE_VERSION, pots, discovered: s.discovered.map(now), extra: { ...base.extra, ...s.extra }, stats: { ...base.stats, ...s.stats } };
+        return { ...base, ...s, version: SAVE_VERSION, pots, discovered: s.discovered.map(now), extra: { ...base.extra, ...s.extra, shop: { ...base.extra.shop, ...s.extra?.shop } }, stats: { ...base.stats, ...s.stats } };
       }
     } catch { /* bản lưu hỏng thì chơi mới */ }
   }
@@ -132,6 +133,8 @@ export interface Events {
   fx: { slot: number; text: string; icon?: string; burst?: string }; // hiệu ứng nổi lên từ một ô
   shop: undefined;                                // chạm vào Tiệm Mây
   reveal: string;                                 // vừa có một mẫu chậu rất hiếm
+  wish: { wheel: WheelId; n: number; pots: Pot[]; isNew: boolean[] }; // kết quả một lần quay
+  again: number;                                  // quay tiếp từ màn kết quả
   gift: undefined;                                // chạm vào quà sự kiện
   toShop: undefined;                              // cuộn xuống Tiệm Mây
   toTier: number;                                 // cuộn tới tầng

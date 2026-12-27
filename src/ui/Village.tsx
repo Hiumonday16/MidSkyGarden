@@ -97,7 +97,7 @@ function Market() {
               {data.offers.map((x) => (
                 <li key={x.id} className="row">
                   <CropImg crop={x.crop} />
-                  <span className="grow"><b>{cropDef(x.crop).name} × {x.amount}</b><small>{fmt(x.price)} mỗi quả ({Math.round((x.price / cropDef(x.crop).price) * 100)}% giá bán nhanh) · {x.seller}</small></span>
+                  <span className="grow"><b>{cropDef(x.crop).name} × {x.amount}</b><small>{fmt(x.price)} mỗi quả ({Math.round((x.price / cropDef(x.crop).price) * 100)}% giá gốc) · {x.seller}</small></span>
                   <button disabled={busy || s.gold < x.price * x.amount} aria-label={`Mua ${cropDef(x.crop).name} của ${x.seller}`} onClick={() => go(async () => {
                     const r = await social({ type: 'purchase', id: x.id });
                     if (r) { sfx('coin'); toast(`Đã mua ${r.amount} ${cropDef(r.crop).name}`, 'good'); }
@@ -150,7 +150,7 @@ export function Counter({ mine, go, busy }: { mine: Listing[]; go: (job: () => P
           <button disabled={busy} onClick={() => go(() => social({ type: 'list', crop: c.id, amount: n, price: p }))}>
             Bày bán, thu về 🪙 {fmt(Math.floor((n * p * MARKET.keep) / 100))}
           </button>
-          <small>Phí quầy 5%. Bán nhanh ngay bây giờ được 🪙 {fmt(n * c.price)}.</small>
+          <small>Phí quầy 5%. Bày cho khách mây ở Tiệm thì được khoảng 🪙 {fmt(n * c.price)}.</small>
         </>
       ) : !c && <small>Kho chưa có nông sản để bày.</small>}
     </div>
