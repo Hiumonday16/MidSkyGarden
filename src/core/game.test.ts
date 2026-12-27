@@ -74,6 +74,17 @@ describe('chậu trong vườn và tầng mây', () => {
     G.plantCrop(s, 4, 'carrot', T0);
     bad(G.removePot(s, 4));
   });
+  it('kéo chậu sang ô khác thì cây đi theo, ô có chậu thì đổi chỗ', () => {
+    const { s, ids } = withPots('clay', 'pine');
+    ok(G.placePot(s, 4, ids[0])); ok(G.placePot(s, 5, ids[1]));
+    G.plantCrop(s, 4, 'carrot', T0);
+    const plant = structuredClone(s.slots[4].plant);
+    ok(G.movePot(s, 4, 5));
+    expect([s.slots[4], s.slots[5]]).toEqual([{ pot: ids[1], plant: null }, { pot: ids[0], plant }]);
+    ok(G.movePot(s, 5, 6));
+    expect([s.slots[5], s.slots[6]]).toEqual([{ pot: null, plant: null }, { pot: ids[0], plant }]);
+    bad(G.movePot(s, 5, 6)); bad(G.movePot(s, 6, 6)); bad(G.movePot(s, 6, 99)); bad(G.movePot(s, -1, 6));
+  });
   it('mở tầng cần đủ cấp và Gold', () => {
     const s = G.newGame(T0);
     s.gold = TIERS[1].gold; bad(G.unlockTier(s));

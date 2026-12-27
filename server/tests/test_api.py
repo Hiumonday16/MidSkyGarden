@@ -51,6 +51,18 @@ def test_guest_keeps_garden(client):
     assert b['slots'][0]['plant']['crop'] == 'carrot'
 
 
+def test_move_pot_with_its_plant(client):
+    a = start(client)
+    act(client, type='plant', slots=[0], crop='carrot')
+    pots = [x['pot'] for x in a['slots']]
+    empty = pots.index(None)
+    s = act(client, type='move', **{'from': 0, 'to': 1}).json['state']['slots']  # đổi chỗ hai chậu
+    assert (s[0]['pot'], s[1]['pot']) == (pots[1], pots[0]) and s[0]['plant'] is None and s[1]['plant']['crop'] == 'carrot'
+    act(client, type='move', **{'from': 1, 'to': empty})  # sang ô trống
+    s = client.get('/api/state').json['state']['slots']
+    assert s[1] == {'pot': None, 'plant': None} and s[empty]['pot'] == pots[0] and s[empty]['plant']['crop'] == 'carrot'
+
+
 def test_privacy_page_is_public(client):
     r = client.get('/privacy')
     assert r.status_code == 200 and r.mimetype == 'text/html'

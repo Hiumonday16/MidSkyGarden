@@ -263,6 +263,14 @@ export function fillSlots(s: GameState): Result<{ placed: number }> {
   return placed ? { ok: true, placed } : fail('Không có ô trống hoặc chậu rảnh');
 }
 
+/** Đổi chỗ hai ô, chậu mang theo cây đang trồng. Ô đích trống thì chậu chuyển hẳn sang đó. */
+export function movePot(s: GameState, from: number, to: number): Result {
+  const a = s.slots[from], b = s.slots[to];
+  if (!a || !b) return fail('Ô chưa mở');
+  if (from === to || a.pot === null) return fail('Ô không có chậu');
+  [a.pot, a.plant, b.pot, b.plant] = [b.pot, b.plant, a.pot, a.plant];
+  return { ok: true };
+}
 export function removePot(s: GameState, slotIx: number): Result {
   const slot = s.slots[slotIx];
   if (!slot || slot.pot === null) return fail('Ô không có chậu');

@@ -5,7 +5,7 @@ import { useGame } from '../store';
 import { act, fmt, prizeText, useBusy } from './bits';
 import { thank } from './Today';
 
-const TASKS: Partial<Record<Metric, (n: string) => string>> = {
+export const TASKS: Partial<Record<Metric, (n: string) => string>> = {
   harvests: (n) => `Thu hoạch ${n} cây`, delivered: (n) => `Giao ${n} đơn hàng`, enhances: (n) => `Đập chậu ${n} lần`, served: (n) => `Đón ${n} khách ở Tiệm Mây`,
   fusions: (n) => `Ghép chậu ${n} lần`, tiers: (n) => `Mở ${n} tầng mây`, wishes: (n) => `Ước nguyện ${n} lần`, plays: (n) => `Hứng sao ${n} lượt có thưởng`,
   level: (n) => `Lên cấp ${n}`, helped: (n) => `Người làm vườn giúp ${n} việc`, album: (n) => `Sưu tầm ${n} mẫu chậu`, stars: (n) => `Đạt ${n} sao thành thạo`,

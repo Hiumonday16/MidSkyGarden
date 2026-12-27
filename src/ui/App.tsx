@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CROPS, HELP, JOURNEY, PLAY, SLOTS_PER_TIER, TIERS, cropDef, xpToNext } from '../core/config';
+import { CROPS, HELP, PLAY, SLOTS_PER_TIER, TIERS, cropDef, xpToNext } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { ONLINE, bus, store, useGame } from '../store';
@@ -9,6 +9,7 @@ import { CodeSheet } from './GiftCode';
 import { HelperSheet, shiftsDone } from './Helpers';
 import { JourneySheet } from './Journey';
 import { StarGame, StarSheet } from './StarGame';
+import { FastTag, Quests } from './Quests';
 import { PotsSheet } from './PotsSheet';
 import { ProfileSheet } from './Profile';
 import { Reveal } from './Reveal';
@@ -63,23 +64,6 @@ function unlockNote() {
   return c ? ` Mở khóa ${c.name} ${c.icon}` : t?.level === store.state.level ? ` Đủ cấp mở tầng ${store.state.tiers + 1}` : '';
 }
 
-function guide(s: G.GameState): string | null {
-  const st = s.stats;
-  const growing = s.slots.some((x) => x.plant);
-  if (!st.harvests && !growing) return 'Chạm vào một chậu để trồng cà rốt';
-  if (!st.harvests) return 'Bấm giọt nước trên cây để tưới cho mau chín, rồi chạm vào cây chín để thu hoạch';
-  if (!st.enhances) return 'Mở Chậu, đập một chậu lên +1 để tăng cơ hội thu gấp đôi';
-  if (!st.fusions) return 'Mở Chậu, ghép hai chậu Đất Nung giống nhau lên bậc Hiếm';
-  if (!st.sold && s.extra.shop.goods.length) return 'Khách mây đang tới mua. Tiền nằm ở Tiệm Mây, chờ một chút rồi thu';
-  if (!st.sold && !s.extra.shop.goods.length) return 'Mở Kho, chạm vào cà rốt rồi bày lên quầy để khách tới mua';
-  if (!st.delivered) return 'Gom đủ nông sản rồi mở Đơn hàng để giao, khách trả cao hơn bán ở quầy';
-  if (s.tiers < 2) return `Lên cấp ${TIERS[1].level} và gom ${fmt(TIERS[1].gold)} Gold để mở tầng 2`;
-  if (!s.extra.wish.n && wishReady()) return 'Bấm 💫 để ước nguyện, bạn có sẵn Kim Cương';
-  if (!s.extra.helpers.n && !s.extra.helpers.jobs.length) return 'Thỏ Mây muốn phụ vườn, bấm 🐰 để giao một tầng';
-  if (s.extra.shop.stands.every((x) => x === null) && G.fillable(s)) return 'Trưng một chậu dư ở Tiệm Mây, tiệm đẹp thì khách trả thêm';
-  return null;
-}
-
 /** Màn hình khi ghé thăm vườn khác. */
 function Visiting() {
   const g = store.visiting!;
@@ -120,6 +104,12 @@ function Garden() {
         if (isReady(ix)) void harvestSlots([ix]); else setSheet({ kind: 'slot', ix });
       }),
       bus.on('water', (ix) => void waterSlots([ix])),
+      bus.on('move', ({ from, to }) => {
+        const free = !pending.has(from) && !pending.has(to);
+        if (!free) return bus.emit('moved', undefined);
+        pending.add(from); pending.add(to);
+        void act({ type: 'move', from, to }).then((r) => { if (r) sfx('plant'); }).finally(() => { pending.delete(from); pending.delete(to); bus.emit('moved', undefined); });
+      }),
       bus.on('tier', () => setSheet({ kind: 'tier' })),
       bus.on('shop', () => setSheet({ kind: 'stall' })),
       bus.on('helper', (tier) => setSheet({ kind: 'helper', tier })),
@@ -145,7 +135,6 @@ function Garden() {
   const beat = round ? Math.floor(now / (20_000 * speed)) : 0;
   useEffect(() => { if (beat) void store.refresh(); }, [beat]);
   const crop = cropDef(lastCrop);
-  const hint = guide(s);
   const go = (n: Sheet) => setSheet((cur) => (cur?.kind === n.kind ? null : n));
 
   const plantAll = () => run(async () => { if (await act({ type: 'plant', slots: empty, crop: lastCrop })) sfx('plant'); });
@@ -168,11 +157,11 @@ function Garden() {
       {!sheet && <div className="side">
         <button aria-label="Ước nguyện" onClick={() => go({ kind: 'wish' })}><span aria-hidden>💫</span>{wishReady() && <i className="badge" aria-label="Đủ Kim Cương để ước">!</i>}</button>
         {s.stats.harvests > 0 && <button aria-label="Hứng sao" onClick={() => go({ kind: 'play' })}><span aria-hidden>⭐</span>{s.extra.today.plays < PLAY.perDay && <i className="badge" aria-label="Lượt có thưởng còn lại">{PLAY.perDay - s.extra.today.plays}</i>}</button>}
-        {s.stats.harvests > 0 && s.extra.journey < JOURNEY.length && <button aria-label="Hành trình" onClick={() => go({ kind: 'journey' })}><span aria-hidden>🗺️</span>{G.chapterReady(s) && <i className="badge" aria-label="Xong một chặng">!</i>}</button>}
         {s.tiers >= HELP.from && <button aria-label="Người làm vườn" onClick={() => go({ kind: 'helper', tier: s.extra.helpers.jobs.find((j) => j.done)?.tier ?? s.extra.helpers.jobs[0]?.tier ?? 0 })}><span aria-hidden>🐰</span>{shiftsDone() > 0 && <i className="badge" aria-label="Ca đã xong">{shiftsDone()}</i>}</button>}
         {ONLINE && <button aria-label="Mã quà tặng" onClick={() => go({ kind: 'code' })}><span aria-hidden>🎟️</span></button>}
       </div>}
-      {hint && !sheet && <p className="hint">{hint}</p>}
+      {!sheet && <Quests now={now} open={setSheet} />}
+      <FastTag />
 
       {!sheet && (
         <div className="quick">

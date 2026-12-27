@@ -303,7 +303,7 @@ input[type=checkbox] { width: 22px; min-height: 22px; height: 22px; padding: 0; 
 /* ---- Vòng quay ---- */
 .top .coin { font-size: 15px; padding: 5px 8px; }
 button.coin { border: 0; min-height: 34px; background: #e3e6fb; }
-.side { position: absolute; left: 8px; top: calc(max(10px, env(safe-area-inset-top)) + 128px); display: grid; gap: 7px; }
+.side { position: absolute; right: 8px; top: calc(max(10px, env(safe-area-inset-top)) + 128px); display: grid; gap: 7px; }
 #ui > .side { pointer-events: none; }
 .side button { pointer-events: auto; position: relative; width: 52px; height: 52px; padding: 0; border-radius: 50%; font-size: 26px; border: 3px solid #fff; background: #5b46a8; box-shadow: 0 3px 12px #3f335055; }
 .side button:hover:not(:disabled) { background: #6d57c0; }
@@ -428,3 +428,13 @@ button.coin { border: 0; min-height: 34px; background: #e3e6fb; }
 }
 .rates { width: 100%; max-width: 380px; border-collapse: collapse; font-size: 15px; } .rates th, .rates td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; } .rates :is(th, td):first-child { text-align: left; }
 .odds figure { text-align: center; }
+.quest-tab { position: absolute; left: 8px; top: calc(max(10px, env(safe-area-inset-top)) + 128px); width: 52px; height: 52px; padding: 0; border-radius: 50%; font-size: 25px; border: 3px solid #fff; background: var(--leaf); box-shadow: 0 3px 12px #3f335055; }
+.quest-tab:hover:not(:disabled) { background: var(--leaf-dark); } .quest-tab .badge { top: -6px; left: auto; right: -6px; }
+.quests { position: absolute; z-index: 2; left: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 90px); width: 264px; max-height: calc(100% - 210px); overflow-y: auto; padding: 8px 14px 14px; border-radius: 18px; background: #fffaf3f2; box-shadow: 0 3px 14px #3f335033; font-size: 14.5px; }
+.quests-head { display: flex; align-items: center; justify-content: space-between; } .quests-head button { border: 0; background: none; font-size: 24px; }
+.quests section { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); } .quests section:last-child { padding-bottom: 0; }
+.quests ul { display: grid; gap: 7px; } .quests .row { gap: 8px; align-items: baseline; } .quests .row b { font-size: 13.5px; white-space: nowrap; } .quests section > button { min-height: 40px; padding: 5px 12px; }
+.fast-tag { position: absolute; left: 8px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 2; padding: 3px 10px; border-radius: 10px; background: #a85a08; color: #fff; font-size: 13px; font-weight: 800; } #ui > .fast-tag { pointer-events: none; }
+.carrying #ui, .carrying #ui * { pointer-events: none !important; } .carrying :is(.quick, .side, .quests, .quest-tab, .hint) { opacity: .25; }
+@media (max-width: 520px) { .quest-tab { width: 46px; height: 46px; min-height: 46px; font-size: 22px; } .fast-tag { bottom: calc(68px + env(safe-area-inset-bottom)); font-size: 11.5px; padding: 1px 8px; } }
+.quests .meter { display: block; height: 7px; margin-top: 3px; border-radius: 4px; background: var(--line); overflow: hidden; }

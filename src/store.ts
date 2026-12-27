@@ -137,6 +137,8 @@ export interface Events {
   tier: undefined;                                // chạm vào tầng chưa mở
   water: number;                                  // chạm vào giọt nước trên cây
   watering: number[];                             // hoạt ảnh tưới các ô
+  move: { from: number; to: number };              // thả chậu đang kéo vào ô khác
+  moved: undefined;                               // đã đổi chỗ xong, hoặc bị từ chối
   fx: { slot: number; text: string; icon?: string; burst?: string }; // hiệu ứng nổi lên từ một ô
   shop: undefined;                                // chạm vào Tiệm Mây
   reveal: string;                                 // vừa có một mẫu chậu rất hiếm

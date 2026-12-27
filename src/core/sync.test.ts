@@ -53,7 +53,7 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
     const moves: (() => Action)[] = [
       () => ({ type: 'plant', slots: all, crop: one(C.CROPS).id }), () => ({ type: 'plant', slots: [slot()], crop: one(C.CROPS).id }),
       () => ({ type: 'harvest', slots: all }), () => ({ type: 'harvest', slots: [slot()] }),
-      () => ({ type: 'water', slots: [slot(), slot()] }), () => ({ type: 'place', slot: slot(), pot: pot() }), () => ({ type: 'take', slot: slot() }),
+      () => ({ type: 'water', slots: [slot(), slot()] }), () => ({ type: 'place', slot: slot(), pot: pot() }), () => ({ type: 'take', slot: slot() }), () => ({ type: 'move', from: slot(), to: slot() }), () => ({ type: 'move', from: slot(), to: slot() }),
       () => ({ type: 'tier' }), () => ({ type: 'stock', item: item(), amount: Math.floor(pick() * 12) - 3 }), () => ({ type: 'stockAll', keep: pick() < 0.7 }),
       () => ({ type: 'buy', def: one(C.POTS.slice(0, 6)).id, n: 1 + Math.floor(pick() * 3) }), () => ({ type: 'buy', def: one(C.POTS.slice(0, 5)).id, n: 1 }), () => ({ type: 'fill' }),
       () => ({ type: 'forge', pot: pot(), fodder: [pot(), pot(), pot()].slice(Math.floor(pick() * 3)) }), () => ({ type: 'forge', pot: pot(), fodder: [pot()] }),
@@ -85,7 +85,7 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
 
 /** Mọi loại hành động; thêm loại mới mà quên ghi ở đây thì TypeScript báo lỗi. */
 const KINDS: Record<Action['type'], 1> = {
-  plant: 1, harvest: 1, water: 1, place: 1, take: 1, tier: 1, stock: 1, stockAll: 1, wish: 1, fill: 1, buy: 1, lock: 1, enhance: 1, forge: 1, fuse: 1, recycle: 1, decor: 1, deliver: 1,
+  plant: 1, harvest: 1, water: 1, place: 1, take: 1, move: 1, tier: 1, stock: 1, stockAll: 1, wish: 1, fill: 1, buy: 1, lock: 1, enhance: 1, forge: 1, fuse: 1, recycle: 1, decor: 1, deliver: 1,
   discard: 1, claim: 1, rack: 1, checkin: 1, achieve: 1, gift: 1, stand: 1, shelf: 1, addStand: 1, greet: 1, gemPot: 1, gemCrop: 1, play: 1, chapter: 1, hire: 1, dismiss: 1, buyHelper: 1, look: 1,
 };
 

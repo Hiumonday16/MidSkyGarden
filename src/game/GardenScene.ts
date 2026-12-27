@@ -11,6 +11,7 @@ const TOP = 130;    // chừa chỗ cho thanh trên
 const HEAD = 100;   // tên tầng và cây trang trí, tính từ dưới mép kệ của tầng trên
 const BOTTOM = 170; // chừa chỗ cho thanh dưới và nút nhanh
 const TAP_SLOP = 8;
+const HOLD = 280; // nhấn giữ chừng này mili giây thì nhấc chậu lên
 /** Khoảng trên và dưới Tiệm Mây, chừa chỗ cho khách và các nút thu hoạch nhanh. */
 const SHOP_GAP = 100;
 /** Khách mây đứng chờ trước tiệm. */
@@ -63,7 +64,11 @@ export class GardenScene extends Phaser.Scene {
   private painted = 0;
   private cell = 0;
   private velocity = 0;
-  private drag: { y: number; scroll: number; moved: boolean; lastY: number; lastT: number } | null = null;
+  private drag: { y: number; scroll: number; moved: boolean; lastY: number; lastT: number; at: number; slot: number } | null = null;
+  /** Chậu đang được kéo: ô xuất phát, độ lệch so với ngón tay, ô sắp thả vào. */
+  private carry: { ix: number; dx: number; dy: number; to: number; moved: boolean } | null = null;
+  private swapping: number[] = [];
+  private target!: Phaser.GameObjects.Graphics;
   private glide: Phaser.Tweens.Tween | null = null;
   private off: (() => void)[] = [];
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -81,11 +86,16 @@ export class GardenScene extends Phaser.Scene {
       this.glide?.stop();
       this.velocity = 0;
       const y = p.y / dpr;
-      this.drag = { y, scroll: this.cameras.main.scrollY, moved: false, lastY: y, lastT: p.time };
+      const w = this.world(p), h = this.hit(w.x, w.y);
+      const slot = typeof h === 'number' && !store.visiting && !this.swapping.length && !this.onDrop(h, w.x, w.y) && !this.onGift(p.x / dpr, y) && store.shown.slots[h]?.pot != null ? h : -1;
+      this.drag = { y, scroll: this.cameras.main.scrollY, moved: false, lastY: y, lastT: p.time, at: this.time.now, slot };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const y = p.y / dpr;
+      if (this.carry) { this.carry.moved ||= Math.hypot(p.x - p.downX, p.y - p.downY) > TAP_SLOP * dpr; return; }
       if (this.drag) {
+        // chuột đã có nút lăn để cuộn, nên kéo từ chậu là nhấc chậu luôn, không cần chờ
+        if (!p.wasTouch && this.drag.slot >= 0 && Math.hypot(p.x - p.downX, p.y - p.downY) > TAP_SLOP * dpr) return this.lift(this.drag.slot, p, true);
         if (Math.abs(y - this.drag.y) > TAP_SLOP) this.drag.moved = true;
         if (!this.drag.moved) return;
         this.scrollTo(this.drag.scroll + this.drag.y - y);
@@ -98,6 +108,7 @@ export class GardenScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (this.carry && this.release()) return;
       const d = this.drag;
       this.drag = null;
       if (!d || d.moved) return;
@@ -111,7 +122,12 @@ export class GardenScene extends Phaser.Scene {
       else if (typeof h === 'object' && h) bus.emit('helper', h.helper);
       else if (h !== null) bus.emit('slot', h);
     });
-    this.input.on('pointerupoutside', () => { this.drag = null; });
+    this.input.on('pointerupoutside', () => { this.drag = null; this.putBack(); });
+    const cancel = () => { this.drag = null; this.putBack(); }; // có cuộc gọi tới, chuyển ứng dụng: chậu về chỗ cũ
+    this.input.on('gameout', () => { if (this.carry && !this.input.activePointer.isDown) cancel(); });
+    addEventListener('blur', cancel);
+    addEventListener('touchcancel', cancel);
+    this.off.push(() => { removeEventListener('blur', cancel); removeEventListener('touchcancel', cancel); });
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
       this.glide?.stop();
       this.velocity = 0;
@@ -121,6 +137,7 @@ export class GardenScene extends Phaser.Scene {
     this.off.push(
       bus.on('fx', (fx) => this.effect(fx)),
       bus.on('watering', (slots) => slots.forEach((ix, n) => this.time.delayedCall(n * 70, () => this.pour(ix)))),
+      bus.on('moved', () => this.settle()),
       bus.on('toShop', () => this.glideTo(this.maxScroll)),
       bus.on('toTier', (t) => { if (store.shown.decor.join() !== this.builtDecor) this.rebuild(); this.goTo(t); }), // vẽ lại trước vì vẽ lại sẽ dừng cuộn
     );
@@ -167,6 +184,78 @@ export class GardenScene extends Phaser.Scene {
     return null;
   }
 
+  // ---- Kéo chậu sang ô khác ----
+  private lift(ix: number, p: Phaser.Input.Pointer, moved: boolean) {
+    const v = this.slots[ix], { x, y } = this.world(p);
+    this.carry = { ix, dx: v.x - x, dy: v.y - y - 14, to: ix, moved };
+    this.drag = null;
+    this.velocity = 0;
+    this.children.bringToTop(this.target);
+    this.children.bringToTop(v.box);
+    v.box.setAlpha(0.94);
+    if (!this.calm) this.tweens.add({ targets: v.box, scale: 1.12, duration: 120, ease: 'Back.Out' }); else v.box.setScale(1.12);
+    document.body.classList.add('carrying'); // các nút không chặn đường kéo
+    this.input.setDefaultCursor('grabbing');
+    navigator.vibrate?.(12);
+  }
+  /** Mỗi khung hình: chậu bám ngón tay, tới gần mép thì vườn tự cuộn, ô sắp thả vào sáng lên. */
+  private drift(delta: number) {
+    const c = this.carry!, p = this.input.activePointer, sy = p.y / dpr, v = this.slots[c.ix];
+    if (c.moved) {
+      const pull = sy < 130 ? (sy - 130) / 130 : sy > this.viewH - 130 ? (sy - this.viewH + 130) / 130 : 0;
+      if (pull) this.scrollTo(this.cameras.main.scrollY + Phaser.Math.Clamp(pull, -1, 1) * 0.9 * delta);
+    }
+    const { x, y } = this.world(p);
+    v.box.setPosition(x + c.dx, y + c.dy);
+    const h = this.slots.findIndex((s) => Math.abs(x - s.x) < s.w / 2 && y > s.y - s.h && y < s.y + 30);
+    c.to = h < 0 ? c.ix : h;
+    this.target.clear();
+    this.slots.forEach((s, i) => { if (i !== c.ix) s.box.setAlpha(i === c.to ? 0.6 : 1); });
+    const t = this.slots[c.to];
+    this.target.fillStyle(0xffffff, 0.3).lineStyle(3, 0xffe27a, 1).fillRoundedRect(t.x - t.w / 2 + 3, t.y - t.w * 0.98, t.w - 6, t.w * 1.06, 16).strokeRoundedRect(t.x - t.w / 2 + 3, t.y - t.w * 0.98, t.w - 6, t.w * 1.06, 16);
+  }
+  private drop() {
+    this.carry = null;
+    this.target.clear();
+    this.slots.forEach((s) => s.box.setAlpha(1));
+    document.body.classList.remove('carrying');
+    this.input.setDefaultCursor('default');
+  }
+  /** Buông tay. Trả về false nếu chỉ là một lần chạm hơi lâu. */
+  private release() {
+    this.drift(0); // vung tay nhanh thì chưa kịp qua khung hình nào, tính lại ô đích
+    const c = this.carry!, a = this.slots[c.ix], b = this.slots[c.to];
+    if (!c.moved) { this.putBack(); bus.emit('slot', c.ix); return true; }
+    if (c.to === c.ix) { this.putBack(); return true; }
+    this.drop();
+    this.swapping = [c.ix, c.to];
+    const fly = { scale: 1, duration: this.calm ? 1 : 150, ease: 'Quad.Out' };
+    this.tweens.killTweensOf(a.box);
+    this.tweens.add({ targets: a.box, x: b.x, y: b.y, ...fly });
+    this.tweens.add({ targets: b.box, x: a.x, y: a.y, ...fly });
+    bus.emit('move', { from: c.ix, to: c.to });
+    return true;
+  }
+  private putBack() {
+    if (!this.carry) return;
+    const v = this.slots[this.carry.ix];
+    this.drop();
+    this.tweens.killTweensOf(v.box);
+    this.tweens.add({ targets: v.box, x: v.x, y: v.y, scale: 1, duration: this.calm ? 1 : 180, ease: 'Quad.Out' });
+  }
+  /** Vườn đã đổi: hai ô về đúng chỗ, mỗi ô tự vẽ chậu mới của mình. */
+  private settle() {
+    for (const ix of this.swapping) {
+      const v = this.slots[ix];
+      if (!v) continue;
+      this.tweens.killTweensOf(v.box);
+      v.box.setPosition(v.x, v.y).setScale(1);
+      v.key = '';
+      if (!this.calm) this.tweens.add({ targets: v.box, scaleY: 0.93, scaleX: 1.05, duration: 80, yoyo: true });
+    }
+    this.swapping = [];
+  }
+
   private rebuild() {
     const fromBottom = this.maxScroll - this.cameras.main.scrollY;
     this.build();
@@ -182,6 +271,8 @@ export class GardenScene extends Phaser.Scene {
 
   private build() {
     this.tweens.killAll();
+    if (this.carry) { this.carry = null; document.body.classList.remove('carrying'); }
+    this.swapping = [];
     this.children.removeAll(true);
     this.shop = this.gift = null;
     this.sold = { n: -1, till: 0 };
@@ -260,6 +351,7 @@ export class GardenScene extends Phaser.Scene {
         }
       }
     }
+    this.target = this.add.graphics();
     this.addShop(W / 2, this.worldH - BOTTOM - SHOP_H - SHOP_GAP + 28, Math.min(W - 16, 620));
     this.addGift(W);
     this.paintSky();
@@ -495,6 +587,8 @@ export class GardenScene extends Phaser.Scene {
     if (time - this.painted > 250) { this.painted = time; this.paintShop(); }
     this.paintGift(time);
     this.paintHelpers(time);
+    if (this.drag && !this.drag.moved && this.drag.slot >= 0 && this.time.now - this.drag.at > HOLD) this.lift(this.drag.slot, this.input.activePointer, false);
+    if (this.carry) this.drift(delta);
     if (!this.drag && Math.abs(this.velocity) > 0.02) {
       this.scrollTo(this.cameras.main.scrollY + this.velocity * delta);
       this.velocity *= Math.pow(0.95, delta / 16);
@@ -506,7 +600,7 @@ export class GardenScene extends Phaser.Scene {
 
     const s = store.shown, now = store.now(), y0 = this.cameras.main.scrollY - 60, y1 = y0 + this.viewH + 260;
     this.slots.forEach((v, i) => {
-      const near = v.y > y0 && v.y < y1; // tầng ngoài màn hình thì khỏi vẽ
+      const near = (v.y > y0 && v.y < y1) || this.carry?.ix === i; // tầng ngoài màn hình thì khỏi vẽ
       v.box.setVisible(near);
       if (!near) return;
       const slot = s.slots[i];

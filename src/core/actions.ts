@@ -10,6 +10,7 @@ export type Action =
   | { type: 'water'; slots: number[] }
   | { type: 'place'; slot: number; pot: number }
   | { type: 'take'; slot: number }
+  | { type: 'move'; from: number; to: number }
   | { type: 'tier' }
   | { type: 'stock'; item: string; amount: number }
   | { type: 'stockAll'; keep: boolean }
@@ -45,7 +46,7 @@ export type Action =
 export interface Harvested { slot: number; crop: string; amount: number; dust: number; mutant: string | null }
 export interface Results {
   plant: { planted: number }; harvest: { items: Harvested[]; levelUps: number };
-  water: { watered: number[] }; place: object; take: object; tier: object; lock: object;
+  water: { watered: number[] }; place: object; take: object; move: object; tier: object; lock: object;
   stock: object; stockAll: { stocked: number }; wish: { pots: Pot[]; isNew: boolean[] };
   buy: { pot: Pot }; recycle: { dust: number };
   enhance: { success: boolean; plus: number }; forge: { success: boolean; plus: number }; fill: { placed: number };
@@ -86,6 +87,7 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     }
     case 'place': return G.placePot(s, a.slot, a.pot);
     case 'take': return G.removePot(s, a.slot);
+    case 'move': return G.movePot(s, a.from, a.to);
     case 'tier': return G.unlockTier(s);
     case 'stock': return G.stock(s, a.item, a.amount, now);
     case 'stockAll': return G.stockAll(s, a.keep, now);

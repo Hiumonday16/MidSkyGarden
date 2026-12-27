@@ -9,6 +9,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+from sqlalchemy.orm import object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .models import Decor, Found, Order, Player, Pot, Slot, Stack
@@ -334,6 +335,25 @@ def take(p, a, now, rng, speed):
     if slot.crop:
         raise Refused('Thu hoạch cây trước khi cất chậu')
     slot.pot = None
+    return {}
+
+
+def move(p, a, now, rng, speed):
+    """Đổi chỗ hai ô, chậu mang theo cây đang trồng."""
+    x, y = slot_at(p, a['from']), slot_at(p, a['to'])
+    if x is None or y is None:
+        raise Refused('Ô chưa mở')
+    if x is y or x.pot is None:
+        raise Refused('Ô không có chậu')
+    keys = ('pot', 'crop', 'planted_ms', 'ready_ms', 'watered')
+    old, new = [getattr(x, k) for k in keys], [getattr(y, k) for k in keys]
+    if new[0] and (db := object_session(x)):  # một chậu không được nằm ở hai ô, nên nhấc cả hai ra trước rồi mới đặt lại
+        for slot in (x, y):
+            slot.pot = slot.crop = slot.planted_ms = slot.ready_ms = None
+        db.flush()
+    for k, u, v in zip(keys, new, old):
+        setattr(x, k, u)
+        setattr(y, k, v)
     return {}
 
 
@@ -1111,6 +1131,7 @@ ACTIONS = {
     'water': (water, {'slots': _slots}),
     'place': (place, {'slot': _int, 'pot': _int}),
     'take': (take, {'slot': _int}),
+    'move': (move, {'from': _int, 'to': _int}),
     'tier': (tier, {}),
     'stock': (stock, {'item': is_item, 'amount': _int}),
     'stockAll': (stock_all, {'keep': lambda v: type(v) is bool}),

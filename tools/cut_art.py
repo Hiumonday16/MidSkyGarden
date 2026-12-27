@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 POTS = 'Chậu gốc - 12 mẫu.png'
 FLOWERS = 'Cute Cartoon Garden Growth Sprite Sheet.png'
 WORLD = 'fa9bfebc-c0a0-435a-8ee8-876e12fe1721.png'
-VINE = 'Gemini_Generated_Image_7e1194f980c9b4f6.png'
+VINE = 'Dây leo.png'
 # Chậu theo cấp +0…+16, nền đen: đặt tên file là "<Tên chậu> 1-16" thì tự được nhận, tên chậu lấy từ config.ts
 POT_NAMES = {name: id for id, name in re.findall(r"id: '(\w+)', name: '([^']+)', rarity:", (ROOT / 'src/core/config.ts').read_text(encoding='utf8'))}
 LEVELS = dict(sorted((POT_NAMES[unicodedata.normalize('NFC', f.stem).removesuffix(' 1-16')], f.name) for f in (ROOT / 'image').glob('* 1-16.*')))
