@@ -10,10 +10,11 @@ export type SocialAction =
   | { type: 'collect' }
   | { type: 'swap'; pot: number }
   | { type: 'befriend' | 'unfriend' | 'block' | 'unblock' | 'report' | 'heart'; name: string }
-  | { type: 'thanks' }
+  | { type: 'thanks' | 'aidSeen' }
+  | { type: 'aid'; name: string; slot: number; how: 'water' | 'feed' }
   | { type: 'redeem'; code: string };
 
-interface Results { purchase: { crop: string; amount: number }; collect: { gold: number }; swap: { pot: Pot; isNew: boolean }; heart: { gold: number }; thanks: { hearts: number; gold: number }; redeem: { gold: number; gems: number; pots: Pot[] } }
+interface Results { aid: { xp: number; levelUps: number }; purchase: { crop: string; amount: number }; collect: { gold: number }; swap: { pot: Pot; isNew: boolean }; heart: { gold: number }; thanks: { hearts: number; gold: number }; redeem: { gold: number; gems: number; pots: Pot[] } }
 export type SocialResult<A extends SocialAction> = Result<A['type'] extends keyof Results ? Results[A['type']] : object>;
 
 /** Giá bày ở Sạp Mây so với giá gốc, và phần người bán nhận được (phần trăm). */
@@ -25,8 +26,8 @@ export interface News { sales: number; requests: number; hearts: number }
 export interface Listing { id: number; crop: string; amount: number; price: number; status: 'open' | 'sold'; seller: string | null }
 export interface Ranked { name: string; me: boolean; level: number; tiers: number; wealth: number; pot: string | null; plus: number; code: string | null; hearts: number; avatar: string }
 export interface Board { mine: number | null; top: Ranked[] }
-export type BoardKind = 'level' | 'wealth' | 'pot' | 'hearts';
-export interface Neighbor { name: string; level: number; tiers: number; seen?: number }
+export type BoardKind = 'level' | 'wealth' | 'pot' | 'hearts' | 'garden';
+export interface Neighbor { name: string; level: number; tiers: number; seen?: number; /** Chậu +16 vừa đập được. */ feat?: string | null }
 export interface Friends { friends: Neighbor[]; sent: Neighbor[]; incoming: Neighbor[]; blocked: Neighbor[] }
 /** Hồ sơ rút gọn của người khác. */
 export interface Profile {

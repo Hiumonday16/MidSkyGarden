@@ -83,6 +83,7 @@ class Pot(db.Model):
     plus: Mapped[int] = mapped_column(default=0)
     fails: Mapped[int] = mapped_column(default=0)
     locked: Mapped[bool] = mapped_column(default=False)
+    trait: Mapped[str | None] = mapped_column(String(16))  # thuộc tính chọn từ +14
     created_at: Mapped[Time] = mapped_column(server_default=func.now())
     consumed_at: Mapped[Time | None]
 
@@ -101,6 +102,9 @@ class Slot(db.Model):
     planted_ms: Mapped[int | None] = mapped_column(BigInteger)
     ready_ms: Mapped[int | None] = mapped_column(BigInteger)
     watered: Mapped[bool] = mapped_column(default=False)
+    boosted: Mapped[bool] = mapped_column(default=False, server_default='false')  # đã dùng một món tăng tốc
+    helped: Mapped[bool] = mapped_column(default=False, server_default='false')  # đã được một người bạn giúp
+    rest_ms: Mapped[int | None] = mapped_column(BigInteger)  # đất nghỉ tới lúc này sau khi đào cây
     pot: Mapped['Pot | None'] = relationship()
 
 

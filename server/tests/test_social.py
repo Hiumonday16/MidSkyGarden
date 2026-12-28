@@ -232,7 +232,7 @@ def test_public_garden_shows_only_the_garden(app, client):
     v = r.json['state']
     assert v['slots'][0]['plant']['crop'] == 'carrot' and v['slots'][0]['pot'] == s['pots'][0]['id']
     assert v['gold'] == v['dust'] == 0 and v['produce'] == {} and len(v['pots']) == 4  # chậu trong kho không lộ
-    assert set(r.json) == {'state', 'name', 'value', 'offers', 'hearts', 'heart'} and v['extra']['rack'] == [] and 'Set-Cookie' not in r.headers
+    assert set(r.json) == {'state', 'name', 'value', 'offers', 'hearts', 'heart', 'friend'} and v['extra']['rack'] == [] and 'Set-Cookie' not in r.headers
     act(client, type='share', on=False)
     assert app.test_client().get(f'/api/garden?code={code}').status_code == 404
     assert app.test_client().get('/api/garden').status_code == 404
@@ -325,3 +325,30 @@ def test_delete_account_removes_everything(app):
     assert say(b, type='collect')['ok']  # tiền bán cho người đã xóa vẫn nhận được
     assert b.get('/api/friends').json['friends'] == [] and b.get('/api/state').status_code == 200
     assert_ledger(app, bid)
+
+
+def test_help_a_friend(app, client):
+    """Tưới và bón giúp bạn bè: mỗi cây một người, đúng giới hạn, chỉ bạn bè, không có Gold."""
+    (a, an, _), (b, bn, _), (c, cn, _) = member(app), member(app), member(app)
+    say(b, type='plant', slots=[0, 1, 2, 3], crop='carrot')
+    assert not say(a, type='aid', name=bn, slot=0, how='water')['ok']  # chưa là bạn
+    for x, y in ((a, bn), (b, an), (c, bn), (b, cn)):
+        say(x, type='befriend', name=y)
+    gold = a.get('/api/state').json['state']['gold']
+    before = b.get('/api/state').json['state']['slots'][0]['plant']
+    assert say(a, type='aid', name=bn, slot=0, how='water')['xp'] == 2
+    after = b.get('/api/state').json['state']
+    assert after['slots'][0]['plant']['helped'] and after['slots'][0]['plant']['watered']
+    assert before['watered'] or after['slots'][0]['plant']['readyAt'] < before['readyAt']
+    assert after['extra']['aid']['by'] == {an: {'water': 1, 'feed': 0}}
+    assert not say(c, type='aid', name=bn, slot=0, how='water')['ok']  # cây đã có người giúp
+    assert not say(a, type='aid', name=bn, slot=1, how='feed')['ok']  # chưa có phân
+    assert not say(a, type='aid', name=bn, slot=9, how='water')['ok']
+    assert say(a, type='aid', name=bn, slot=1, how='water')['ok'] and say(a, type='aid', name=bn, slot=2, how='water')['ok']
+    assert 'một vườn' in say(a, type='aid', name=bn, slot=3, how='water')['error']
+    s = a.get('/api/state').json['state']
+    assert s['gold'] == gold and s['extra']['ties'] == {bn: 3} and s['extra']['today']['helps'] == {bn: 3}
+    assert say(b, type='aidSeen')['ok'] and not say(b, type='aidSeen')['ok']
+    assert b.get('/api/state').json['state']['extra']['ties'] == {an: 1}
+    shown = a.get(f'/api/garden?name={bn}').json
+    assert shown['friend'] and shown['state']['extra']['aid']['by'] == {} and shown['state']['extra']['ties'] == {}

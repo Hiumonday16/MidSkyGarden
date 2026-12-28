@@ -4,9 +4,10 @@ Game nông trại 2D trên web: trồng cây trong chậu, giao đơn hàng, đ�
 
 Chơi tại https://midskygarden.onrender.com (server miễn phí, lần mở đầu có thể chờ khoảng một phút).
 
-- 30 loại cây, 100 tầng mây, mỗi tầng 8 ô. Cây có thể đột biến thành bản Vàng hoặc Cầu Vồng, trồng nhiều thì lên sao.
-- 25 mẫu chậu, 5 độ hiếm, 16 cấp. Nâng cấp bằng Gold và Bụi Mây, hoặc bằng phôi. Mỗi ngày có 3 chậu mới ở quầy.
+- 52 loại cây, nhiều cây Việt Nam, 100 tầng mây, mỗi tầng 8 ô. Cây có thể đột biến thành bản Vàng hoặc Cầu Vồng, trồng nhiều thì lên sao.
+- 52 mẫu chậu lấy cảm hứng từ gốm, làng nghề và cảnh đẹp Việt Nam, 5 độ hiếm, 16 cấp. Nâng cấp bằng Gold và Bụi Mây, hoặc bằng phôi. Mỗi ngày có 3 chậu mới ở quầy.
 - Tiệm Mây ở tầng 0: trưng chậu và hoa, đón khách mây, bày bán, nhận tim từ người ghé thăm.
+- Bốn mùa, nắng mưa, ngày đêm, trang trí và điểm Xanh mát; thăm vườn bạn để tưới và bón phân giúp.
 - Điểm danh, ba nhiệm vụ đổi mỗi ngày, sự kiện ngắn hai giờ một lần, 11 thành tích và danh hiệu.
 - Đăng nhập Google để giữ vườn trên mọi máy; bảng xếp hạng, chợ, đổi chậu mù, bạn bè, trang cá nhân, link vườn công khai.
 
@@ -20,7 +21,7 @@ Game có hai bản dùng chung giao diện:
 ```
 npm install
 npm run server:setup   # một lần: tạo môi trường Python, có sẵn PostgreSQL, không cần Docker
-npm run server         # API ở http://localhost:5000, thời gian nhanh x10
+npm run server         # API ở http://localhost:5000; vườn thử có sẵn đồ ở /thu
 npm run dev:online     # bản online ở http://localhost:5173 (cần server đang chạy)
 npm run dev            # bản offline ở http://localhost:5173
 ```
@@ -48,7 +49,7 @@ Luật chơi có hai bản: TypeScript (offline, mô phỏng) và Python (server
 | `src/core/sim.ts` | Người chơi ảo để đo Gold, Bụi Mây và tiến độ |
 | `src/store.ts`, `remote.ts` | Trạng thái, gọi server, cầu nối Phaser và React |
 | `src/game/`, `src/ui/` | Khu vườn (Phaser 4) và các bảng (React) |
-| `src/assets/atlas.webp` | Toàn bộ hình của game trong một file, do `tools/cut_art.py` cắt từ hình gốc trong `image/` (không nằm trong git). Bộ hình theo cấp đặt tên `<Tên chậu> 1-16`; `tools/cut_refs.py` cắt hình gốc của các chậu còn thiếu bộ này |
+| `src/assets/atlas.webp` | Toàn bộ hình của game trong một file, do `tools/cut_art.py` cắt từ hình gốc trong `image/` (không nằm trong git). Bộ hình theo cấp nằm ở `image/Final 0-16/<Tên chậu> Final`; `tools/make_frames.py` tạo khung cho chậu chưa có bộ này |
 | `server/app/rules.py` | Luật chơi chạy thật trên server |
 | `server/app/social.py` | Phần nhiều người chơi: tên, chợ, đổi chậu mù, bạn bè, tim, hồ sơ, xếp hạng, xem vườn, xóa tài khoản |
 | `src/sound.ts` | Nhạc nền và hiệu ứng âm thanh, tạo bằng Web Audio |

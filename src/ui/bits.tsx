@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Action } from '../core/actions';
-import { POWERS, RARITIES, cropDef, potDef, type Rarity } from '../core/config';
-import { isPlaced, itemCrop, mutantOf, type Pot } from '../core/game';
+import { GROUPS, KNACKS, POWERS, RARITIES, SEASONS, TRAITS, cropDef, potDef, type Bag, type BagId, type Rarity } from '../core/config';
+import { isPlaced, itemCrop, knackOn, mutantOf, traitPct, type Pot } from '../core/game';
 import type { SocialAction, SocialResult } from '../core/social';
 import { artUrl, potUrl } from '../game/art';
 import { bus, store } from '../store';
@@ -21,6 +21,7 @@ export function duration(gameMs: number) {
   if (sec < 60) return `${sec} giây`;
   if (sec < 3600) return sec % 60 ? `${Math.floor(sec / 60)} phút ${sec % 60} giây` : `${sec / 60} phút`;
   const m = Math.round(sec / 60);
+  if (m >= 2 * 1440) return `${Math.floor(m / 1440)} ngày${Math.floor((m % 1440) / 60) ? ` ${Math.floor((m % 1440) / 60)} giờ` : ''}`;
   return m % 60 ? `${Math.floor(m / 60)} giờ ${m % 60} phút` : `${m / 60} giờ`;
 }
 
@@ -31,7 +32,17 @@ export function useNow(ms: number) {
 }
 
 export const itemName = (item: string) => { const m = mutantOf(item); return cropDef(itemCrop(item)).name + (m ? ` ${m.name}` : ''); };
-export const prizeText = ({ gold = 0, dust = 0, gems = 0, xp = 0 }: { gold?: number; dust?: number; gems?: number; xp?: number }) => [gold && `🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, gems && `💎 ${gems}`, xp && `${fmt(xp)} XP`].filter(Boolean).join(' · ');
+/** Vật phẩm trong túi: tên, hình và công dụng. */
+export const ITEMS: Record<BagId, { name: string; text: string }> = {
+  compost: { name: 'Phân hữu cơ', text: 'Giảm 15% giờ của một cây.' }, silt: { name: 'Nước phù sa', text: 'Giảm ngay 30 phút của một cây.' },
+  sundial: { name: 'Đồng hồ nắng', text: 'Giảm 25% giờ còn lại của mọi cây trong một tầng.' },
+  goldTicket: { name: 'Vé ước vàng', text: 'Ước một lần ở vòng Gold.' }, gemTicket: { name: 'Vé ước tím', text: 'Ước một lần ở vòng Kim Cương.' },
+};
+export const bagText = (bag: Bag = {}) => (Object.keys(bag) as BagId[]).filter((k) => bag[k]).map((k) => `${bag[k]} ${ITEMS[k].name}`).join(' · ');
+export const prizeText = ({ gold = 0, dust = 0, gems = 0, xp = 0, bag }: { gold?: number; dust?: number; gems?: number; xp?: number; bag?: Bag }) => [gold && `🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, gems && `💎 ${gems}`, xp && `${fmt(xp)} XP`, bagText(bag)].filter(Boolean).join(' · ');
+/** Khách mây của một đơn hàng. */
+const GUEST_NAMES = ['Thỏ Mây', 'Gấu Nâu', 'Cáo Nhỏ', 'Mèo Lười', 'Ếch Xanh', 'Trâu Con', 'Cú Đêm', 'Sóc Nâu'];
+export const guestOf = (o: { id: number }) => { const i = (o.id * 5) % GUEST_NAMES.length; return { art: `guest-${i}`, name: GUEST_NAMES[i] }; };
 
 /** Lần đầu có một mẫu Huyền Thoại trở lên thì mở màn riêng. */
 function celebrate(r: object, known: string[]) {
@@ -90,7 +101,7 @@ export function rarityPerks(rarity: Rarity) {
   const r = RARITIES[rarity];
   return [
     r.bonus > 0 && `🌾 ${pct(r.bonus)} cơ hội thu gấp đôi`, r.fast > 0 && `⏱️ Cây chín nhanh hơn ${r.fast}%`,
-    r.dust > 0 && `✨ Cơ hội Bụi Mây tăng ${r.dust}%`, r.luck > 100 && `🌈 Dễ ra đột biến gấp ${(r.luck / 100).toLocaleString('vi-VN')} lần`,
+    r.fit > 0 && `🪴 Trồng đúng nhóm cây thì nhanh thêm ${r.fit}%`, r.dust > 0 && `✨ Cơ hội Bụi Mây tăng ${r.dust}%`, r.luck > 100 && `🌈 Dễ ra đột biến gấp ${(r.luck / 100).toLocaleString('vi-VN')} lần`,
   ].filter((x) => x !== false);
 }
 export const Perks = ({ rarity }: { rarity: Rarity }) => {
@@ -103,6 +114,19 @@ export function Power({ def }: { def: string }) {
   return power ? <p className="power"><b>Phép riêng: {POWERS[power].name}</b>{POWERS[power].text}</p> : null;
 }
 
+/** Nhóm cây hợp với chậu và đặc tính riêng, kèm lúc nào có tác dụng. */
+export function Nature({ def, crop = null }: { def: string; crop?: string | null }) {
+  const { group, knack, season, rarity } = potDef(def), k = knack && KNACKS[knack], on = !!k && knackOn(def, crop, store.now());
+  return (
+    <ul className="nature">
+      <li>{rarity === 4 || !group ? '🌟 Hợp mọi nhóm cây' : `${GROUPS[group].icon} Hợp nhóm ${GROUPS[group].name}`}</li>
+      {k && <li className={on ? 'on' : ''}>{k.icon} {knack === 'season' ? `Mùa ${SEASONS[season!].name}` : k.when}: {k.text}{on && knack !== 'near' && <b> · Đang có tác dụng</b>}</li>}
+    </ul>
+  );
+}
+/** Thuộc tính đã chọn của chậu +14 trở lên. */
+export const traitText = (p: Pot) => (p.trait ? `${TRAITS[p.trait].icon} ${TRAITS[p.trait].name}: ${traitPct(p, p.trait)}% ${TRAITS[p.trait].text}` : '');
+
 export function PotCard({ pot, count = 1, note, selected, disabled, onClick }: { pot: Pot; count?: number; note?: string; selected?: boolean; disabled?: boolean; onClick: () => void }) {
   const d = potDef(pot.def);
   const placed = isPlaced(store.state, pot.id);
@@ -110,7 +134,8 @@ export function PotCard({ pot, count = 1, note, selected, disabled, onClick }: {
     <button className="pot-card" aria-pressed={!!selected} disabled={disabled} onClick={onClick}
       style={{ '--rarity': RARITIES[d.rarity].color } as React.CSSProperties}>
       <PotImg def={pot.def} plus={pot.plus} />
-      <span className="pot-name">{d.name}{pot.plus > 0 && ` +${pot.plus}`}</span>
+      <span className={`pot-name ${pot.plus >= 16 ? 'seven' : ''}`}>{d.name}{pot.plus > 0 && ` +${pot.plus}`}</span>
+      {d.knack && knackOn(pot.def, null, store.now()) && d.knack !== 'near' && <i className="knack" title="Đặc tính đang có tác dụng">{KNACKS[d.knack].icon}</i>}
       {count > 1 && <b className="plus">×{count}</b>}
       <small>{note ?? (placed ? (store.state.extra.shop.stands.includes(pot.id) ? 'Ở Tiệm Mây' : 'Trong vườn') : pot.locked ? '🔒 Đã khóa' : RARITIES[d.rarity].name)}</small>
     </button>

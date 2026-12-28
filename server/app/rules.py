@@ -29,6 +29,15 @@ O = B['orders']
 F = B['forge']
 HELPERS = {h['id']: h for h in B['helpers']}
 HELP = B['help']
+W = B['weather']
+G = B['green']
+BOOSTS = B['boosts']
+PALS = B['pals']
+TRAITS = B['traits']
+GROUND = {g['id']: g for g in B['ground']}
+STYLES = {x['id']: x for x in B['styles']}
+STYLE_SLOTS = {x['slot'] for x in B['styles']}
+MIN, HOUR, DAY = 60_000, 3_600_000, 86_400_000
 SPECIAL = O['count']  # vị trí của đơn đặc biệt
 
 
@@ -120,7 +129,7 @@ def amount_of(p: Player, item: str) -> int:
 
 
 def enhance_rate(pot: Pot) -> float:
-    return min(1, B['enhance'][pot.plus]['rate'] * (1 + pot.fails * B['pityStep']))
+    return 1 if pot.fails >= B['fire'] else B['enhance'][pot.plus]['rate']
 
 
 def xp_to_next(level: int) -> int:
@@ -158,7 +167,7 @@ def with_defaults(saved: dict | None) -> dict:
     """Bản sao cụm `extra`, thêm các trường mới mà vườn cũ chưa có."""
     out = copy.deepcopy(B['newExtra'])
     for k, v in copy.deepcopy(saved or {}).items():
-        out[k] = {**out[k], **v} if k in ('today', 'shop', 'checkin', 'look', 'wish', 'helpers') else v
+        out[k] = {**out[k], **v} if k in ('today', 'shop', 'checkin', 'look', 'wish', 'helpers', 'bag', 'week', 'ground', 'aid') else v
     return out
 
 
@@ -171,7 +180,7 @@ def new_player() -> Player:
     for d in starters + B['startSpares']:
         add_pot(p, d)
     for i in range(B['slotsPerTier']):
-        p.slots.append(Slot(ix=i, pot=p.pots[i] if i < len(starters) else None, watered=False))
+        p.slots.append(Slot(ix=i, pot=p.pots[i] if i < len(starters) else None, watered=False, boosted=False, helped=False))
     return p
 
 
@@ -187,27 +196,129 @@ def consume(pot: Pot) -> None:
     pot.consumed_at = datetime.now(timezone.utc)
 
 
+# ---- Trời, mùa ----
+def day_of(now: int) -> int:
+    return (now + B['dayOffsetHours'] * HOUR) // DAY
+
+
+def week_of(day: int) -> int:
+    return (day + 3) // 7
+
+
+def season_of(now: int) -> int:
+    return week_of(day_of(now)) % 4
+
+
+def season_pct(crop_id: str, now: int) -> int:
+    return 100 + (B['seasonPct'] if CROPS[crop_id]['season'] == season_of(now) else 0)
+
+
+def phase_of(now: int) -> int:
+    """0 bình minh, 1 ngày, 2 hoàng hôn, 3 đêm."""
+    m = now / MIN % B['dayEnds'][3]
+    return next(i for i, e in enumerate(B['dayEnds']) if m < e)
+
+
+def spell_of(i: int) -> dict:
+    h = (i * 6053 + 2917) % 10007
+    start = (i * W['every'] + h % (W['every'] - W['sun'] - W['after'])) * MIN
+    kind = 'rain' if h // 97 % 2 else 'sun'
+    return {'kind': kind, 'from': start, 'to': start + W[kind] * MIN}
+
+
+def weather_at(now: int) -> str | None:
+    """sun, rain, after (mưa vừa tạnh), hoặc None là trời thường."""
+    e = spell_of(now // (W['every'] * MIN))
+    if now < e['from']:
+        return None
+    if now < e['to']:
+        return e['kind']
+    return 'after' if e['kind'] == 'rain' and now < e['to'] + W['after'] * MIN else None
+
+
+# ---- Xanh mát ----
+def green_of(p: Player) -> dict:
+    """Mức Xanh mát của vườn, gồm trang trí, sạch sẽ, tươi tốt."""
+    count = Counter(p.extra['ground']['placed'].values())
+    decor = len(p.decor) * G['tree'] + sum(g['green'] + (count[i] - 1) * (g['green'] // 2) for i, g in GROUND.items() if count[i])
+    for name in {g['set'] for g in B['ground']}:
+        if all(count[g['id']] for g in B['ground'] if g['set'] == name):
+            decor += G['set']
+    growing = [s for s in p.slots if s.crop]
+    lush = min(G['kinds'], len({s.crop for s in growing}) * 2) + (G['watered'] * sum(s.watered for s in growing) // len(growing) if growing else 0)
+    total = min(G['decor'], decor) + p.extra['clean'] + lush
+    return [x for x in G['levels'] if total >= x['at']][-1]
+
+
+# ---- Chậu hợp cây, đặc tính ----
+def fits(definition: str, crop_id: str) -> bool:
+    x = POTS[definition]
+    return x['rarity'] == 4 or x['group'] == CROPS[crop_id]['group']
+
+
+def knack_pct(pot: Pot, crop_id: str, now: int, *kinds: str) -> int:
+    """Phần trăm của đặc tính nếu chậu có một trong các đặc tính này và đang đúng hoàn cảnh."""
+    x = POTS[pot.definition]
+    k = x['knack']
+    if k not in kinds:
+        return 0
+    sky = weather_at(now)
+    on = {'day': phase_of(now) < 2, 'night': phase_of(now) == 3, 'rain': sky in ('rain', 'after'), 'sun': sky == 'sun',
+          'season': season_of(now) == x['season'], 'group': fits(pot.definition, crop_id)}[k]
+    return B['knacks'][k]['pct'] if on else 0
+
+
+def trait_pct(pot: Pot, name: str) -> int:
+    return TRAITS[name]['pct'][pot.plus - B['traitFrom']] if pot.trait == name and pot.plus >= B['traitFrom'] else 0
+
+
+def near_pct(p: Player, ix: int) -> int:
+    size = B['slotsPerTier']
+    return sum(B['knacks']['near']['pct'] for i in (ix - 1, ix + 1)
+               if i >= 0 and i // size == ix // size and (s := slot_at(p, i)) and s.pot is not None and POTS[s.pot.definition]['knack'] == 'near')
+
+
 # ---- Vườn ----
-def grow_ms(p: Player, crop_id: str, slot: Slot) -> int:
-    """Đã trừ phần nhờ thành thạo, độ hiếm của chậu và đôi cánh của chậu khác cùng tầng."""
-    cut, size = B['starCut'] * stars(p, crop_id) + B['rarities'][rarity(slot.pot)]['fast'], B['slotsPerTier']
+def base_ms(crop_id: str) -> int:
+    return CROPS[crop_id]['minutes'] * MIN
+
+
+def grow_ms(p: Player, crop_id: str, slot: Slot, now: int) -> int:
+    """Mọi phần giảm giờ cộng lại có trần chung cutCap."""
+    r, size = B['rarities'][rarity(slot.pot)], B['slotsPerTier']
+    cut = B['starCut'] * stars(p, crop_id) + green_of(p)['fast'] + (W['sunPct'] if weather_at(now) == 'sun' else 0)
+    cut += r['fast'] + (r['fit'] if fits(slot.pot.definition, crop_id) else 0)
     start = slot.ix - slot.ix % size
     if any(x is not slot and magic(x.pot) == 'wings' for x in p.slots[start:start + size]):
         cut += B['wingsPct']
-    return math.floor(CROPS[crop_id]['minutes'] * 60_000 * (100 - cut) / 100)
+    return math.floor(base_ms(crop_id) * (100 - min(B['cutCap'], cut)) / 100)
+
+
+def hasten(slot: Slot, ready: int, speed: int) -> bool:
+    """Dời giờ chín sớm hơn, không vượt trần chung."""
+    ready = max(ready, slot.planted_ms + base_ms(slot.crop) * (100 - B['cutCap']) // 100 // speed)
+    if ready >= slot.ready_ms:
+        return False
+    slot.ready_ms = ready
+    return True
 
 
 def sow(p: Player, slot: Slot, crop_id: str, now: int, speed: int) -> None:
-    """Đặt cây vào ô. Chậu Cánh Thiên Thần tự tưới ngay."""
-    slot.crop, slot.planted_ms, slot.watered = crop_id, now, False
-    slot.ready_ms = now + grow_ms(p, crop_id, slot) // speed
-    if magic(slot.pot) == 'wings':
-        sprinkle(slot, now)
+    """Đặt cây vào ô. Chậu Cánh Chim Lạc tự tưới ngay; trời đang mưa thì cây nào cũng được tưới."""
+    ready = now + grow_ms(p, crop_id, slot, now) // speed
+    slot.crop, slot.planted_ms, slot.ready_ms, slot.watered, slot.boosted, slot.helped = crop_id, now, ready, False, False, False
+    if magic(slot.pot) == 'wings' or weather_at(now) == 'rain':
+        sprinkle(slot, now, speed)
 
 
-def sprinkle(slot: Slot, now: int) -> None:
-    slot.ready_ms = math.floor(slot.ready_ms - (slot.ready_ms - now) * B['waterCut'])
+def sprinkle(slot: Slot, now: int, speed: int) -> None:
+    hasten(slot, math.floor(slot.ready_ms - (slot.ready_ms - now) * B['waterCut']), speed)
     slot.watered = True
+
+
+def clear(slot: Slot) -> None:
+    slot.crop = slot.planted_ms = slot.ready_ms = None
+    slot.watered = slot.boosted = slot.helped = False
 
 
 def plant_one(p, ix, crop_id, now, speed):
@@ -216,6 +327,8 @@ def plant_one(p, ix, crop_id, now, speed):
         raise Refused('Ô này chưa có chậu')
     if slot.crop:
         raise Refused('Chậu đang có cây')
+    if now < (slot.rest_ms or 0):
+        raise Refused('Đất đang nghỉ, chờ một chút')
     if not unlocked(p, crop):
         raise Refused('Chưa mở khóa cây này')
     # Hết sạch Gold thì cà rốt miễn phí, để không ai bị kẹt.
@@ -248,38 +361,62 @@ def harvest(p, a, now, rng, speed):
         if now < slot.ready_ms:
             error = 'Cây chưa chín'
             continue
-        crop = CROPS[slot.crop]
-        bonus = pot_bonus(slot.pot)
+        crop, pot = CROPS[slot.crop], slot.pot
+        r, power = B['rarities'][rarity(pot)], magic(pot)
+        bonus = pot_bonus(pot) + (knack_pct(pot, crop['id'], now, 'day', 'night') + near_pct(p, ix)) / 100
         sure = math.floor(bonus)  # trên 100% thì chắc chắn gấp đôi, phần dư là cơ hội gấp ba
         amount = 1 + sure + (1 if rng() < bonus - sure else 0)
-        r = B['rarities'][rarity(slot.pot)]
-        dust_odds = crop['dust'] * (100 + r['dust']) / 100
+        golden = trait_pct(pot, 'golden')
+        if golden and rng() < golden / 100:
+            amount *= 3
+        dust_odds = crop['dust'] * (100 + r['dust'] + knack_pct(pot, crop['id'], now, 'rain', 'sun')) / 100
         sure_dust = math.floor(dust_odds)
         dust = sure_dust + (1 if rng() < dust_odds - sure_dust else 0)
+        luck = (r['luck'] + knack_pct(pot, crop['id'], now, 'season') + trait_pct(pot, 'spirit')) * (W['luck'] if weather_at(now) == 'after' else 1)
         roll, mutant = rng(), None
         for m in B['mutants']:
-            rate = m['rate'] * r['luck'] / 100
+            rate = m['rate'] * luck / 100
             if roll < rate:
                 mutant = m['id']
                 break
             roll -= rate
-        if mutant and magic(slot.pot) == 'rainbow':
+        if mutant and power == 'rainbow':
             mutant = 'rainbow'
         if mutant:
             add_item(p, f"{crop['id']}.{mutant}", 1)
             p.extra['mutants'] += 1
         add_item(p, crop['id'], amount)
+        tip = crop['price'] * amount * (knack_pct(pot, crop['id'], now, 'group') + trait_pct(pot, 'aroma')) // 100
+        p.gold += tip
+        p.gold_earned += tip
+        egg = False
+        if power == 'eggs':
+            p.extra['eggs'] += 1
+            if p.extra['eggs'] % B['eggEvery'] == 0:
+                p.extra['bag']['gemTicket'] += 1
+                egg = True
         p.extra['grown'][crop['id']] = p.extra['grown'].get(crop['id'], 0) + 1
         p.dust += dust
-        slot.crop = slot.planted_ms = slot.ready_ms = None
-        slot.watered = False
+        clear(slot)
         p.harvests += 1
         p.daily_harvest += 1
         ups += add_xp(p, crop['xp'])
-        items.append({'slot': ix, 'crop': crop['id'], 'amount': amount, 'dust': dust, 'mutant': mutant})
+        items.append({'slot': ix, 'crop': crop['id'], 'amount': amount, 'dust': dust, 'mutant': mutant, 'tip': tip, 'egg': egg})
     if not items:
         raise Refused(error)
     return {'items': items, 'levelUps': ups}
+
+
+def dig(p, a, now, rng, speed):
+    """Đào bỏ cây đang lớn. Mất hạt, ô nghỉ một lúc rồi mới trồng lại được."""
+    slot = slot_at(p, a['slot'])
+    if slot is None or not slot.crop:
+        raise Refused('Không có cây để đào')
+    if now >= slot.ready_ms:
+        raise Refused('Cây đã chín, hãy thu hoạch')
+    clear(slot)
+    slot.rest_ms = now + B['digRest'] * MIN // speed
+    return {}
 
 
 def water(p, a, now, rng, speed):
@@ -293,7 +430,7 @@ def water(p, a, now, rng, speed):
         elif now >= slot.ready_ms:
             error = 'Cây đã chín'
         else:
-            sprinkle(slot, now)
+            sprinkle(slot, now, speed)
             p.extra['today']['water'] += 1
             watered.append(ix)
     if not watered:
@@ -345,7 +482,7 @@ def move(p, a, now, rng, speed):
         raise Refused('Ô chưa mở')
     if x is y or x.pot is None:
         raise Refused('Ô không có chậu')
-    keys = ('pot', 'crop', 'planted_ms', 'ready_ms', 'watered')
+    keys = ('pot', 'crop', 'planted_ms', 'ready_ms', 'watered', 'boosted', 'helped', 'rest_ms')
     old, new = [getattr(x, k) for k in keys], [getattr(y, k) for k in keys]
     if new[0] and (db := object_session(x)):  # một chậu không được nằm ở hai ô, nên nhấc cả hai ra trước rồi mới đặt lại
         for slot in (x, y):
@@ -367,7 +504,7 @@ def tier(p, a, now, rng, speed):
     p.gems += B['tierGems']
     p.tiers += 1
     for _ in range(B['slotsPerTier']):
-        p.slots.append(Slot(ix=len(p.slots), pot=None, watered=False))
+        p.slots.append(Slot(ix=len(p.slots), pot=None, watered=False, boosted=False, helped=False))
     return {}
 
 
@@ -444,14 +581,42 @@ def enhance(p, a, now, rng, speed):
     success = rng() < enhance_rate(pot)
     p.gold -= cost['gold']
     p.dust -= cost['dust']
+    return strike(p, pot, success, True, rng)
+
+
+def strike(p, pot, success, fire, rng) -> dict:
+    """Ghi kết quả một lần đập. Trượt thì rớt về một cấp ngẫu nhiên từ mốc giữ cấp tới dưới cấp hiện tại."""
+    start = pot.plus
+    keep = max((k for k in B['keeps'] if start >= k), default=0)
     p.enhances += 1
     p.daily_enhance += 1
     if success:
-        pot.plus, pot.fails = pot.plus + 1, 0
+        pot.plus += 1
+        if fire:
+            pot.fails = 0
+        if pot.plus == MAX_PLUS:
+            p.extra['feat'] = {'def': pot.definition, 'day': p.daily_day}
     else:
-        pot.fails += 1
         p.enhance_fails += 1
-    return {'success': success, 'plus': pot.plus}
+        if fire:
+            pot.fails = min(B['fire'], pot.fails + 1)
+        if start > keep:
+            pot.plus = keep + math.floor(rng() * (start - keep))
+    return {'success': success, 'from': start, 'plus': pot.plus}
+
+
+def set_trait(p, a, now, rng, speed):
+    pot = find_pot(p, a['pot'])
+    if pot.plus < B['traitFrom']:
+        raise Refused(f"Cần chậu +{B['traitFrom']}")
+    if pot.trait == a['trait']:
+        raise Refused('Chậu đang có thuộc tính này')
+    if pot.trait:
+        if p.dust < B['traitCost']:
+            raise Refused('Không đủ Bụi Mây')
+        p.dust -= B['traitCost']
+    pot.trait = a['trait']
+    return {}
 
 
 def forge_price(pot: Pot) -> int:
@@ -461,11 +626,12 @@ def forge_price(pot: Pot) -> int:
 
 def forge_rate(pot: Pot, fodder: list[Pot]) -> float:
     need = F['need'][pot.plus] * F['rarityPct'][rarity(pot)]
-    return min(F['cap'][pot.plus], sum(map(forge_price, fodder)) * 100 / need)
+    low = lambda x: F['lowPct'][min(len(F['lowPct']) - 1, max(0, rarity(pot) - rarity(x)))]  # noqa: E731  phôi kém bậc hơn thì bị giảm
+    return min(F['cap'][pot.plus], sum(forge_price(x) * low(x) // 100 for x in fodder) * 100 / need)
 
 
 def forge(p, a, now, rng, speed):
-    """Đập bằng phôi: phôi luôn mất, trượt thì chậu chính giữ nguyên cấp."""
+    """Đập bằng phôi: phôi luôn mất, trượt cũng rớt cấp như đập bằng Gold."""
     pot, ids = find_pot(p, a['pot']), a['fodder']
     if pot.plus >= MAX_PLUS:
         raise Refused('Chậu đã đạt cấp tối đa')
@@ -479,16 +645,12 @@ def forge(p, a, now, rng, speed):
         if not is_free(p, x):
             raise Refused('Phôi đang đặt trong vườn hoặc đã khóa')
         fodder.append(x)
-    success = rng() < forge_rate(pot, fodder)
+    rate = forge_rate(pot, fodder)
+    fire = rate >= B['enhance'][pot.plus]['rate']  # phôi đủ tốt mới tính vạch Lửa lò
+    success = rng() < (1 if fire and pot.fails >= B['fire'] else rate)
     for x in fodder:
         consume(x)
-    p.enhances += 1
-    p.daily_enhance += 1
-    if success:
-        pot.plus, pot.fails = pot.plus + 1, 0
-    else:
-        p.enhance_fails += 1
-    return {'success': success, 'plus': pot.plus}
+    return strike(p, pot, success, fire, rng)
 
 
 def fuse_pool(p, level, exclude=()):
@@ -549,6 +711,7 @@ def recycle(p, a, now, rng, speed):
 # ---- Giá trị vườn ----
 def garden_value(p: Player) -> int:
     pots = sum(B['potValues'][rarity(s.pot)] * (10 + s.pot.plus) // 10 for s in p.slots if s.pot is not None)
+    pots += sum(g['price'] * p.extra['ground']['owned'].get(i, 0) for i, g in GROUND.items())
     return pots + sum(DECOR[d.definition]['price'] for d in p.decor) + sum(t['gold'] for t in B['tiers'][:p.tiers])
 
 
@@ -591,37 +754,71 @@ def make_order(p: Player, place: int, at: int, rng) -> None:
         grow = 1 + (p.tiers - 1) // O['growTiers']
         items.append({'crop': c['id'], 'n': ((n + 1) // 2 if len(crops) > 1 and not special else n) * grow})
     pct = B['valueTiers'][rank]['pct'] + (O['special']['pct'] if special else 0)
-    price = sum(CROPS[i['crop']]['price'] * i['n'] for i in items)
+    price = sum(CROPS[i['crop']]['price'] * i['n'] * season_pct(i['crop'], at) for i in items)
     xp = sum(CROPS[i['crop']]['xp'] * i['n'] for i in items)
     p.order_seq += 1
     p.orders.append(Order(
-        seq=p.order_seq, place=place, items=items, arrives_ms=at, status='open', gold=price * (100 + pct) // 100,
+        seq=p.order_seq, place=place, items=items, arrives_ms=at, status='open', gold=price * (100 + pct) // 10_000,
         xp=max(1, xp * O['xpPct'] // 100), dust=O['special']['dust'] if special else 0))
 
 
-def day_of(now: int) -> int:
-    return (now + B['dayOffsetHours'] * 3_600_000) // 86_400_000
+def special_due(p: Player) -> int:
+    """Lúc đơn đặc biệt kế tiếp tới: nửa đêm, hoặc sớm hơn nếu vườn xanh mát."""
+    start, hours = p.extra['special'], green_of(p)['hours']
+    midnight = (day_of(start) + 1) * DAY - B['dayOffsetHours'] * HOUR
+    return midnight if hours == 24 else min(midnight, start + hours * HOUR)
 
 
 def tick(p: Player, now: int, rng, speed: int = 1) -> None:
-    """Chạy trước mỗi hành động và khi vào game: tính khách mua hàng, đủ đơn, và sang ngày mới thì có nhiệm vụ mới."""
-    p.extra = with_defaults(p.extra)
+    """Chạy trước mỗi hành động và khi vào game: khách mua hàng, mưa, người làm, đủ đơn, và sang ngày mới thì có nhiệm vụ mới."""
+    p.extra = x = with_defaults(p.extra)
     settle(p, now, speed)
-    work(p, now, rng, speed)
+    rains(p, now, rng, speed)
+    if x['seen'] and now - x['seen'] >= B['comeback']['days'] * DAY:
+        x['back'] = True
+    x['seen'] = now
     places = {o.place for o in open_orders(p)}
     for i in range(O['count']):
         if i not in places:
             make_order(p, i, now, rng)
-    if p.daily_day != day_of(now):
-        p.daily_day, p.daily_harvest, p.daily_deliver, p.daily_enhance, p.daily_swaps = day_of(now), 0, 0, 0, 0
+    day = day_of(now)
+    fresh = p.daily_day != day
+    if fresh:
+        if p.daily_day:
+            x['clean'] = max(G['floor'], x['clean'] - G['fade'] * max(0, day - p.daily_day))
+        p.daily_day, p.daily_harvest, p.daily_deliver, p.daily_enhance, p.daily_swaps = day, 0, 0, 0, 0
         p.daily_claimed = []
-        p.extra['today'] = copy.deepcopy(B['newExtra']['today'])
-        p.extra['rack'] = []
-        if SPECIAL not in places:
-            make_order(p, SPECIAL, now, rng)
-    if not p.extra['rack']:
+        x['today'] = copy.deepcopy(B['newExtra']['today'])
+        x['rack'] = []
+    if x['week']['id'] != week_of(day):
+        x['week'] = {'id': week_of(day), 'start': [metric(p, name) for name, _ in B['weekTasks']], 'done': False}
+    if not x['special'] and not fresh:
+        x['special'] = now  # vườn cũ đã có đơn của hôm nay
+    if (not x['special'] or now >= special_due(p)) and SPECIAL not in places:
+        make_order(p, SPECIAL, now, rng)
+        x['special'] = now
+    if not x['rack']:
         fill_rack(p, rng)
+    while x['paid'] < x['journey']:  # người đã xong chặng cũ được nhận bù kinh nghiệm
+        x['paid'] += 1
+        add_xp(p, chapter_xp(p, x['paid'] - 1))
     flag_modified(p, 'extra')  # SQLAlchemy không tự thấy thay đổi bên trong cụm JSON
+
+
+def rains(p, now, rng, speed) -> None:
+    """Tính các cơn mưa từ lần trước tới giờ, xen với việc của người làm vườn cho đúng thứ tự."""
+    since, every = max(p.extra['sky'], now - 2 * DAY) if p.extra['sky'] else now, W['every'] * MIN
+    for i in range(since // every, now // every + 1):
+        e = spell_of(i)
+        start = e['from']
+        if e['kind'] != 'rain' or start <= since or start > now:
+            continue
+        work(p, start, rng, speed)
+        for slot in p.slots:
+            if slot.crop and not slot.watered and slot.planted_ms <= start < slot.ready_ms:
+                sprinkle(slot, start, speed)
+    work(p, now, rng, speed)
+    p.extra['sky'] = now
 
 
 def find_order(p: Player, seq: int, now: int) -> Order:
@@ -647,11 +844,13 @@ def deliver(p, a, now, rng, speed):
     p.gold_earned += o.gold
     p.delivered += 1
     p.daily_deliver += 1
+    silt = 0 if p.delivered % O['siltEvery'] else 1
+    p.extra['bag']['silt'] += silt
     ups = add_xp(p, o.xp)
     o.status = 'delivered'
     if o.place != SPECIAL:
         make_order(p, o.place, now + O['waitDelivered'] * 60_000 // speed, rng)
-    return {'gold': o.gold, 'dust': o.dust, 'gems': gems, 'levelUps': ups}
+    return {'gold': o.gold, 'dust': o.dust, 'gems': gems, 'silt': silt, 'levelUps': ups}
 
 
 def discard(p, a, now, rng, speed):
@@ -678,7 +877,9 @@ def award(p, prize, rng, definition=None) -> dict:
     p.gold += gold
     p.dust += prize['dust']
     p.gems += prize['gems']
-    won = {'gold': gold, 'dust': prize['dust'], 'gems': prize['gems']}
+    for item, n in prize['bag'].items():
+        p.extra['bag'][item] += n
+    won = {'gold': gold, 'dust': prize['dust'], 'gems': prize['gems'], 'bag': prize['bag']}
     if definition:
         return {**won, 'pot': add_pot(p, definition)}
     if prize['pot'] is None:
@@ -697,6 +898,32 @@ def claim(p, a, now, rng, speed):
         raise Refused('Chưa hoàn thành nhiệm vụ')
     p.daily_claimed = [*p.daily_claimed, q['id']]
     return award(p, q, rng)
+
+
+def open_chest(p, a, now, rng, speed):
+    if p.extra['today']['chest']:
+        raise Refused('Hôm nay đã mở rương')
+    if any(q['id'] not in p.daily_claimed for q in quests_of(p.daily_day)):
+        raise Refused('Nhận thưởng đủ ba nhiệm vụ rồi mới mở được rương')
+    p.extra['today']['chest'] = True
+    return award(p, B['dayChest'], rng)
+
+
+def open_week(p, a, now, rng, speed):
+    w = p.extra['week']
+    if w['done']:
+        raise Refused('Tuần này đã mở rương')
+    if any(metric(p, name) - start < goal for (name, goal), start in zip(B['weekTasks'], w['start'])):
+        raise Refused('Chưa xong năm việc của tuần')
+    w['done'] = True
+    return award(p, B['weekChest'], rng)
+
+
+def comeback(p, a, now, rng, speed):
+    if not p.extra['back']:
+        raise Refused('Chưa có quà quay lại')
+    p.extra['back'] = False
+    return award(p, B['comeback']['prize'], rng)
 
 
 # ---- Điểm danh, thành tích, sự kiện ----
@@ -785,19 +1012,24 @@ def beauty(p: Player) -> int:
             + sum(item_beauty(x) for x in shop['shelves'] if x))
 
 
+def visit_ms(p: Player) -> int:
+    """Vườn xanh mát thì khách tới thường hơn."""
+    return SHOP['every'] * 100_000 // (100 + green_of(p)['guests'])
+
+
 def settle(p, now, speed) -> None:
     """Tính các khách đã ghé mua: lần lượt từng người, xoay vòng qua các món. Hết hàng thì không ai tới.
 
     Gọi trước khi đổi hàng hoặc đồ trưng bày để khách cũ vẫn trả theo giá cũ.
     """
-    shop, look, every = p.extra['shop'], beauty(p), SHOP['every'] * 1000 // speed
+    shop, look, every = p.extra['shop'], beauty(p), visit_ms(p) // speed
     goods, pct, take, came = shop['goods'], 100 + SHOP['charm'] * look // (look + SHOP['charmHalf']), SHOP['take'] + p.tiers, 0
     left = (now - shop['since']) // every if goods else 0
     while left > 0 and goods:
         i = (shop['served'] + shop['waiting']) % len(goods)
         x = goods[i]
         n = min(x['n'], take)
-        shop['till'] += item_price(x['item']) * n * pct // 100
+        shop['till'] += item_price(x['item']) * n * pct * season_pct(split_item(x['item'])[0], now) // 10_000
         shop['waiting'] += 1
         p.sold += n
         x['n'] -= n
@@ -922,7 +1154,12 @@ def wish(p, a, now, rng, speed):
     if n not in (1, 10):
         raise Refused('Số lượt không hợp lệ')
     w = B['wheels'][wheel]
-    (pay_gems if wheel == 'gem' else pay)(p, w['ten'] if n == 10 else w['cost'])
+    if a.get('ticket'):
+        if p.extra['bag'][f'{wheel}Ticket'] < n:
+            raise Refused('Không đủ vé ước')
+        p.extra['bag'][f'{wheel}Ticket'] -= n
+    else:
+        (pay_gems if wheel == 'gem' else pay)(p, w['ten'] if n == 10 else w['cost'])
     stars_now = featured(wheel, p.daily_day)
     count, pity, best, pots, is_new = p.extra['wish'], w['pity'], 0, [], []
     for i in range(n):
@@ -938,16 +1175,28 @@ def wish(p, a, now, rng, speed):
         if r >= pity['rarity']:
             count[wheel] = 0
         best = max(best, r)
-        pool = [x['id'] for x in B['pots'] if x['rarity'] == r]
-        star, v, share = next((d for d in stars_now if POTS[d]['rarity'] == r), None), rng(), B['featured']['share']
-        if star and v < share:
+        aimed = wheel == 'gem' and r == 3
+        star = count['aim'] or featured('gem', p.daily_day)[0] if aimed else next((d for d in stars_now if POTS[d]['rarity'] == r), None)
+        v, share = rng(), B['featured']['share']
+        pool = [x['id'] for x in B['pots'] if x['rarity'] == r and not (aimed and x['id'] == star)]
+        if star and (v < share or aimed and count['sure']):
             definition = star
         else:
             definition = pool[math.floor(((v - share) / (1 - share) if star else v) * len(pool))]
+        if aimed:
+            count['sure'] = definition != star  # lệch thì lần Huyền Thoại sau chắc chắn ra chậu đã chọn
         is_new.append(definition not in discovered(p))
         pots.append(add_pot(p, definition))
     count['n'] += n
     return {'pots': pots, 'isNew': is_new}
+
+
+def set_aim(p, a, now, rng, speed):
+    """Đổi chậu nhắm không làm mất số lượt bảo hiểm."""
+    if POTS[a['def']]['rarity'] != 3:
+        raise Refused('Chỉ chọn được chậu Huyền Thoại')
+    p.extra['wish']['aim'] = a['def']
+    return {}
 
 
 # ---- Hứng sao và hành trình ----
@@ -969,14 +1218,20 @@ def play(p, a, now, rng, speed):
     return {'medal': medal, 'gold': gold, 'dust': m['dust'], 'gems': m['gems'], 'xp': xp, 'levelUps': add_xp(p, xp)}
 
 
+def chapter_xp(p: Player, i: int) -> int:
+    return xp_to_next(p.level) * B['journey'][i]['xpPct'] // 100
+
+
 def chapter(p, a, now, rng, speed):
     if p.extra['journey'] >= len(B['journey']):
         raise Refused('Bạn đã đi hết hành trình')
     c = B['journey'][p.extra['journey']]
     if any(metric(p, name) < goal for name, goal in c['tasks']):
         raise Refused('Chưa xong các việc của chặng này')
+    xp = chapter_xp(p, p.extra['journey'])
     p.extra['journey'] += 1
-    return award(p, c['prize'], rng)
+    p.extra['paid'] = p.extra['journey']
+    return {**award(p, c['prize'], rng), 'xp': xp, 'levelUps': add_xp(p, xp)}
 
 
 # ---- Người làm vườn ----
@@ -1010,20 +1265,27 @@ def work(p, now, rng, speed) -> None:
                     j['got'][crop['id']] = j['got'].get(crop['id'], 0) + n
                     j['xp'] += xp
                     team['n'] += 1
-                    slot.crop = slot.planted_ms = slot.ready_ms = None
-                    slot.watered = False
-                if h['plant'] and j['crop'] and j['seeds'] > 0 and slot.pot is not None and not slot.crop:
+                    clear(slot)
+                if h['plant'] and j['crop'] and j['seeds'] > 0 and slot.pot is not None and not slot.crop and t >= (slot.rest_ms or 0):
                     j['seeds'] -= 1
                     j['planted'] += 1
                     team['n'] += 1
                     sow(p, slot, j['crop'], t, speed)
                 if h['water'] and slot.crop and not slot.watered and t < slot.ready_ms:
-                    sprinkle(slot, t)
+                    sprinkle(slot, t, speed)
                     j['watered'] += 1
                     team['n'] += 1
         if now >= j['until']:
             j['done'] = True
             refund(p, j)
+            spot = next((i for i in range(G['litter']) if i not in p.extra['today']['tidy']), None)
+            if spot is not None:  # hết ca thì người làm dọn giúp một chỗ
+                sweep(p, spot)
+
+
+def sweep(p: Player, spot: int) -> None:
+    p.extra['today']['tidy'].append(spot)
+    p.extra['clean'] = min(G['clean'], p.extra['clean'] + G['sweep'])
 
 
 def refund(p, j) -> None:
@@ -1086,6 +1348,142 @@ def buy_helper(p, a, now, rng, speed):
     return {}
 
 
+def pal_level(xp: int) -> int:
+    return sum(xp >= n for n in PALS['levels'])
+
+
+def treat(p, a, now, rng, speed):
+    """Tặng nông sản cho người làm vườn, mỗi ngày một lần."""
+    who, crop = HELPERS[a['who']], a['crop']
+    if (who['id'] not in p.extra['helpers']['owned']) if who['gems'] else p.tiers < who['tiers']:
+        raise Refused('Bạn chưa quen người này')
+    pal, liked = p.extra['pals'].get(who['id'], {'xp': 0, 'day': 0}), PALS['likes'].get(who['id']) == crop
+    if pal['day'] == p.daily_day:
+        raise Refused('Hôm nay đã tặng quà rồi')
+    if amount_of(p, crop) < PALS['n']:
+        raise Refused('Không đủ nông sản')
+    p.stacks[crop].amount -= PALS['n']
+    before, xp = pal_level(pal['xp']), pal['xp'] + PALS['like' if liked else 'other']
+    p.extra['pals'][who['id']] = {'xp': xp, 'day': p.daily_day}
+    return {'liked': liked, 'level': pal_level(xp), 'up': pal_level(xp) > before}
+
+
+# ---- Dọn dẹp, trang trí, kiểu dáng ----
+def tidy_up(p, a, now, rng, speed):
+    if not 0 <= a['spot'] < G['litter']:
+        raise Refused('Không có gì để dọn ở đây')
+    if a['spot'] in p.extra['today']['tidy']:
+        raise Refused('Chỗ này đã sạch rồi')
+    sweep(p, a['spot'])
+    return {'clean': p.extra['clean']}
+
+
+def buy_ground(p, a, now, rng, speed):
+    g, owned = GROUND[a['id']], p.extra['ground']['owned']
+    if p.tiers < g['tier']:
+        raise Refused(f"Cần mở tầng {g['tier']}")
+    pay(p, g['price'])
+    owned[g['id']] = owned.get(g['id'], 0) + 1
+    return {}
+
+
+def lay_ground(p, a, now, rng, speed):
+    ground, spot = p.extra['ground'], str(a['spot'])
+    if not 0 <= a['spot'] < p.tiers * B['spots']:
+        raise Refused('Chỗ này chưa mở')
+    if a['id'] is None:
+        if spot not in ground['placed']:
+            raise Refused('Chỗ này đang trống')
+        del ground['placed'][spot]
+        return {}
+    if ground['owned'].get(a['id'], 0) <= list(ground['placed'].values()).count(a['id']):
+        raise Refused('Không còn món này trong kho')
+    ground['placed'][spot] = a['id']
+    return {}
+
+
+def shift_ground(p, a, now, rng, speed):
+    placed, x, y = p.extra['ground']['placed'], str(a['from']), str(a['to'])
+    if not 0 <= a['to'] < p.tiers * B['spots']:
+        raise Refused('Chỗ này chưa mở')
+    if x not in placed or x == y:
+        raise Refused('Không có món nào để dời')
+    old = placed.get(y)
+    placed[y] = placed.pop(x)
+    if old:
+        placed[x] = old
+    return {}
+
+
+def buy_style(p, a, now, rng, speed):
+    x = STYLES[a['id']]
+    if x['id'] in p.extra['styles']:
+        raise Refused('Bạn đã có món này')
+    if p.gold < x['gold']:
+        raise Refused('Không đủ Gold')
+    pay_gems(p, x['gems'])
+    p.gold -= x['gold']
+    p.extra['styles'].append(x['id'])
+    p.extra['wear'][x['slot']] = x['id']
+    return {}
+
+
+def wear(p, a, now, rng, speed):
+    slot, i = a['slot'], a['id']
+    if i is None:
+        p.extra['wear'].pop(slot, None)
+        return {}
+    if i not in p.extra['styles'] or STYLES[i]['slot'] != slot:
+        raise Refused('Bạn chưa có món này')
+    p.extra['wear'][slot] = i
+    return {}
+
+
+# ---- Tăng tốc ----
+def boost(p, a, now, rng, speed):
+    """Dùng một món tăng tốc. Đồng hồ nắng tính cho cả tầng của ô đó."""
+    item, bag, today, size = a['item'], p.extra['bag'], p.extra['today'], B['slotsPerTier']
+    if slot_at(p, a['slot']) is None:
+        raise Refused('Ô chưa mở')
+    if bag[item] < 1:
+        raise Refused('Bạn đã hết món này')
+    if today['boosts'] >= BOOSTS['perDay']:
+        raise Refused(f"Hôm nay đã dùng đủ {BOOSTS['perDay']} món")
+    start, done, error = a['slot'] - a['slot'] % size, [], 'Không có cây đang lớn'
+    for ix in range(start, start + size) if item == 'sundial' else [a['slot']]:
+        slot = p.slots[ix]
+        if not slot.crop or now >= slot.ready_ms:
+            continue
+        if slot.boosted:
+            error = 'Cây này đã dùng một món tăng tốc'
+            continue
+        less = (base_ms(slot.crop) * BOOSTS['compost'] // 100 // speed if item == 'compost'
+                else BOOSTS['silt'] * MIN // speed if item == 'silt' else (slot.ready_ms - now) * BOOSTS['sundial'] // 100)
+        if not hasten(slot, slot.ready_ms - less, speed):
+            error = 'Cây này không thể nhanh hơn nữa'
+            continue
+        slot.boosted = True
+        done.append(ix)
+    if not done:
+        raise Refused(error)
+    bag[item] -= 1
+    today['boosts'] += 1
+    return {'slots': done}
+
+
+def brew(p, a, now, rng, speed):
+    """Ủ nông sản thừa thành phân hữu cơ."""
+    crop, n = a['crop'], a['n']
+    if n < 1 or amount_of(p, crop) < n:
+        raise Refused('Không đủ nông sản')
+    made = CROPS[crop]['price'] * n // (B['compostWorth'] * p.tiers)
+    if not made:
+        raise Refused('Chưa đủ để ủ một phần phân')
+    p.stacks[crop].amount -= n
+    p.extra['bag']['compost'] += made
+    return {'compost': made}
+
+
 def set_look(p, a, now, rng, speed):
     """Ảnh đại diện, danh hiệu và vẻ ngoài của tiệm: chỉ chọn trong những gì có sẵn."""
     kind, _, name = a['avatar'].partition(':')
@@ -1135,7 +1533,22 @@ ACTIONS = {
     'tier': (tier, {}),
     'stock': (stock, {'item': is_item, 'amount': _int}),
     'stockAll': (stock_all, {'keep': lambda v: type(v) is bool}),
-    'wish': (wish, {'wheel': _one_of(B['wheels']), 'n': _int}),
+    'wish': (wish, {'wheel': _one_of(B['wheels']), 'n': _int, 'ticket': lambda v: v is None or type(v) is bool}),
+    'aim': (set_aim, {'def': _one_of(POTS)}),
+    'dig': (dig, {'slot': _int}),
+    'boost': (boost, {'item': _one_of(('compost', 'silt', 'sundial')), 'slot': _int}),
+    'brew': (brew, {'crop': _one_of(CROPS), 'n': _int}),
+    'trait': (set_trait, {'pot': _int, 'trait': _one_of(TRAITS)}),
+    'chest': (open_chest, {}),
+    'weekly': (open_week, {}),
+    'comeback': (comeback, {}),
+    'tidy': (tidy_up, {'spot': _int}),
+    'ground': (buy_ground, {'id': _one_of(GROUND)}),
+    'lay': (lay_ground, {'spot': _int, 'id': lambda v: v is None or isinstance(v, str) and v in GROUND}),
+    'shift': (shift_ground, {'from': _int, 'to': _int}),
+    'style': (buy_style, {'id': _one_of(STYLES)}),
+    'wear': (wear, {'slot': _one_of(STYLE_SLOTS), 'id': lambda v: v is None or isinstance(v, str) and v in STYLES}),
+    'treat': (treat, {'who': _one_of(HELPERS), 'crop': _one_of(CROPS)}),
     'buy': (buy, {'def': _one_of(POTS), 'n': _int}),
     'fill': (fill, {}),
     'lock': (lock, {'pot': _int}),

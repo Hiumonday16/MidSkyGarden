@@ -1,25 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { COMMON_POT_PRICE, RACK_PRICE, ENHANCE, FORGE, MAX_PLUS, PITY_STEP, FUSE_SURE, FUSE_UP, POTS, PLUS_BONUS, POWERS, RARITIES, potDef } from '../core/config';
+import { RACK_PRICE, KNACKS, MAX_PLUS, FUSE_SURE, FUSE_UP, POTS, PLUS_BONUS, RARITIES, SEASONS, potDef } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { ONLINE, store, useGame } from '../store';
-import { PotCard, PotImg, RarityTag, act, bonusText, fmt, pct, social, useBusy, Perks, Power, rarityPerks } from './bits';
-import { toast } from './toast';
-
-const sorted = (pots: G.Pot[]) =>
-  [...pots].sort((a, b) => potDef(b.def).rarity - potDef(a.def).rarity || a.def.localeCompare(b.def) || b.plus - a.plus);
-
-interface Stack { key: string; pots: G.Pot[] }
-/** Gộp các chậu giống hệt nhau vào một thẻ, vì vườn lớn có thể có vài trăm chậu. */
-function stacks(pots: G.Pot[]): Stack[] {
-  const by = new Map<string, Stack>();
-  for (const p of sorted(pots)) {
-    const key = `${p.def}+${p.plus}/${p.locked ? 'khoa' : G.isPlaced(store.state, p.id) ? 'vuon' : 'kho'}`;
-    const s = by.get(key);
-    if (s) s.pots.push(p); else by.set(key, { key, pots: [p] });
-  }
-  return [...by.values()];
-}
+import { Nature, PotCard, PotImg, RarityTag, act, bonusText, fmt, pct, social, Perks, Power } from './bits';
+import { Enhance } from './Enhance';
+import { stacks } from './potlist';
 
 /** Chạy hoạt cảnh ngắn rồi mới ra kết quả. Đóng bảng giữa chừng thì không mất gì. */
 function useSuspense(ms: number) {
@@ -40,159 +26,6 @@ export function PotsSheet({ initial }: { initial?: number }) {
     <>
       <div className="seg">{tabs.map(([k, name]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{name}</button>)}</div>
       {tab === 'enhance' ? <Enhance initial={initial} /> : tab === 'fuse' ? <Fuse /> : tab === 'swap' ? <Swap /> : <Album />}
-    </>
-  );
-}
-
-type Show = { how: 'gold' | 'forge'; win: boolean } | null;
-
-function Enhance({ initial }: { initial?: number }) {
-  const s = useGame();
-  const [id, setId] = useState<number | undefined>(initial ?? sorted(s.pots)[0]?.id);
-  const [swapMain, setSwapMain] = useState(false);
-  const [way, setWay] = useState<'gold' | 'forge'>('gold');
-  const [fodder, setFodder] = useState<number[]>([]);
-  const [hitting, hammer] = useSuspense(620);
-  const [charging, charge] = useSuspense(1500);
-  const [waiting, run] = useBusy();
-  const busy = hitting || charging || waiting;
-  const [shown, setShown] = useState<Show>(null);
-  const [confirm, setConfirm] = useState(false);
-  const pot = G.findPot(s, id ?? null);
-  const pick = (x?: number) => { setId(x); setShown(null); setConfirm(false); setFodder((f) => f.filter((y) => y !== x)); setSwapMain(false); };
-  if (!pot) return <p>Chọn một chậu bên dưới.</p>;
-
-  const max = pot.plus >= MAX_PLUS, feeding = way === 'forge' && !max && !swapMain;
-  const cost = ENHANCE[pot.plus];
-  const free = s.pots.filter((p) => p.id !== pot.id && G.isFree(s, p));
-  const used = fodder.map((f) => free.find((p) => p.id === f)).filter((p) => !!p);
-  const goldRate = G.enhanceRate(pot), forgeRate = G.forgeRate(pot, used);
-
-  const byGold = () => {
-    setShown(null); sfx('hammer'); setTimeout(() => sfx('hammer'), 310);
-    hammer(async () => {
-      const r = await act({ type: 'enhance', pot: pot.id });
-      if (!r) return;
-      setShown({ how: 'gold', win: r.success }); sfx(r.success ? 'win' : 'lose');
-    });
-  };
-  const byForge = () => {
-    setShown(null); sfx('charge');
-    charge(async () => {
-      const r = await act({ type: 'forge', pot: pot.id, fodder: used.map((p) => p.id) });
-      setFodder([]);
-      if (!r) return;
-      setShown({ how: 'forge', win: r.success }); sfx(r.success ? 'flash' : 'fizzle');
-    });
-  };
-  /** Thêm phôi rẻ nhất trong kho cho tới khi chạm trần hoặc đủ 3 chậu. */
-  const auto = () => {
-    const cheap = [...free].filter((p) => potDef(p.def).rarity === 0 && p.plus <= pot.plus).sort((a, b) => G.forgePrice(a) - G.forgePrice(b));
-    const n = [1, 2, 3].find((k) => G.forgeRate(pot, cheap.slice(0, k)) >= FORGE.cap[pot.plus]) ?? FORGE.maxFodder;
-    setFodder(cheap.slice(0, n).map((p) => p.id));
-    if (!cheap.length) toast('Không có chậu Thường nào rảnh để làm phôi', 'bad');
-  };
-  const buy = () => run(async () => {
-    const r = await act({ type: 'buy', def: 'clay', n: 1 });
-    if (r) { sfx('coin'); setFodder((f) => [...f, r.pot.id].slice(0, FORGE.maxFodder)); }
-  });
-
-  const mood = hitting ? 'hitting' : charging ? 'charging' : shown ? `${shown.how}-${shown.win ? 'win' : 'lose'}` : '';
-  const doubled = bonusText(G.potBonus(pot));
-  const status = hitting ? 'Đang đập…' : charging ? 'Đang dồn sức…'
-    : shown?.win ? `Thành công! Chậu lên +${pot.plus}`
-    : shown ? (shown.how === 'gold' ? `Trượt rồi. Chậu vẫn +${pot.plus}, lần sau tỷ lệ ${pct(goldRate)}` : `Phôi đã tan. Chậu vẫn +${pot.plus}`)
-    : doubled;
-
-  return (
-    <>
-      <div className="forge">
-        <div className="forge-pot">
-          <div className={`stage ${mood}`} key={`${pot.id}-${mood}-${pot.plus}-${pot.fails}`}>
-            <span className="aura" aria-hidden />
-            <PotImg def={pot.def} plus={pot.plus} size={148} />
-            {hitting && <span className="hammer" aria-hidden>🔨</span>}
-            {charging && used.map((p, i) => <span className={`fly f${i}`} key={p.id} aria-hidden><PotImg def={p.def} plus={p.plus} size={46} /></span>)}
-            {shown && <span className="sparks" aria-hidden>{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ '--a': `${i * 36}deg` } as React.CSSProperties} />)}</span>}
-          </div>
-          <div><b>{potDef(pot.def).name} +{pot.plus}</b> <RarityTag def={pot.def} /></div>
-          <div className="result" role="status">{status}</div>
-          {status === doubled && <small>{[...rarityPerks(potDef(pot.def).rarity).slice(1), potDef(pot.def).power && `🪄 ${POWERS[potDef(pot.def).power!].name}`].filter(Boolean).join(' · ')}</small>}
-        </div>
-
-        <div className="forge-side">
-          <div className="seg">
-            <button aria-pressed={way === 'gold'} disabled={busy} onClick={() => { setWay('gold'); setShown(null); }}>Gold và Bụi Mây</button>
-            <button aria-pressed={way === 'forge'} disabled={busy} onClick={() => { setWay('forge'); setShown(null); }}>Bằng phôi</button>
-          </div>
-          {max ? <p>Chậu đã đạt cấp tối đa +{MAX_PLUS}.</p> : way === 'gold' ? (
-            <>
-              <div className="stats">
-                <span>Tỷ lệ <b>{pct(goldRate)}</b></span>
-                <span>Thu thêm <b>{pct(G.potBonus(pot))} → {pct(G.potBonus(pot) + PLUS_BONUS)}</b></span>
-              </div>
-              <small>
-                {goldRate < 1 ? `Trượt thì giữ nguyên cấp, lần sau ${pct(Math.min(1, goldRate + cost.rate * PITY_STEP))}. ` : 'Lần này chắc chắn thành công. '}
-                {pot.fails > 0 && `Đã trượt ${pot.fails} lần liên tiếp.`}
-              </small>
-              <button className="primary" disabled={busy || s.gold < cost.gold || s.dust < cost.dust} onClick={byGold}>
-                Đập lên +{pot.plus + 1} · 🪙 {fmt(cost.gold)} · ✨ {cost.dust}
-              </button>
-              {(s.gold < cost.gold || s.dust < cost.dust) && !busy && (
-                <small>{s.gold < cost.gold ? `Thiếu ${fmt(cost.gold - s.gold)} Gold. ` : ''}{s.dust < cost.dust ? `Thiếu ${cost.dust - s.dust} Bụi Mây, thử nâng bằng phôi.` : ''}</small>
-              )}
-            </>
-          ) : (
-            <>
-              <div className="sockets">
-                {Array.from({ length: FORGE.maxFodder }, (_, i) => {
-                  const f = used[i];
-                  return f
-                    ? <button key={i} className="socket" disabled={busy} aria-label={`Bỏ phôi ${potDef(f.def).name} +${f.plus}`} onClick={() => setFodder((x) => x.filter((y) => y !== f.id))}>{!charging && <PotImg def={f.def} plus={f.plus} size={54} />}</button>
-                    : <span key={i} className="socket">Phôi</span>;
-                })}
-                <b className="rate">{used.length ? pct(forgeRate) : '–'}<small>tối đa {pct(FORGE.cap[pot.plus])}</small></b>
-              </div>
-              <div className="row">
-                <button className="grow" disabled={busy} onClick={auto}>Tự chọn phôi</button>
-                <button className="grow" disabled={busy || used.length >= FORGE.maxFodder || s.gold < COMMON_POT_PRICE} onClick={buy}>Mua phôi 🪙 {COMMON_POT_PRICE}</button>
-              </div>
-              <button className="primary charge" disabled={busy || !used.length} onClick={byForge}>Dồn sức lên +{pot.plus + 1}</button>
-              <small>{used.length && forgeRate < 0.05 ? 'Phôi này quá yếu so với chậu, nên dùng phôi cấp gần bằng.' : 'Trượt thì chậu giữ nguyên cấp nhưng mất phôi. Phôi cấp cao hoặc hiếm cho tỷ lệ cao hơn.'}</small>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="row wrap">
-        <button disabled={busy} onClick={() => run(() => act({ type: 'lock', pot: pot.id }))}>{pot.locked ? 'Bỏ khóa' : 'Khóa giữ lại'}</button>
-        {G.isFree(s, pot) && (confirm
-          ? <button className="danger" disabled={busy} onClick={() => run(async () => {
-              const r = await act({ type: 'recycle', pots: [pot.id] });
-              if (r) { toast(`+${r.dust} Bụi Mây`, 'good'); pick(sorted(store.state.pots)[0]?.id); }
-            })}>Chắc chắn tái chế</button>
-          : <button disabled={busy} onClick={() => setConfirm(true)}>Tái chế, nhận ✨ {RARITIES[potDef(pot.def).rarity].recycle}</button>)}
-      </div>
-
-      {feeding ? (
-        <>
-          <div className="row"><h3 className="grow">Chọn phôi</h3><button disabled={busy} onClick={() => setSwapMain(true)}>Đổi chậu chính</button></div>
-          <div className="grid">
-            {stacks(free).map(({ key, pots }) => {
-              const left = pots.filter((p) => !fodder.includes(p.id));
-              return <PotCard key={key} pot={pots[0]} count={left.length} selected={left.length < pots.length} disabled={busy || !left.length || used.length >= FORGE.maxFodder}
-                note={`Giá trị ${fmt(G.forgePrice(pots[0]))}`} onClick={() => { setShown(null); setFodder([...used.map((p) => p.id), left[0].id]); }} />;
-            })}
-          </div>
-          {!free.length && <p className="muted">Chưa có chậu rảnh. Chậu đang ở trong vườn hoặc đã khóa không làm phôi được.</p>}
-        </>
-      ) : <h3>Chọn chậu để nâng</h3>}
-      {!feeding && (
-        <div className="grid">
-          {stacks(s.pots).map(({ key, pots }) => <PotCard key={key} pot={pots[0]} count={pots.length} selected={pots.some((p) => p.id === id)} disabled={busy}
-            onClick={() => pick(pots[(pots.findIndex((p) => p.id === id) + 1) % pots.length].id)} />)}
-        </div>
-      )}
     </>
   );
 }
@@ -297,7 +130,7 @@ function Swap() {
   );
 }
 
-const WAYS = ['Mua ở Cửa hàng bất cứ lúc nào', 'Quầy chậu mỗi ngày, nhiệm vụ, hoặc ghép hai chậu Thường', 'Quầy chậu mỗi ngày, hoặc ghép hai chậu Hiếm', 'Thỉnh thoảng có ở quầy chậu, hoặc ghép hai chậu Cực Hiếm', 'Không bán. Ghép hai chậu Huyền Thoại'];
+const WAYS = ['Mua ở Cửa hàng bất cứ lúc nào', 'Quầy chậu mỗi ngày, nhiệm vụ, hoặc ghép hai chậu Thường', 'Ước nguyện, mua bằng Kim Cương, hoặc ghép hai chậu Hiếm', 'Ước nguyện, mua bằng Kim Cương, hoặc ghép hai chậu Cực Hiếm', 'Không bán. Ước nguyện, hoặc ghép hai chậu Huyền Thoại'];
 function Album() {
   const s = useGame();
   const [open, setOpen] = useState<string | null>(null);
@@ -318,6 +151,7 @@ function Album() {
                     <PotImg def={p.id} plus={known ? best : 0} />
                     <span className="pot-name">{p.name}</span>
                     <small>{known ? (best ? `Cao nhất +${best}` : 'Đã có') : 'Chưa có'}</small>
+                    {p.knack && <i className="knack" title={p.knack === 'season' ? `Mùa ${SEASONS[p.season!].name}` : KNACKS[p.knack].when}>{KNACKS[p.knack].icon}</i>}
                   </button>
                 );
               })}
@@ -342,10 +176,10 @@ function PotDetail({ id, back }: { id: string; back: () => void }) {
       <div className={`panel center ${hidden ? 'unknown' : ''}`}>
         <PotImg def={id} plus={known ? plus : 0} size={168} />
         <div><b>{d.name}{known && plus > 0 ? ` +${plus}` : ''}</b> <RarityTag def={id} /></div>
-        {hidden && <p>“{d.hint}”</p>}
+        {hidden ? <p>“{d.hint}”</p> : <p className="tale">{d.story}</p>}
         {known ? <small>{plus > best ? 'Chưa đạt cấp này. ' : ''}{bonusText(base + plus * PLUS_BONUS)}</small> : <small>Chậu này khởi đầu với {bonusText(base).toLowerCase()}.</small>}
         {d.rarity > 0 && <Perks rarity={d.rarity} />}
-        {!hidden && <Power def={id} />}
+        {!hidden && <><Nature def={id} /><Power def={id} /></>}
       </div>
       {known ? (
         <div className="levels">{Array.from({ length: MAX_PLUS + 1 }, (_, i) => (
@@ -353,7 +187,7 @@ function PotDetail({ id, back }: { id: string; back: () => void }) {
             <PotImg def={id} plus={i} size={52} /><small>+{i}{i > best && ' 🔒'}</small></button>
         ))}</div>
       ) : (
-        <><h3>Cách có được</h3><p>{id === 'angel' ? 'Mốc cuối của thành tích Nhà sưu tầm, hoặc ghép hai chậu Huyền Thoại.' : `${WAYS[d.rarity]}.`}{d.rarity > 0 && RACK_PRICE[d.rarity] ? ` Giá ở quầy: 🪙 ${fmt(RACK_PRICE[d.rarity])}.` : ''}</p></>
+        <><h3>Cách có được</h3><p>{id === 'angel' ? 'Mốc cuối của thành tích Nhà sưu tầm, hoặc ghép hai chậu Huyền Thoại.' : `${WAYS[d.rarity]}.`}{d.rarity === 1 ? ` Giá ở quầy: 🪙 ${fmt(RACK_PRICE[d.rarity])}.` : ''}</p></>
       )}
     </>
   );

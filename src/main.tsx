@@ -5,6 +5,7 @@ import { App } from './ui/App';
 import { Loading } from './ui/Loading';
 import { loadArt } from './game/art';
 import { startGarden } from './game/GardenScene';
+import { trackAway } from './prefs';
 import { ONLINE, store } from './store';
 
 const root = createRoot(document.getElementById('ui')!);
@@ -16,6 +17,7 @@ for (;;) {
     await new Promise<void>((retry) => root.render(<Loading error={(e as Error).message} retry={retry} home={!!code} />));
   }
 }
+trackAway();
 root.render(<App />);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !store.visiting) void store.refresh(); });
 

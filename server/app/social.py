@@ -267,6 +267,69 @@ def thanks(p, a, now, rng, speed):
     return {'hearts': len(rows), 'gold': gold}
 
 
+# ---- Giúp vườn bạn bè ----
+AID = rules.B['aid']
+
+
+def aid(p, a, now, rng, speed):
+    """Tưới hoặc bón phân cho một cây đang lớn của bạn bè. Không có Gold hay Kim Cương, chỉ có kinh nghiệm và thân thiết."""
+    member(p)
+    o = by_name(a['name'])
+    if o.id == p.id or not is_friend(p, o):
+        raise Refused('Chỉ giúp được vườn của bạn bè')
+    helps, day, feed = p.extra['today']['helps'], rules.day_of(now), a['how'] == 'feed'
+    if sum(helps.values()) >= AID['perDay']:
+        raise Refused(f"Hôm nay bạn đã giúp đủ {AID['perDay']} lần")
+    if helps.get(o.name, 0) >= AID['perGarden']:
+        raise Refused(f"Mỗi ngày chỉ giúp một vườn {AID['perGarden']} lần")
+    if feed and p.extra['bag']['compost'] < 1:
+        raise Refused('Bạn đã hết Phân hữu cơ')
+    # Mỗi yêu cầu đã giữ vườn của người gọi. Vườn bạn đang bận thì bỏ qua thay vì chờ, nên hai người giúp nhau cùng lúc không bị kẹt.
+    o = db.session.scalar(select(Player).where(Player.id == o.id).with_for_update(key_share=True, skip_locked=True).execution_options(populate_existing=True))
+    if o is None:
+        raise Refused('Bạn ấy đang làm vườn, thử lại sau một chút')
+    slot = db.session.scalar(select(Slot).where(Slot.player_id == o.id, Slot.ix == a['slot']).execution_options(populate_existing=True))
+    if slot is None or not slot.crop:
+        raise Refused('Chậu này không có cây')
+    if now >= slot.ready_ms:
+        raise Refused('Cây đã chín rồi')
+    if slot.helped:
+        raise Refused('Cây này đã có người giúp')
+    if not feed and slot.watered:
+        raise Refused('Cây đã được tưới')
+    o.extra = x = rules.with_defaults(o.extra)
+    got = x['aid']
+    if got['day'] != day:
+        got['day'], got['n'] = day, 0
+    if got['n'] >= AID['received']:
+        raise Refused('Hôm nay vườn này đã được giúp đủ rồi')
+    if feed:
+        if not rules.hasten(slot, slot.ready_ms - rules.base_ms(slot.crop) * AID['feed'] // 100 // speed, speed):
+            raise Refused('Cây này không thể nhanh hơn nữa')
+        p.extra['bag']['compost'] -= 1
+    else:
+        rules.sprinkle(slot, now, speed)
+    slot.helped = True
+    got['n'] += 1
+    row = got['by'].setdefault(p.name, {'water': 0, 'feed': 0})
+    row[a['how']] += 1
+    helps[o.name] = helps.get(o.name, 0) + 1
+    p.extra['ties'][o.name] = p.extra['ties'].get(o.name, 0) + (2 if feed else 1)
+    xp = AID['feedXp' if feed else 'waterXp']
+    return {'xp': xp, 'levelUps': rules.add_xp(p, xp)}
+
+
+def aid_seen(p, a, now, rng, speed):
+    """Đã xem lời nhắn bạn bè giúp vườn; mỗi người đã giúp được thêm một điểm thân thiết."""
+    by = p.extra['aid']['by']
+    if not by:
+        raise Refused('Chưa có ai giúp vườn')
+    for name in by:
+        p.extra['ties'][name] = p.extra['ties'].get(name, 0) + 1
+    p.extra['aid']['by'] = {}
+    return {}
+
+
 # ---- Xóa tài khoản ----
 def erase(p: Player) -> None:
     """Xóa vườn và mọi dữ liệu gắn với người chơi này. Hàng họ đã mua của người khác chỉ bỏ tên người mua."""
@@ -297,6 +360,8 @@ ACTIONS = {
     'unblock': (unblock, {'name': rules._text}),
     'heart': (heart, {'name': rules._text}),
     'thanks': (thanks, {}),
+    'aid': (aid, {'name': rules._text, 'slot': _BIG, 'how': rules._one_of(('water', 'feed'))}),
+    'aidSeen': (aid_seen, {}),
     'redeem': (codes.redeem, {'code': rules._text}),
     'report': (report, {'name': rules._text}),
 }
@@ -339,6 +404,15 @@ def board_json(p: Player) -> dict:
             'pot': x.best_pot, 'plus': x.best_score % 100, 'code': x.share_code,
             'hearts': x.hearts, 'avatar': rules.with_defaults(x.extra)['look']['avatar'],
         } for x in rows]}
+    # Vườn đẹp trong tuần: đếm tim nhận từ thứ Hai
+    today = rules.day_of(int(datetime.now(timezone.utc).timestamp() * 1000))
+    n = func.count().label('n')
+    rows = db.session.execute(select(Player, n).join(Heart, Heart.owner_id == Player.id).where(*ranked, Heart.day >= today - (today + 3) % 7)
+                              .group_by(Player.id).order_by(n.desc(), Player.created_at)).all()
+    out['garden'] = {'mine': next((i + 1 for i, (x, _) in enumerate(rows) if x.id == p.id), None), 'top': [{
+        'name': x.name, 'me': x.id == p.id, 'level': x.level, 'tiers': x.tiers, 'wealth': x.wealth, 'pot': x.best_pot, 'plus': x.best_score % 100,
+        'code': x.share_code, 'hearts': k, 'avatar': rules.with_defaults(x.extra)['look']['avatar'],
+    } for x, k in rows[:BOARD_SIZE]]}
     return out
 
 
@@ -379,8 +453,13 @@ def friends_json(p: Player) -> dict:
 
     def card(x):
         return {'name': x.name, 'level': x.level, 'tiers': x.tiers}
+
+    def feat(x):
+        """Chậu +16 bạn bè vừa đập được trong ba ngày qua."""
+        f = (x.extra or {}).get('feat')
+        return f['def'] if f and f['day'] >= rules.day_of(int(datetime.now(timezone.utc).timestamp() * 1000)) - 3 else None
     return {
-        'friends': [{**card(x), 'seen': int(x.last_seen_at.timestamp() * 1000)} for x, k, b in rows if k == b == 'friend'],
+        'friends': [{**card(x), 'seen': int(x.last_seen_at.timestamp() * 1000), 'feat': feat(x)} for x, k, b in rows if k == b == 'friend'],
         'sent': [card(x) for x, k, b in rows if k == 'friend' and b != 'friend'],
         'incoming': [card(x) for x in incoming(p)],
         'blocked': [card(x) for x, k, _ in rows if k == 'block'],
@@ -402,6 +481,7 @@ def shop_json(me: Player | None, o: Player, now: int) -> dict:
     """Phần của tiệm mà khách cần: hàng đang bày và tim."""
     offers = db.session.scalars(select(Listing).where(Listing.seller_id == o.id, Listing.status == 'open').order_by(Listing.id)).all()
     return {
+        'friend': bool(me and me.id != o.id and is_friend(me, o)),
         'offers': [listing_json(x, o.name) for x in offers], 'hearts': hearts_of(o),
         'heart': 'done' if me and o.id in hearts_today(me, rules.day_of(now)) else 'open' if o.google_sub and o.name and not (me and me.id == o.id) else 'none',
     }

@@ -8,7 +8,9 @@
    "xp": 1,
    "dust": 0.002,
    "level": 1,
-   "tier": 1
+   "tier": 1,
+   "group": "R",
+   "season": 3
   },
   {
    "id": "strawberry",
@@ -18,7 +20,9 @@
    "xp": 8,
    "dust": 0.03,
    "level": 2,
-   "tier": 1
+   "tier": 1,
+   "group": "Q",
+   "season": 0
   },
   {
    "id": "sunflower",
@@ -28,7 +32,9 @@
    "xp": 33,
    "dust": 0.12,
    "level": 3,
-   "tier": 1
+   "tier": 1,
+   "group": "H",
+   "season": 1
   },
   {
    "id": "pumpkin",
@@ -38,7 +44,21 @@
    "xp": 80,
    "dust": 0.35,
    "level": 3,
-   "tier": 2
+   "tier": 2,
+   "group": "R",
+   "season": 2
+  },
+  {
+   "id": "spinach",
+   "minutes": 10,
+   "seed": 9,
+   "price": 22,
+   "xp": 14,
+   "dust": 0.08,
+   "level": 3,
+   "tier": 2,
+   "group": "R",
+   "season": null
   },
   {
    "id": "grape",
@@ -48,7 +68,9 @@
    "xp": 190,
    "dust": 1,
    "level": 4,
-   "tier": 2
+   "tier": 2,
+   "group": "Q",
+   "season": 2
   },
   {
    "id": "moonflower",
@@ -58,7 +80,21 @@
    "xp": 300,
    "dust": 1,
    "level": 5,
-   "tier": 3
+   "tier": 3,
+   "group": "H",
+   "season": null
+  },
+  {
+   "id": "sweetpotato",
+   "minutes": 90,
+   "seed": 42,
+   "price": 147,
+   "xp": 100,
+   "dust": 0.49,
+   "level": 5,
+   "tier": 3,
+   "group": "L",
+   "season": 3
   },
   {
    "id": "tulip",
@@ -68,7 +104,9 @@
    "xp": 42,
    "dust": 0.14,
    "level": 6,
-   "tier": 3
+   "tier": 3,
+   "group": "H",
+   "season": 0
   },
   {
    "id": "daisy",
@@ -78,7 +116,21 @@
    "xp": 96,
    "dust": 0.34,
    "level": 8,
-   "tier": 4
+   "tier": 4,
+   "group": "H",
+   "season": 2
+  },
+  {
+   "id": "rice",
+   "minutes": 180,
+   "seed": 75,
+   "price": 235,
+   "xp": 145,
+   "dust": 0.89,
+   "level": 8,
+   "tier": 4,
+   "group": "L",
+   "season": 2
   },
   {
    "id": "lavender",
@@ -88,7 +140,21 @@
    "xp": 205,
    "dust": 0.9,
    "level": 11,
-   "tier": 5
+   "tier": 5,
+   "group": "D",
+   "season": null
+  },
+  {
+   "id": "chili",
+   "minutes": 40,
+   "seed": 38,
+   "price": 96,
+   "xp": 54,
+   "dust": 0.25,
+   "level": 11,
+   "tier": 5,
+   "group": "D",
+   "season": 2
   },
   {
    "id": "rose",
@@ -98,7 +164,21 @@
    "xp": 340,
    "dust": 1,
    "level": 14,
-   "tier": 6
+   "tier": 6,
+   "group": "H",
+   "season": 3
+  },
+  {
+   "id": "kumquat",
+   "minutes": 240,
+   "seed": 85,
+   "price": 360,
+   "xp": 245,
+   "dust": 1,
+   "level": 14,
+   "tier": 6,
+   "group": "Q",
+   "season": 0
   },
   {
    "id": "hydrangea",
@@ -108,7 +188,21 @@
    "xp": 590,
    "dust": 1,
    "level": 17,
-   "tier": 7
+   "tier": 7,
+   "group": "H",
+   "season": 1
+  },
+  {
+   "id": "ginger",
+   "minutes": 120,
+   "seed": 70,
+   "price": 230,
+   "xp": 145,
+   "dust": 0.63,
+   "level": 17,
+   "tier": 7,
+   "group": "D",
+   "season": 3
   },
   {
    "id": "lotus",
@@ -118,7 +212,21 @@
    "xp": 86,
    "dust": 0.25,
    "level": 20,
-   "tier": 8
+   "tier": 8,
+   "group": "H",
+   "season": 1
+  },
+  {
+   "id": "mushroom",
+   "minutes": 25,
+   "seed": 32,
+   "price": 86,
+   "xp": 50,
+   "dust": 0.17,
+   "level": 20,
+   "tier": 8,
+   "group": "R",
+   "season": 3
   },
   {
    "id": "tomato",
@@ -128,7 +236,21 @@
    "xp": 79,
    "dust": 0.21,
    "level": 23,
-   "tier": 9
+   "tier": 9,
+   "group": "R",
+   "season": 3
+  },
+  {
+   "id": "apricot",
+   "minutes": 360,
+   "seed": 140,
+   "price": 600,
+   "xp": 400,
+   "dust": 1,
+   "level": 23,
+   "tier": 9,
+   "group": "H",
+   "season": 0
   },
   {
    "id": "corn",
@@ -138,7 +260,21 @@
    "xp": 180,
    "dust": 0.6,
    "level": 26,
-   "tier": 10
+   "tier": 10,
+   "group": "L",
+   "season": 2
+  },
+  {
+   "id": "tea",
+   "minutes": 75,
+   "seed": 60,
+   "price": 200,
+   "xp": 125,
+   "dust": 0.42,
+   "level": 26,
+   "tier": 10,
+   "group": "C",
+   "season": 0
   },
   {
    "id": "bush-violet",
@@ -148,7 +284,21 @@
    "xp": 240,
    "dust": 0.78,
    "level": 29,
-   "tier": 11
+   "tier": 11,
+   "group": "H",
+   "season": null
+  },
+  {
+   "id": "peachblossom",
+   "minutes": 360,
+   "seed": 155,
+   "price": 690,
+   "xp": 460,
+   "dust": 1,
+   "level": 29,
+   "tier": 11,
+   "group": "H",
+   "season": 0
   },
   {
    "id": "peony",
@@ -158,7 +308,21 @@
    "xp": 340,
    "dust": 1,
    "level": 32,
-   "tier": 12
+   "tier": 12,
+   "group": "H",
+   "season": 0
+  },
+  {
+   "id": "passionfruit",
+   "minutes": 100,
+   "seed": 80,
+   "price": 310,
+   "xp": 200,
+   "dust": 0.54,
+   "level": 32,
+   "tier": 12,
+   "group": "Q",
+   "season": 1
   },
   {
    "id": "blueberry",
@@ -168,7 +332,21 @@
    "xp": 125,
    "dust": 0.29,
    "level": 35,
-   "tier": 13
+   "tier": 13,
+   "group": "Q",
+   "season": null
+  },
+  {
+   "id": "coffee",
+   "minutes": 300,
+   "seed": 150,
+   "price": 635,
+   "xp": 420,
+   "dust": 1,
+   "level": 35,
+   "tier": 13,
+   "group": "C",
+   "season": 3
   },
   {
    "id": "bush-rose",
@@ -178,7 +356,33 @@
    "xp": 470,
    "dust": 1,
    "level": 38,
-   "tier": 14
+   "tier": 14,
+   "group": "H",
+   "season": null
+  },
+  {
+   "id": "buckwheat",
+   "minutes": 60,
+   "seed": 65,
+   "price": 235,
+   "xp": 150,
+   "dust": 0.35,
+   "level": 41,
+   "tier": 15,
+   "group": "H",
+   "season": 2
+  },
+  {
+   "id": "mango",
+   "minutes": 240,
+   "seed": 145,
+   "price": 715,
+   "xp": 475,
+   "dust": 1,
+   "level": 44,
+   "tier": 16,
+   "group": "Q",
+   "season": 1
   },
   {
    "id": "watermelon",
@@ -188,7 +392,9 @@
    "xp": 760,
    "dust": 1,
    "level": 47,
-   "tier": 17
+   "tier": 17,
+   "group": "Q",
+   "season": 1
   },
   {
    "id": "orchid",
@@ -198,7 +404,21 @@
    "xp": 380,
    "dust": 0.9,
    "level": 50,
-   "tier": 18
+   "tier": 18,
+   "group": "H",
+   "season": 0
+  },
+  {
+   "id": "sesbania",
+   "minutes": 45,
+   "seed": 80,
+   "price": 240,
+   "xp": 150,
+   "dust": 0.27,
+   "level": 53,
+   "tier": 19,
+   "group": "H",
+   "season": 2
   },
   {
    "id": "bush-meadow",
@@ -208,7 +428,21 @@
    "xp": 1050,
    "dust": 1,
    "level": 56,
-   "tier": 20
+   "tier": 20,
+   "group": "H",
+   "season": null
+  },
+  {
+   "id": "lychee",
+   "minutes": 180,
+   "seed": 180,
+   "price": 675,
+   "xp": 430,
+   "dust": 0.89,
+   "level": 59,
+   "tier": 21,
+   "group": "Q",
+   "season": 1
   },
   {
    "id": "bougainvillea",
@@ -218,7 +452,33 @@
    "xp": 230,
    "dust": 0.44,
    "level": 62,
-   "tier": 22
+   "tier": 22,
+   "group": "H",
+   "season": 1
+  },
+  {
+   "id": "artichoke",
+   "minutes": 150,
+   "seed": 170,
+   "price": 650,
+   "xp": 415,
+   "dust": 0.76,
+   "level": 65,
+   "tier": 23,
+   "group": "D",
+   "season": 3
+  },
+  {
+   "id": "pomelo",
+   "minutes": 360,
+   "seed": 260,
+   "price": 1020,
+   "xp": 645,
+   "dust": 1,
+   "level": 68,
+   "tier": 24,
+   "group": "Q",
+   "season": 2
   },
   {
    "id": "bush-cosmos",
@@ -228,7 +488,9 @@
    "xp": 350,
    "dust": 0.7,
    "level": 71,
-   "tier": 25
+   "tier": 25,
+   "group": "H",
+   "season": 2
   },
   {
    "id": "pineapple",
@@ -238,7 +500,9 @@
    "xp": 660,
    "dust": 1,
    "level": 80,
-   "tier": 28
+   "tier": 28,
+   "group": "Q",
+   "season": 1
   },
   {
    "id": "bush-hydrangea",
@@ -248,7 +512,21 @@
    "xp": 1050,
    "dust": 1,
    "level": 86,
-   "tier": 30
+   "tier": 30,
+   "group": "H",
+   "season": null
+  },
+  {
+   "id": "bauhinia",
+   "minutes": 90,
+   "seed": 145,
+   "price": 545,
+   "xp": 355,
+   "dust": 0.49,
+   "level": 92,
+   "tier": 32,
+   "group": "H",
+   "season": 0
   },
   {
    "id": "chrysanthemum",
@@ -258,7 +536,21 @@
    "xp": 530,
    "dust": 0.78,
    "level": 101,
-   "tier": 35
+   "tier": 35,
+   "group": "H",
+   "season": 2
+  },
+  {
+   "id": "staranise",
+   "minutes": 300,
+   "seed": 305,
+   "price": 1280,
+   "xp": 830,
+   "dust": 1,
+   "level": 104,
+   "tier": 36,
+   "group": "D",
+   "season": 3
   },
   {
    "id": "bush-daisy",
@@ -268,7 +560,21 @@
    "xp": 2000,
    "dust": 1,
    "level": 116,
-   "tier": 40
+   "tier": 40,
+   "group": "H",
+   "season": 3
+  },
+  {
+   "id": "durian",
+   "minutes": 600,
+   "seed": 595,
+   "price": 2305,
+   "xp": 1405,
+   "dust": 1,
+   "level": 122,
+   "tier": 42,
+   "group": "Q",
+   "season": 1
   },
   {
    "id": "dragonfruit",
@@ -278,7 +584,9 @@
    "xp": 1200,
    "dust": 1,
    "level": 131,
-   "tier": 45
+   "tier": 45,
+   "group": "Q",
+   "season": 1
   },
   {
    "id": "crystal",
@@ -288,7 +596,21 @@
    "xp": 1850,
    "dust": 1,
    "level": 146,
-   "tier": 50
+   "tier": 50,
+   "group": "H",
+   "season": null
+  },
+  {
+   "id": "ginseng",
+   "minutes": 720,
+   "seed": 900,
+   "price": 3760,
+   "xp": 2305,
+   "dust": 1,
+   "level": 161,
+   "tier": 55,
+   "group": "D",
+   "season": 3
   },
   {
    "id": "starflower",
@@ -298,140 +620,434 @@
    "xp": 3300,
    "dust": 1,
    "level": 176,
-   "tier": 60
+   "tier": 60,
+   "group": "H",
+   "season": null
   }
  ],
  "pots": [
   {
    "id": "clay",
    "rarity": 0,
-   "power": null
+   "power": null,
+   "group": "R",
+   "knack": null,
+   "season": null
   },
   {
    "id": "porcelain",
    "rarity": 0,
-   "power": null
+   "power": null,
+   "group": "H",
+   "knack": null,
+   "season": null
   },
   {
    "id": "pine",
    "rarity": 0,
-   "power": null
+   "power": null,
+   "group": "L",
+   "knack": null,
+   "season": null
   },
   {
    "id": "pebble",
    "rarity": 0,
-   "power": null
+   "power": null,
+   "group": "D",
+   "knack": null,
+   "season": null
   },
   {
    "id": "slate",
    "rarity": 0,
-   "power": null
+   "power": null,
+   "group": "C",
+   "knack": null,
+   "season": null
   },
   {
    "id": "bamboo",
    "rarity": 0,
-   "power": null
+   "power": null,
+   "group": "R",
+   "knack": null,
+   "season": null
+  },
+  {
+   "id": "jar",
+   "rarity": 0,
+   "power": null,
+   "group": "Q",
+   "knack": null,
+   "season": null
+  },
+  {
+   "id": "coconut",
+   "rarity": 0,
+   "power": null,
+   "group": "D",
+   "knack": null,
+   "season": null
+  },
+  {
+   "id": "terrazzo",
+   "rarity": 0,
+   "power": null,
+   "group": "C",
+   "knack": null,
+   "season": null
   },
   {
    "id": "indigo",
    "rarity": 1,
-   "power": null
+   "power": null,
+   "group": "H",
+   "knack": "day",
+   "season": null
   },
   {
-   "id": "mint",
+   "id": "celadon",
    "rarity": 1,
-   "power": null
+   "power": null,
+   "group": "R",
+   "knack": "rain",
+   "season": null
   },
   {
    "id": "peach",
    "rarity": 1,
-   "power": null
+   "power": null,
+   "group": "H",
+   "knack": "season",
+   "season": 0
+  },
+  {
+   "id": "waterwheel",
+   "rarity": 1,
+   "power": null,
+   "group": "L",
+   "knack": "rain",
+   "season": null
+  },
+  {
+   "id": "koi",
+   "rarity": 1,
+   "power": null,
+   "group": "L",
+   "knack": "rain",
+   "season": null
+  },
+  {
+   "id": "sapa",
+   "rarity": 1,
+   "power": null,
+   "group": "C",
+   "knack": "season",
+   "season": 3
+  },
+  {
+   "id": "leafhat",
+   "rarity": 1,
+   "power": null,
+   "group": "L",
+   "knack": "sun",
+   "season": null
+  },
+  {
+   "id": "crackle",
+   "rarity": 1,
+   "power": null,
+   "group": "D",
+   "knack": "group",
+   "season": null
+  },
+  {
+   "id": "brocade",
+   "rarity": 1,
+   "power": null,
+   "group": "R",
+   "knack": "group",
+   "season": null
+  },
+  {
+   "id": "coracle",
+   "rarity": 1,
+   "power": null,
+   "group": "Q",
+   "knack": "sun",
+   "season": null
+  },
+  {
+   "id": "mint",
+   "rarity": 1,
+   "power": null,
+   "group": "D",
+   "knack": "rain",
+   "season": null
   },
   {
    "id": "gear",
    "rarity": 1,
-   "power": null
+   "power": null,
+   "group": "C",
+   "knack": "day",
+   "season": null
   },
   {
    "id": "aquarium",
    "rarity": 1,
-   "power": null
+   "power": null,
+   "group": "H",
+   "knack": "group",
+   "season": null
   },
   {
    "id": "frost",
    "rarity": 1,
-   "power": null
+   "power": null,
+   "group": "Q",
+   "knack": "season",
+   "season": 3
   },
   {
    "id": "coral",
    "rarity": 2,
-   "power": null
+   "power": null,
+   "group": "H",
+   "knack": "day",
+   "season": null
   },
   {
-   "id": "dewglass",
+   "id": "nacre",
    "rarity": 2,
-   "power": null
+   "power": null,
+   "group": "H",
+   "knack": "night",
+   "season": null
   },
   {
-   "id": "bronze",
+   "id": "drum",
    "rarity": 2,
-   "power": null
+   "power": null,
+   "group": "L",
+   "knack": "near",
+   "season": null
   },
   {
    "id": "amethyst",
    "rarity": 2,
-   "power": null
+   "power": null,
+   "group": "D",
+   "knack": "night",
+   "season": null
   },
   {
    "id": "dragon",
    "rarity": 2,
-   "power": null
+   "power": null,
+   "group": "D",
+   "knack": "rain",
+   "season": null
+  },
+  {
+   "id": "flambe",
+   "rarity": 2,
+   "power": null,
+   "group": "D",
+   "knack": "sun",
+   "season": null
+  },
+  {
+   "id": "mooncake",
+   "rarity": 2,
+   "power": null,
+   "group": "Q",
+   "knack": "season",
+   "season": 2
+  },
+  {
+   "id": "woodblock",
+   "rarity": 2,
+   "power": null,
+   "group": "R",
+   "knack": "group",
+   "season": null
+  },
+  {
+   "id": "chudau",
+   "rarity": 2,
+   "power": null,
+   "group": "H",
+   "knack": "near",
+   "season": null
+  },
+  {
+   "id": "lacquer",
+   "rarity": 2,
+   "power": null,
+   "group": "C",
+   "knack": "group",
+   "season": null
+  },
+  {
+   "id": "puppet",
+   "rarity": 2,
+   "power": null,
+   "group": "Q",
+   "knack": "rain",
+   "season": null
+  },
+  {
+   "id": "dewglass",
+   "rarity": 2,
+   "power": null,
+   "group": "H",
+   "knack": "day",
+   "season": null
+  },
+  {
+   "id": "bronze",
+   "rarity": 2,
+   "power": null,
+   "group": "R",
+   "knack": "near",
+   "season": null
   },
   {
    "id": "lava",
    "rarity": 2,
-   "power": null
+   "power": null,
+   "group": "D",
+   "knack": "sun",
+   "season": null
   },
   {
    "id": "candy",
    "rarity": 2,
-   "power": null
+   "power": null,
+   "group": "Q",
+   "knack": "season",
+   "season": 0
   },
   {
-   "id": "crescent",
+   "id": "starlamp",
    "rarity": 3,
-   "power": null
+   "power": null,
+   "group": "Q",
+   "knack": "night",
+   "season": null
   },
   {
    "id": "stump",
    "rarity": 3,
-   "power": null
+   "power": null,
+   "group": "L",
+   "knack": "near",
+   "season": null
+  },
+  {
+   "id": "tripods",
+   "rarity": 3,
+   "power": null,
+   "group": "C",
+   "knack": "group",
+   "season": null
+  },
+  {
+   "id": "hoian",
+   "rarity": 3,
+   "power": null,
+   "group": "H",
+   "knack": "night",
+   "season": null
+  },
+  {
+   "id": "giong",
+   "rarity": 3,
+   "power": null,
+   "group": "L",
+   "knack": "sun",
+   "season": null
+  },
+  {
+   "id": "pavilion",
+   "rarity": 3,
+   "power": null,
+   "group": "D",
+   "knack": "day",
+   "season": null
+  },
+  {
+   "id": "halong",
+   "rarity": 3,
+   "power": null,
+   "group": "Q",
+   "knack": "season",
+   "season": 1
+  },
+  {
+   "id": "crescent",
+   "rarity": 3,
+   "power": null,
+   "group": "H",
+   "knack": "night",
+   "season": null
   },
   {
    "id": "cauldron",
    "rarity": 3,
-   "power": null
+   "power": null,
+   "group": "D",
+   "knack": "rain",
+   "season": null
   },
   {
    "id": "neon",
    "rarity": 3,
-   "power": null
+   "power": null,
+   "group": "H",
+   "knack": "night",
+   "season": null
   },
   {
    "id": "rainbow",
    "rarity": 4,
-   "power": "rainbow"
+   "power": "rainbow",
+   "group": null,
+   "knack": null,
+   "season": null
+  },
+  {
+   "id": "lacbird",
+   "rarity": 4,
+   "power": "wings",
+   "group": null,
+   "knack": null,
+   "season": null
+  },
+  {
+   "id": "dragonfairy",
+   "rarity": 4,
+   "power": "eggs",
+   "group": null,
+   "knack": null,
+   "season": null
   },
   {
    "id": "angel",
    "rarity": 4,
-   "power": "wings"
+   "power": "wings",
+   "group": null,
+   "knack": null,
+   "season": null
   }
  ],
  "rarities": [
   {
    "bonus": 0,
    "fast": 0,
+   "fit": 3,
    "dust": 0,
    "luck": 100,
    "recycle": 1
@@ -439,6 +1055,7 @@
   {
    "bonus": 0.05,
    "fast": 4,
+   "fit": 5,
    "dust": 0,
    "luck": 100,
    "recycle": 4
@@ -446,6 +1063,7 @@
   {
    "bonus": 0.1,
    "fast": 8,
+   "fit": 8,
    "dust": 25,
    "luck": 100,
    "recycle": 12
@@ -453,6 +1071,7 @@
   {
    "bonus": 0.2,
    "fast": 12,
+   "fit": 12,
    "dust": 50,
    "luck": 150,
    "recycle": 30
@@ -460,6 +1079,7 @@
   {
    "bonus": 0.3,
    "fast": 18,
+   "fit": 12,
    "dust": 100,
    "luck": 200,
    "recycle": 80
@@ -875,67 +1495,67 @@
    "dust": 1
   },
   {
-   "rate": 1,
+   "rate": 0.95,
    "gold": 100,
    "dust": 2
   },
   {
-   "rate": 1,
+   "rate": 0.9,
    "gold": 200,
    "dust": 3
   },
   {
-   "rate": 0.95,
+   "rate": 0.85,
    "gold": 350,
    "dust": 4
   },
   {
-   "rate": 0.9,
+   "rate": 0.78,
    "gold": 600,
    "dust": 6
   },
   {
-   "rate": 0.8,
+   "rate": 0.7,
    "gold": 900,
    "dust": 8
   },
   {
-   "rate": 0.7,
+   "rate": 0.62,
    "gold": 1400,
    "dust": 11
   },
   {
-   "rate": 0.6,
+   "rate": 0.54,
    "gold": 2100,
    "dust": 15
   },
   {
-   "rate": 0.5,
+   "rate": 0.46,
    "gold": 3000,
    "dust": 20
   },
   {
-   "rate": 0.42,
+   "rate": 0.38,
    "gold": 4300,
    "dust": 27
   },
   {
-   "rate": 0.35,
+   "rate": 0.32,
    "gold": 6100,
    "dust": 36
   },
   {
-   "rate": 0.28,
+   "rate": 0.26,
    "gold": 8300,
    "dust": 48
   },
   {
-   "rate": 0.22,
+   "rate": 0.2,
    "gold": 11000,
    "dust": 64
   },
   {
-   "rate": 0.17,
+   "rate": 0.16,
    "gold": 14500,
    "dust": 85
   },
@@ -950,7 +1570,39 @@
    "dust": 140
   }
  ],
- "pityStep": 0.25,
+ "keeps": [
+  4,
+  7,
+  10,
+  12,
+  14
+ ],
+ "fire": 15,
+ "traits": {
+  "golden": {
+   "pct": [
+    4,
+    7,
+    12
+   ]
+  },
+  "aroma": {
+   "pct": [
+    10,
+    18,
+    30
+   ]
+  },
+  "spirit": {
+   "pct": [
+    25,
+    50,
+    100
+   ]
+  }
+ },
+ "traitFrom": 14,
+ "traitCost": 150,
  "plusBonus": 0.05,
  "wingsPct": 10,
  "forge": {
@@ -1005,7 +1657,13 @@
    200,
    250
   ],
-  "keepPct": 80
+  "keepPct": 80,
+  "lowPct": [
+   100,
+   60,
+   40,
+   20
+  ]
  },
  "starterPots": 4,
  "fuseFee": [
@@ -1059,14 +1717,14 @@
    "ten": 90,
    "odds": [
     0,
-    8000,
-    1740,
-    250,
-    10
+    8495,
+    1400,
+    100,
+    5
    ],
    "sure": 2,
    "pity": {
-    "after": 50,
+    "after": 80,
     "rarity": 3
    }
   }
@@ -1104,7 +1762,8 @@
    "pct": 20,
    "dust": 5,
    "gems": 3
-  }
+  },
+  "siltEvery": 4
  },
  "valueTiers": [
   {
@@ -1169,7 +1828,10 @@
     "gold": 50,
     "dust": 2,
     "gems": 0,
-    "pot": null
+    "pot": null,
+    "bag": {
+     "compost": 1
+    }
    },
    {
     "id": "water",
@@ -1178,7 +1840,10 @@
     "gold": 50,
     "dust": 2,
     "gems": 0,
-    "pot": null
+    "pot": null,
+    "bag": {
+     "compost": 1
+    }
    },
    {
     "id": "harvest25",
@@ -1187,7 +1852,10 @@
     "gold": 90,
     "dust": 3,
     "gems": 0,
-    "pot": null
+    "pot": null,
+    "bag": {
+     "compost": 1
+    }
    }
   ],
   [
@@ -1198,7 +1866,8 @@
     "gold": 100,
     "dust": 3,
     "gems": 3,
-    "pot": null
+    "pot": null,
+    "bag": {}
    },
    {
     "id": "greet",
@@ -1207,7 +1876,8 @@
     "gold": 100,
     "dust": 3,
     "gems": 3,
-    "pot": null
+    "pot": null,
+    "bag": {}
    },
    {
     "id": "deliver5",
@@ -1216,7 +1886,8 @@
     "gold": 160,
     "dust": 4,
     "gems": 5,
-    "pot": null
+    "pot": null,
+    "bag": {}
    },
    {
     "id": "deliver4",
@@ -1225,7 +1896,8 @@
     "gold": 130,
     "dust": 3,
     "gems": 4,
-    "pot": null
+    "pot": null,
+    "bag": {}
    }
   ],
   [
@@ -1236,7 +1908,10 @@
     "gold": 0,
     "dust": 0,
     "gems": 0,
-    "pot": 1
+    "pot": null,
+    "bag": {
+     "goldTicket": 3
+    }
    },
    {
     "id": "fuse",
@@ -1245,7 +1920,10 @@
     "gold": 0,
     "dust": 0,
     "gems": 0,
-    "pot": 1
+    "pot": null,
+    "bag": {
+     "goldTicket": 3
+    }
    },
    {
     "id": "enhance5",
@@ -1254,7 +1932,10 @@
     "gold": 0,
     "dust": 2,
     "gems": 0,
-    "pot": 1
+    "pot": null,
+    "bag": {
+     "goldTicket": 3
+    }
    }
   ]
  ],
@@ -1267,19 +1948,19 @@
  ],
  "rack": [
   [
+   0,
+   1,
+   0.5
+  ],
+  [
    1,
    1,
    0
   ],
   [
    1,
-   2,
-   0.5
-  ],
-  [
-   2,
-   3,
-   0.25
+   1,
+   0
   ]
  ],
  "checkin": [
@@ -1287,43 +1968,54 @@
    "gold": 40,
    "dust": 0,
    "gems": 5,
-   "pot": null
+   "pot": null,
+   "bag": {}
   },
   {
    "gold": 0,
    "dust": 3,
    "gems": 0,
-   "pot": null
+   "pot": null,
+   "bag": {
+    "silt": 1
+   }
   },
   {
    "gold": 80,
    "dust": 0,
    "gems": 10,
-   "pot": null
+   "pot": null,
+   "bag": {}
   },
   {
    "gold": 0,
    "dust": 0,
    "gems": 0,
-   "pot": 1
+   "pot": 1,
+   "bag": {}
   },
   {
    "gold": 120,
    "dust": 0,
    "gems": 15,
-   "pot": null
+   "pot": null,
+   "bag": {}
   },
   {
    "gold": 0,
    "dust": 8,
    "gems": 0,
-   "pot": null
+   "pot": null,
+   "bag": {
+    "silt": 1
+   }
   },
   {
    "gold": 0,
    "dust": 5,
    "gems": 30,
-   "pot": 2
+   "pot": 2,
+   "bag": {}
   }
  ],
  "stars": [
@@ -1451,10 +2143,10 @@
   {
    "id": "album",
    "goals": [
-    6,
-    12,
-    18,
-    23
+    8,
+    20,
+    36,
+    51
    ],
    "title": "Nhà sưu tầm"
   },
@@ -1535,31 +2227,36 @@
    "gold": 100,
    "dust": 5,
    "gems": 5,
-   "pot": null
+   "pot": null,
+   "bag": {}
   },
   {
    "gold": 0,
    "dust": 15,
    "gems": 15,
-   "pot": 1
+   "pot": 1,
+   "bag": {}
   },
   {
    "gold": 0,
    "dust": 40,
    "gems": 30,
-   "pot": 2
+   "pot": 2,
+   "bag": {}
   },
   {
    "gold": 0,
    "dust": 100,
    "gems": 60,
-   "pot": 3
+   "pot": 3,
+   "bag": {}
   },
   {
    "gold": 0,
    "dust": 200,
    "gems": 120,
-   "pot": 3
+   "pot": 3,
+   "bag": {}
   }
  ],
  "albumPot": "angel",
@@ -1589,10 +2286,10 @@
   }
  },
  "gemPot": [
-  2,
-  20,
-  80,
-  400
+  5,
+  25,
+  130,
+  1000
  ],
  "gemCrop": {
   "base": 20,
@@ -1653,8 +2350,10 @@
     "gold": 60,
     "dust": 0,
     "gems": 5,
-    "pot": null
-   }
+    "pot": null,
+    "bag": {}
+   },
+   "xpPct": 40
   },
   {
    "tasks": [
@@ -1675,8 +2374,10 @@
     "gold": 0,
     "dust": 5,
     "gems": 5,
-    "pot": null
-   }
+    "pot": null,
+    "bag": {}
+   },
+   "xpPct": 40
   },
   {
    "tasks": [
@@ -1697,8 +2398,10 @@
     "gold": 0,
     "dust": 0,
     "gems": 10,
-    "pot": 1
-   }
+    "pot": 1,
+    "bag": {}
+   },
+   "xpPct": 40
   },
   {
    "tasks": [
@@ -1719,8 +2422,10 @@
     "gold": 100,
     "dust": 6,
     "gems": 10,
-    "pot": null
-   }
+    "pot": null,
+    "bag": {}
+   },
+   "xpPct": 40
   },
   {
    "tasks": [
@@ -1741,8 +2446,10 @@
     "gold": 0,
     "dust": 0,
     "gems": 10,
-    "pot": 2
-   }
+    "pot": 2,
+    "bag": {}
+   },
+   "xpPct": 30
   },
   {
    "tasks": [
@@ -1763,8 +2470,10 @@
     "gold": 0,
     "dust": 12,
     "gems": 15,
-    "pot": null
-   }
+    "pot": null,
+    "bag": {}
+   },
+   "xpPct": 30
   },
   {
    "tasks": [
@@ -1785,8 +2494,10 @@
     "gold": 150,
     "dust": 0,
     "gems": 15,
-    "pot": 1
-   }
+    "pot": 1,
+    "bag": {}
+   },
+   "xpPct": 30
   },
   {
    "tasks": [
@@ -1807,8 +2518,10 @@
     "gold": 0,
     "dust": 20,
     "gems": 20,
-    "pot": null
-   }
+    "pot": null,
+    "bag": {}
+   },
+   "xpPct": 30
   },
   {
    "tasks": [
@@ -1829,8 +2542,10 @@
     "gold": 0,
     "dust": 0,
     "gems": 20,
-    "pot": 2
-   }
+    "pot": 2,
+    "bag": {}
+   },
+   "xpPct": 25
   },
   {
    "tasks": [
@@ -1851,8 +2566,10 @@
     "gold": 300,
     "dust": 25,
     "gems": 25,
-    "pot": null
-   }
+    "pot": null,
+    "bag": {}
+   },
+   "xpPct": 25
   },
   {
    "tasks": [
@@ -1873,8 +2590,10 @@
     "gold": 0,
     "dust": 0,
     "gems": 30,
-    "pot": 2
-   }
+    "pot": 2,
+    "bag": {}
+   },
+   "xpPct": 25
   },
   {
    "tasks": [
@@ -1895,8 +2614,10 @@
     "gold": 0,
     "dust": 0,
     "gems": 50,
-    "pot": 3
-   }
+    "pot": 3,
+    "bag": {}
+   },
+   "xpPct": 25
   }
  ],
  "helpers": [
@@ -1962,13 +2683,427 @@
   "every": 4,
   "xpPct": 50
  },
+ "cutCap": 50,
+ "seasonPct": 15,
+ "knacks": {
+  "day": {
+   "pct": 15
+  },
+  "night": {
+   "pct": 15
+  },
+  "rain": {
+   "pct": 20
+  },
+  "sun": {
+   "pct": 20
+  },
+  "season": {
+   "pct": 20
+  },
+  "group": {
+   "pct": 10
+  },
+  "near": {
+   "pct": 5
+  }
+ },
+ "eggEvery": 100,
+ "dayChest": {
+  "gold": 20,
+  "dust": 3,
+  "gems": 2,
+  "pot": null,
+  "bag": {
+   "compost": 1
+  }
+ },
+ "weekTasks": [
+  [
+   "harvests",
+   150
+  ],
+  [
+   "delivered",
+   12
+  ],
+  [
+   "served",
+   250
+  ],
+  [
+   "enhances",
+   10
+  ],
+  [
+   "plays",
+   6
+  ]
+ ],
+ "weekChest": {
+  "gold": 0,
+  "dust": 10,
+  "gems": 0,
+  "pot": null,
+  "bag": {
+   "gemTicket": 1,
+   "sundial": 1
+  }
+ },
+ "comeback": {
+  "days": 7,
+  "prize": {
+   "gold": 200,
+   "dust": 10,
+   "gems": 15,
+   "pot": null,
+   "bag": {
+    "goldTicket": 3,
+    "compost": 3,
+    "silt": 2
+   }
+  }
+ },
+ "boosts": {
+  "compost": 15,
+  "silt": 30,
+  "sundial": 25,
+  "perDay": 10
+ },
+ "compostWorth": 100,
+ "aid": {
+  "perDay": 10,
+  "perGarden": 3,
+  "received": 10,
+  "waterXp": 2,
+  "feedXp": 5,
+  "feed": 10
+ },
+ "digRest": 1,
+ "weather": {
+  "every": 200,
+  "sun": 15,
+  "rain": 10,
+  "after": 5,
+  "sunPct": 10,
+  "luck": 2
+ },
+ "dayEnds": [
+  1.5,
+  6,
+  8,
+  12
+ ],
+ "ground": [
+  {
+   "id": "hat",
+   "price": 1500,
+   "tier": 1,
+   "green": 4,
+   "set": "porch"
+  },
+  {
+   "id": "jar",
+   "price": 3000,
+   "tier": 2,
+   "green": 5,
+   "set": "porch"
+  },
+  {
+   "id": "lantern",
+   "price": 7000,
+   "tier": 3,
+   "green": 6,
+   "set": "feast"
+  },
+  {
+   "id": "dragonfly",
+   "price": 12000,
+   "tier": 4,
+   "green": 5,
+   "set": "feast"
+  },
+  {
+   "id": "daybed",
+   "price": 25000,
+   "tier": 5,
+   "green": 7,
+   "set": "porch"
+  },
+  {
+   "id": "bicycle",
+   "price": 60000,
+   "tier": 7,
+   "green": 8,
+   "set": "market"
+  },
+  {
+   "id": "trellis",
+   "price": 120000,
+   "tier": 9,
+   "green": 8,
+   "set": "market"
+  },
+  {
+   "id": "carrier",
+   "price": 250000,
+   "tier": 12,
+   "green": 9,
+   "set": "market"
+  },
+  {
+   "id": "pole",
+   "price": 500000,
+   "tier": 15,
+   "green": 10,
+   "set": "feast"
+  }
+ ],
+ "spots": 3,
+ "green": {
+  "decor": 60,
+  "tree": 4,
+  "set": 6,
+  "clean": 25,
+  "floor": 10,
+  "litter": 5,
+  "sweep": 3,
+  "fade": 6,
+  "kinds": 10,
+  "watered": 5,
+  "levels": [
+   {
+    "at": 0,
+    "fast": 0,
+    "guests": 0,
+    "hours": 24
+   },
+   {
+    "at": 25,
+    "fast": 2,
+    "guests": 5,
+    "hours": 22
+   },
+   {
+    "at": 50,
+    "fast": 4,
+    "guests": 10,
+    "hours": 20
+   },
+   {
+    "at": 75,
+    "fast": 6,
+    "guests": 15,
+    "hours": 18
+   },
+   {
+    "at": 100,
+    "fast": 8,
+    "guests": 20,
+    "hours": 16
+   }
+  ]
+ },
+ "styles": [
+  {
+   "id": "terrace",
+   "slot": "scene",
+   "gold": 20000,
+   "gems": 0
+  },
+  {
+   "id": "bay",
+   "slot": "scene",
+   "gold": 80000,
+   "gems": 0
+  },
+  {
+   "id": "lotus",
+   "slot": "scene",
+   "gold": 0,
+   "gems": 80
+  },
+  {
+   "id": "town",
+   "slot": "scene",
+   "gold": 0,
+   "gems": 120
+  },
+  {
+   "id": "thatch",
+   "slot": "front",
+   "gold": 15000,
+   "gems": 0
+  },
+  {
+   "id": "tile",
+   "slot": "front",
+   "gold": 60000,
+   "gems": 0
+  },
+  {
+   "id": "cloth",
+   "slot": "front",
+   "gold": 0,
+   "gems": 50
+  },
+  {
+   "id": "oldtown",
+   "slot": "front",
+   "gold": 0,
+   "gems": 100
+  },
+  {
+   "id": "rabbit-0",
+   "slot": "rabbit",
+   "gold": 3000,
+   "gems": 0
+  },
+  {
+   "id": "rabbit-1",
+   "slot": "rabbit",
+   "gold": 10000,
+   "gems": 0
+  },
+  {
+   "id": "rabbit-2",
+   "slot": "rabbit",
+   "gold": 50000,
+   "gems": 0
+  },
+  {
+   "id": "rabbit-3",
+   "slot": "rabbit",
+   "gold": 0,
+   "gems": 40
+  },
+  {
+   "id": "frog-0",
+   "slot": "frog",
+   "gold": 3000,
+   "gems": 0
+  },
+  {
+   "id": "frog-1",
+   "slot": "frog",
+   "gold": 10000,
+   "gems": 0
+  },
+  {
+   "id": "frog-2",
+   "slot": "frog",
+   "gold": 50000,
+   "gems": 0
+  },
+  {
+   "id": "frog-3",
+   "slot": "frog",
+   "gold": 0,
+   "gems": 40
+  },
+  {
+   "id": "bear-0",
+   "slot": "bear",
+   "gold": 3000,
+   "gems": 0
+  },
+  {
+   "id": "bear-1",
+   "slot": "bear",
+   "gold": 10000,
+   "gems": 0
+  },
+  {
+   "id": "bear-2",
+   "slot": "bear",
+   "gold": 50000,
+   "gems": 0
+  },
+  {
+   "id": "bear-3",
+   "slot": "bear",
+   "gold": 0,
+   "gems": 40
+  },
+  {
+   "id": "owl-0",
+   "slot": "owl",
+   "gold": 3000,
+   "gems": 0
+  },
+  {
+   "id": "owl-1",
+   "slot": "owl",
+   "gold": 10000,
+   "gems": 0
+  },
+  {
+   "id": "owl-2",
+   "slot": "owl",
+   "gold": 50000,
+   "gems": 0
+  },
+  {
+   "id": "owl-3",
+   "slot": "owl",
+   "gold": 0,
+   "gems": 40
+  },
+  {
+   "id": "fox-0",
+   "slot": "fox",
+   "gold": 3000,
+   "gems": 0
+  },
+  {
+   "id": "fox-1",
+   "slot": "fox",
+   "gold": 10000,
+   "gems": 0
+  },
+  {
+   "id": "fox-2",
+   "slot": "fox",
+   "gold": 50000,
+   "gems": 0
+  },
+  {
+   "id": "fox-3",
+   "slot": "fox",
+   "gold": 0,
+   "gems": 40
+  }
+ ],
+ "pals": {
+  "n": 5,
+  "like": 3,
+  "other": 1,
+  "levels": [
+   3,
+   12,
+   30,
+   60,
+   100
+  ],
+  "likes": {
+   "rabbit": "carrot",
+   "frog": "spinach",
+   "bear": "pumpkin",
+   "owl": "moonflower",
+   "fox": "strawberry"
+  }
+ },
  "newExtra": {
   "today": {
    "water": 0,
    "fuse": 0,
    "greet": 0,
    "gifts": 0,
-   "plays": 0
+   "plays": 0,
+   "boosts": 0,
+   "chest": false,
+   "tidy": [],
+   "helps": {}
   },
   "rack": [],
   "checkin": {
@@ -2003,7 +3138,9 @@
   "wish": {
    "gold": 0,
    "gem": 0,
-   "n": 0
+   "n": 0,
+   "aim": null,
+   "sure": false
   },
   "look": {
    "avatar": "crop:carrot",
@@ -2017,6 +3154,39 @@
    "owned": [],
    "jobs": [],
    "n": 0
-  }
+  },
+  "bag": {
+   "goldTicket": 0,
+   "gemTicket": 0,
+   "compost": 0,
+   "silt": 0,
+   "sundial": 0
+  },
+  "eggs": 0,
+  "paid": 0,
+  "special": 0,
+  "sky": 0,
+  "seen": 0,
+  "back": false,
+  "week": {
+   "id": 0,
+   "start": [],
+   "done": false
+  },
+  "clean": 15,
+  "ground": {
+   "owned": {},
+   "placed": {}
+  },
+  "styles": [],
+  "wear": {},
+  "pals": {},
+  "aid": {
+   "day": 0,
+   "n": 0,
+   "by": {}
+  },
+  "ties": {},
+  "feat": null
  }
 }

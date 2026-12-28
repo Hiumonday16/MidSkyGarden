@@ -49,15 +49,18 @@ export function StarGame({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const el = cv.current!, c = el.getContext('2d')!, k = Math.min(2, devicePixelRatio || 1);
-    let W = 0, H = 0, x = 0, goal = 0, score = 0, combo = 0, best = 0, clock = -1.6, last = performance.now(), next = 0, raf = 0, over = false, hurt = 0, alive = true;
+    let W = 0, H = 0, x = 0, goal = 0, score = 0, combo = 0, best = 0, clock = -1.6, last = performance.now(), next = 0, raf = 0, over = false, hurt = 0, alive = true, held = false;
     const keys = new Set<string>(), drops: Drop[] = [], pops: Pop[] = [];
     const size = () => { W = el.clientWidth; H = el.clientHeight; el.width = W * k; el.height = H * k; };
     size();
     x = goal = W / 2;
-    const potImg = pot.current && drawPot(pot.current.def, 0, 92 * k), cloud = drawArt('cloud-1', 150 * k);
+    const potImg = pot.current && drawPot(pot.current.def, 0, 84 * k), cloud = drawArt('cloud-1', 150 * k);
     const move = (e: PointerEvent) => { goal = e.clientX - el.getBoundingClientRect().left; };
     const down = (e: KeyboardEvent) => { if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(e.key)) { keys.add(e.key); e.preventDefault(); } if (e.key === 'Escape') onClose(); }, up = (e: KeyboardEvent) => keys.delete(e.key);
-    el.addEventListener('pointermove', move); el.addEventListener('pointerdown', move);
+    const leave = () => { held = true; }, back = () => { held = false; last = performance.now(); };
+    addEventListener('pointermove', move); addEventListener('pointerdown', move);
+    document.documentElement.addEventListener('mouseleave', leave); document.documentElement.addEventListener('mouseenter', back);
+    addEventListener('blur', leave); addEventListener('focus', back); addEventListener('pointerdown', back);
     addEventListener('keydown', down); addEventListener('keyup', up); addEventListener('resize', size);
 
     const finish = async () => {
@@ -75,7 +78,7 @@ export function StarGame({ onClose }: { onClose: () => void }) {
       setEnd({ score: total, best, prize });
     };
     const frame = (t: number) => {
-      const dt = Math.min(0.05, (t - last) / 1000); // sang tab khác thì trò chơi tạm dừng
+      const dt = held ? 0 : Math.min(0.05, (t - last) / 1000); // rời cửa sổ hoặc sang tab khác thì trò chơi tạm dừng
       last = t; clock += dt;
       const speed = Math.max(300, W * 0.9);
       if (keys.has('ArrowLeft') || keys.has('a')) goal = Math.max(30, x - speed * dt * 2.2);
@@ -132,11 +135,12 @@ export function StarGame({ onClose }: { onClose: () => void }) {
       c.fillText(combo > 4 ? `${combo} sao liền tay` : 'điểm', W / 2, 68);
       c.fillStyle = '#ffffff33'; c.fillRect(20, 84, W - 40, 6); c.fillStyle = '#ffc53d'; c.fillRect(20, 84, (W - 40) * (1 - Math.min(1, Math.max(0, clock) / PLAY.seconds)), 6);
       if (clock < 0) { c.fillStyle = '#fff'; c.font = '800 30px "Nunito Variable", sans-serif'; c.fillText(clock < -0.6 ? 'Chuẩn bị' : 'Hứng sao!', W / 2, H * 0.42); }
+      if (held) { c.fillStyle = '#120e3ab8'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.font = '800 24px "Nunito Variable", sans-serif'; c.fillText('Tạm dừng', W / 2, H * 0.42); c.font = '700 16px "Nunito Variable", sans-serif'; c.fillText('Đưa chuột trở lại để chơi tiếp', W / 2, H * 0.42 + 28); }
       if (clock >= PLAY.seconds + 1 && !over) void finish();
       if (!over) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => { alive = false; cancelAnimationFrame(raf); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('resize', size); el.removeEventListener('pointermove', move); el.removeEventListener('pointerdown', move); };
+    return () => { alive = false; cancelAnimationFrame(raf); removeEventListener('keydown', down); removeEventListener('keyup', up); removeEventListener('resize', size); removeEventListener('pointermove', move); removeEventListener('pointerdown', move); document.documentElement.removeEventListener('mouseleave', leave); document.documentElement.removeEventListener('mouseenter', back); removeEventListener('blur', leave); removeEventListener('focus', back); removeEventListener('pointerdown', back); };
   }, [round]);
 
   const left = PLAY.perDay - s.extra.today.plays;

@@ -142,9 +142,19 @@ export interface Events {
   fx: { slot: number; text: string; icon?: string; burst?: string }; // hiệu ứng nổi lên từ một ô
   shop: undefined;                                // chạm vào Tiệm Mây
   reveal: string;                                 // vừa có một mẫu chậu rất hiếm
-  wish: { wheel: WheelId; n: number };            // bấm ước nguyện
+  wish: { wheel: WheelId; n: number; ticket?: boolean };            // bấm ước nguyện
   helper: number;                                 // chạm vào người làm vườn hoặc bảng thuê ở một tầng
   gift: undefined;                                // chạm vào quà sự kiện
+  bean: undefined;                                // chạm vào cây đậu
+  chest: undefined;                               // chạm vào rương ngày
+  tidy: number;                                   // quét một chỗ bẩn
+  decorate: boolean;                              // bật hoặc tắt chế độ đặt đồ trang trí
+  spot: number;                                   // chạm vào một chỗ đặt đồ
+  shift: { from: number; to: number };            // kéo một món sang chỗ khác
+  scene: undefined;                               // đổi cách hiện trời
+  shine: number;                                  // cả tầng của ô này sáng lên
+  feat: number;                                   // chậu (id) vừa lên +14 hoặc +16
+  guide: undefined;                               // xem lại hướng dẫn
   toShop: undefined;                              // cuộn xuống Tiệm Mây
   toTier: number;                                 // cuộn tới tầng
 }

@@ -13,34 +13,58 @@ from PIL import Image
 from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parent.parent
-POTS = 'Chậu gốc - 12 mẫu.png'
 FLOWERS = 'Cute Cartoon Garden Growth Sprite Sheet.png'
 WORLD = 'fa9bfebc-c0a0-435a-8ee8-876e12fe1721.png'
 VINE = 'Dây leo.png'
-# Chậu theo cấp +0…+16, nền đen, tên chậu lấy từ config.ts. "<Tên chậu> 1-16" xếp hàng 5-3-3-3-3;
-# "<Tên chậu> 0-16" làm từ khung của make_frames.py, 6 cột x 3 hàng, có thì được dùng trước.
+# Chậu theo cấp +0…+16, nền đen, tên chậu lấy từ config.ts. Bản dùng thật là "Final 0-16/<Tên chậu> Final", 6 cột x 3 hàng;
+# chậu chưa có bản final thì dùng "<Tên chậu> 1-16" xếp hàng 5-3-3-3-3.
 POT_NAMES = {name: id for id, name in re.findall(r"id: '(\w+)', name: '([^']+)', rarity:", (ROOT / 'src/core/config.ts').read_text(encoding='utf8'))}
 LEVELS = {}
-for kind in (' 1-16', ' 0-16'):
-    for f in sorted((ROOT / 'image').glob(f'*{kind}.*')):
+for pattern, kind in (('* 1-16.*', ' 1-16'), ('Final 0-16/* Final.*', ' Final')):
+    for f in sorted((ROOT / 'image').glob(pattern)):
         name = unicodedata.normalize('NFC', f.stem).removesuffix(kind)
         if name in POT_NAMES:
-            LEVELS[POT_NAMES[name]] = f.name
+            LEVELS[POT_NAMES[name]] = f.relative_to(ROOT / 'image').as_posix()
         else:
             print('Chưa có chậu tên', name, 'trong config.ts, bỏ qua', f.name)
+REDO_0 = {'koi'}  # hình +0 bị vẽ nhầm số 0, nên +0 lấy từ hình gốc
 LEVEL_CELL = 208, 277
 # Các tấm chia ô đều nhau, nền trong suốt: tên file -> tên hình theo thứ tự trái sang phải, trên xuống dưới
-POT_GRIDS = {'Chậu gốc - Tre Đan, Bánh Răng, Bể Cá, Băng Giá': ['bamboo', 'gear', 'aquarium', 'frost'],
-             'Chậu gốc - Tinh Thể, Rồng Ngọc, Dung Nham, Bánh Kẹo': ['amethyst', 'dragon', 'lava', 'candy'],
-             'Chậu gốc - Gốc Cây Thần, Vạc Phù Thủy, Neon, Cánh Thiên Thần': ['stump', 'cauldron', 'neon', 'angel']}
+VIET = [['Tre Đan', 'Men Lam', 'Men Ngọc', 'Đào Phai'], ['Guồng Nước', 'Sen Cá Chép', 'Sương Sa Pa', 'Hoa Rừng'], ['Khảm Xà Cừ', 'Trống Đồng', 'Động Thạch Nhũ', 'Rồng Ngọc'],
+        ['Hỏa Biến', 'Bánh Trung Thu', 'Đèn Ông Sao', 'Gốc Đa Làng'], ['Cửu Đỉnh', 'Đèn Lồng Hội An', 'Cầu Vồng', 'Cánh Chim Lạc'], ['Lu Sành', 'Gáo Dừa', 'Đá Mài', 'Nón Lá'],
+        ['Men Rạn', 'Thổ Cẩm', 'Thuyền Thúng', 'Tranh Đông Hồ'], ['Gốm Chu Đậu', 'Sơn Mài', 'Rối Nước', 'Tre Thánh Gióng'], ['Khuê Văn Các', 'Vịnh Hạ Long', 'Rồng Tiên']]
+POT_GRIDS = {f'chau-viet-{i}': [POT_NAMES[n] for n in names] for i, names in enumerate(VIET, 1)}
+# Mẫu cũ khác hẳn bản Việt nên vẫn dùng làm chậu riêng, None là mẫu đã có bản mới thay
+OLD_GRIDS = {'Chậu gốc - Tre Đan, Bánh Răng, Bể Cá, Băng Giá': [None, 'gear', 'aquarium', 'frost'], 'Chậu gốc - Tinh Thể, Rồng Ngọc, Dung Nham, Bánh Kẹo': [None, None, 'lava', 'candy'],
+             'Chậu gốc - Gốc Cây Thần, Vạc Phù Thủy, Neon, Cánh Thiên Thần': [None, 'cauldron', 'neon', 'angel']}
+OLD_POTS = 'Chậu gốc - 12 mẫu.png'
 CROP_GRIDS = {'cay-moi-1': ['tomato', 'corn'], 'cay-moi-2': ['blueberry', 'watermelon'], 'cay-moi-3': ['pineapple', 'dragonfruit'],
-              'cay-moi-4': ['peony', 'orchid'], 'cay-moi-5': ['bougainvillea', 'chrysanthemum'], 'cay-moi-6': ['crystal', 'starflower']}
+              'cay-moi-4': ['peony', 'orchid'], 'cay-moi-5': ['bougainvillea', 'chrysanthemum'], 'cay-moi-6': ['crystal', 'starflower'],
+              'cay-viet-1': ['spinach', 'sweetpotato'], 'cay-viet-2': ['rice', 'chili'], 'cay-viet-3': ['kumquat', 'ginger'], 'cay-viet-4': ['mushroom', 'apricot'],
+              'cay-viet-5': ['tea', 'peachblossom'], 'cay-viet-6': ['passionfruit', 'coffee'], 'cay-viet-7': ['buckwheat', 'mango'], 'cay-viet-8': ['sesbania', 'lychee'],
+              'cay-viet-9': ['artichoke', 'pomelo'], 'cay-viet-10': ['flamboyant', 'jackfruit'], 'cay-viet-11': ['bauhinia', 'staranise'], 'cay-viet-12': ['durian', 'ginseng']}
+# Bộ hình thứ hai: đồ vật, con vật, người làm vườn. File -> (cột, hàng, tên hình, tỷ lệ thu nhỏ)
+HELPERS = {'rabbit': 'tho-may', 'frog': 'ech-xanh', 'bear': 'gau-nau', 'owl': 'cu-dem', 'fox': 'cao-nho'}
+THINGS = {
+    'vat-bay': (4, 2, ['fly-lac-0', 'fly-lac-1', 'fly-kite', 'fly-boat', 'fly-lantern', 'fly-dragonfly', 'fly-butterfly', 'fly-rain'], .6),
+    'cay-dau': (7, 1, [f'bean-{i}' for i in range(7)], .55),
+    'trang-tri-vuon': (3, 3, [f'ground-{n}' for n in ('hat', 'jar', 'lantern', 'daybed', 'bicycle', 'trellis', 'pole', 'dragonfly', 'carrier')], .75),
+    'vat-pham': (3, 3, [f'item-{n}' for n in ('shovel', 'compost', 'silt', 'sundial', 'goldTicket', 'gemTicket', 'chest', 'weekChest', 'egg')], .55),
+    'tiem-may': (2, 2, ['front-tile', 'front-thatch', 'front-cloth', 'front-oldtown'], 1),
+    'khach-may': (4, 2, [f'guest-{i}' for i in range(8)], .7),
+    'hieu-ung-cap': (5, 2, ['fx-crystal', 'fx-emerald', 'fx-star', 'fx-feather', 'fx-petal', 'fx-cloud', 'fx-wing-l', 'fx-wing-r', 'fx-lac-0', 'fx-lac-1'], .5),
+    'don-vuon': (3, 3, [f'mess-{n}' for n in ('leaves', 'leaf', 'weed', 'web', 'puddle', 'snail', 'broom', 'dustpan', 'bucket')], .5),
+    **{f: (4, 1, [f'helper-{i}-{p}' for p in ('wave', 'water', 'pick', 'sleep')], .6) for i, f in HELPERS.items()},
+    **{f'{f}-ao': (4, 1, [f'helper-{i}-w{k}' for k in range(4)], .6) for i, f in HELPERS.items()},
+}
+# Nền trời và biển ước nguyện để riêng từng file, chỉ tải khi cần
+SCENES = {f'nen-{a}': f'bg-{b}' for a, b in {'binh-minh': '0', 'ngay': '1', 'hoang-hon': '2', 'dem': '3', 'ruong-bac-thang': 'terrace', 'vinh-da': 'bay', 'dong-sen': 'lotus', 'pho-den-long': 'town'}.items()}
+SCENES |= {'banner-sang': 'banner-gold', 'banner-dem': 'banner-gem'}
 
 # Tên hình -> (file, một điểm nằm trong hình đó)
 SPRITES = {}
-for i, name in enumerate(['clay', 'porcelain', 'pine', 'pebble', 'indigo', 'mint', 'peach', 'dewglass',
-                          'bronze', 'crescent', 'rainbow', 'coral']):
-    SPRITES[f'pot-{name}'] = (POTS, (260 + i % 4 * 337, 200 + i // 4 * 337))
+for name, i in {'mint': 5, 'dewglass': 7, 'bronze': 8, 'crescent': 9}.items():
+    SPRITES[f'pot-{name}'] = (OLD_POTS, (260 + i % 4 * 337, 200 + i // 4 * 337))
 STAGES = ['sprout', 'young', 'budding', 'ready']
 for crop, src, boxes in [
     ('carrot', WORLD, [(112, 145), (238, 145), (372, 145), (513, 145)]),
@@ -75,12 +99,9 @@ HEADS = {'tulip': (241, 444, 318, 516), 'rose': (766, 450, 850, 522), 'hydrangea
 for i, at in enumerate([(113, 640), (335, 640), (590, 640), (838, 640), (1037, 640)]):
     SPRITES[f'cloud-{i}'] = (WORLD, at)
 SPRITES['shelf'] = (WORLD, (760, 960))
-# Nền trời lấy theo khung, bỏ góc bo tròn
-SKIES = {'sky-0': (30, 703, 384, 877), 'sky-1': (410, 703, 763, 877), 'sky-2': (789, 703, 1143, 877), 'sky-3': (1172, 705, 1510, 875)}
-
 # Hình gốc nhỏ hơn cỡ hiện trên màn hình nét cao thì phóng sẵn ở đây. Số thứ năm trong atlas.json là độ nét,
 # nhờ đó game vẫn tính theo cỡ cũ.
-SKY_UP, SHELF_UP, SMALL_UP = 2.88, 1.46, 1.7
+SHELF_UP, SMALL_UP = 1.46, 1.7
 
 
 def enlarge(im, k):
@@ -103,20 +124,57 @@ def enlarge(im, k):
     return Image.fromarray((np.dstack([rgb, alpha]).clip(0, 1) * 255).round().astype('uint8'))
 
 
-def cut_grid(file, cols, rows, names, scale, out, dense):
+def cut_grid(file, cols, rows, names, scale, out, dense, shrink=1, loose=False):
     """Tấm hình chia ô đều: mỗi ô một hình, bỏ các đốm lẻ. Giữ nguyên cỡ gốc, chỉ ghi lại tỷ lệ so với cỡ chung của bộ hình."""
     im = np.array(Image.open(ROOT / 'image' / f'{file}.png').convert('RGBA'))
     h, w = im.shape[0] // rows, im.shape[1] // cols
     for i, name in enumerate(names):
+        if name is None:
+            continue
         cell = im[i // cols * h:(i // cols + 1) * h, i % cols * w:(i % cols + 1) * w].copy()
         labels, n = nd.label(cell[..., 3] > 40)
         sizes = nd.sum(cell[..., 3] > 40, labels, range(1, n + 1))
         keep = nd.binary_dilation(np.isin(labels, np.flatnonzero(sizes > 60) + 1), iterations=2)
         cell[..., 3] = np.where(keep, cell[..., 3], 0)
         ys, xs = np.where(cell[..., 3] > 0)
-        assert xs.min() > 0 and xs.max() < w - 1, f'{name}: hình chạm mép ô'
+        if not (xs.min() > 0 and xs.max() < w - 1):
+            assert loose, f'{name}: hình chạm mép ô'
+            print(name, 'chạm mép ô')
         cut = Image.fromarray(cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
-        out[name], dense[name] = cut, 1 / scale
+        if shrink != 1:
+            cut = cut.resize((round(cut.width * shrink), round(cut.height * shrink)), Image.LANCZOS)
+        out[name], dense[name] = cut, shrink / scale
+
+
+def measure(im, foot=None, mid=None):
+    """Số đo của một chậu: bề rộng thân; tâm và bề rộng mặt đất; giữa thân, chân chậu; mép trái phải ở ba độ cao để gắn lá."""
+    a = np.array(im.convert('RGBA')).astype(int)
+    solid = a[..., 3] > 128
+    ys = np.flatnonzero(solid.any(1))
+    top, foot = ys[0], foot or ys[-1] + 1
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    soil = solid & (r > 38) & (r < 160) & (r - b > 18) & (r - g > 8) & (r + g + b < 310)
+    soil[int(top + (foot - top) * .5):] = False
+    mask = nd.binary_opening(soil, iterations=2)
+    if not mask.any():  # đất xám của Gốm Khói: lấy phần tối ở nửa trên chậu
+        soil &= False
+        soil[int(top + (foot - top) * .12):int(top + (foot - top) * .36)] = (solid & (r + g + b < 260))[int(top + (foot - top) * .12):int(top + (foot - top) * .36)]
+        mask = nd.binary_opening(soil, iterations=2)
+    soil = mask
+    cols = np.flatnonzero(solid.any(0))
+    soil[:, :int(cols[0] + (cols[-1] - cols[0]) * .12)] = soil[:, int(cols[0] + (cols[-1] - cols[0]) * .88):] = False
+    labels, n = nd.label(nd.binary_closing(soil, iterations=6))
+    big = labels == 1 + int(np.argmax(nd.sum(soil, labels, range(1, n + 1))))
+    sy, sx = np.where(big)
+    l, r_ = np.percentile(sx, 1), np.percentile(sx, 99)
+    def edges(k):
+        xs = np.flatnonzero(solid[min(int(sy.mean() + (foot - sy.mean()) * k), solid.shape[0] - 1)])
+        return int(xs[0]), int(xs[-1])
+    rows = [edges(k) for k in (.3, .4, .5, .6, .7, .8)]
+    body = max(float(np.median([y - x for x, y in rows])), .86 * max(y - x for x, y in map(edges, (0, .1, .2, .3, .5, .7))))  # miệng loe rộng thì tính theo miệng
+    side = [edges(k) for k in (.35, .55, .75)]
+    return {'body': round(body), 'soil': [round((l + r_) / 2), round(float(sy.mean())), round(r_ - l)],
+            'mid': round(mid if mid is not None else float(np.median([(x + y) / 2 for x, y in rows]))), 'foot': int(foot), 'side': [v for e in side for v in e]}
 
 
 def cut_levels(name, file, out):
@@ -147,7 +205,7 @@ def cut_levels(name, file, out):
     assert n == 17, (name, n)
 
 
-def cut_level_cells(name, file, out):
+def cut_level_cells(name, file, out, spots):
     """17 chậu trên khung 6 x 3: gom mọi mảnh sáng theo ô chứa tâm của nó, nên hạt sáng rời vẫn đi cùng chậu."""
     im = np.array(Image.open(ROOT / 'image' / file).convert('RGB').resize((LEVEL_CELL[0] * 6, 832), Image.LANCZOS))
     lit = im.max(2) > 38
@@ -159,21 +217,43 @@ def cut_level_cells(name, file, out):
             parts[min(2, int(y // LEVEL_CELL[1])) * 6 + min(5, int(x // LEVEL_CELL[0]))].append(i)
     for n in range(17):
         assert max(sizes[i - 1] for i in parts[n]) < 40000, f'{name} +{n}: dính sang chậu bên cạnh'
-        mask = nd.binary_fill_holes(nd.binary_dilation(np.isin(labels, parts[n]), iterations=1))
+        near = nd.binary_dilation(np.isin(labels, parts[n]), iterations=1)
+        mask = nd.binary_fill_holes(near)
+        # khoảng hở giữa hoa lá là nền đen thật thì để trống, còn nét tối trong thân chậu thì giữ
+        gaps, count = nd.label(mask & ~near)
+        for g in range(1, count + 1):
+            hole = gaps == g
+            if hole.sum() >= 6 and np.median(im[hole].max(1)) < 14:
+                mask &= ~hole
         ys, xs = np.where(mask)
         box = slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1)
+        if n == 0:  # mọi cấp đứng cùng chỗ trong ô của mình, nên chân và giữa chậu lấy theo +0
+            foot, mid = ys.max() + 1, (xs.min() + xs.max()) / 2
+        spots[f'pot-{name}-{n}'] = (foot + n // 6 * LEVEL_CELL[1] - ys.min() + 2, mid + n % 6 * LEVEL_CELL[0] - xs.min() + 2)
         alpha = nd.gaussian_filter(np.pad(mask[box], 2).astype(float), 0.8)
         rgb = np.pad(im[box], ((2, 2), (2, 2), (0, 0)))
+        oy, ox = n // 6 * LEVEL_CELL[1], n % 6 * LEVEL_CELL[0]
+        if n == 0:
+            pot0 = nd.binary_dilation(mask, iterations=2)
+        else:  # quầng sáng trên nền đen: ngoài thân chậu, mảng tối dày hơn nét viền thì trong dần theo độ sáng
+            body = np.zeros_like(mask)
+            body[oy:, ox:] = pot0[:body.shape[0] - oy, :body.shape[1] - ox]
+            dark = im.max(2) < 90
+            glow = nd.binary_dilation(nd.binary_opening(dark, iterations=3), iterations=2) & dark & ~body & mask
+            light = np.where(glow, np.clip(im.max(2) / 170, 0, 1), 1)[box]
+            light = nd.gaussian_filter(np.pad(light, 2, constant_values=1).astype(float), 0.7)
+            alpha *= light
+            rgb = np.clip(rgb / np.maximum(light, .05)[..., None], 0, 255).astype('uint8')
         out[f'pot-{name}-{n}'] = Image.fromarray(np.dstack([rgb, (alpha * 255).astype('uint8')]))
 
 
 def main():
     sheets = {}
-    for f in (POTS, FLOWERS, WORLD, VINE):
+    for f in (OLD_POTS, FLOWERS, WORLD, VINE):
         im = np.array(Image.open(ROOT / 'image' / f).convert('RGBA'))
         labels, _ = nd.label(im[..., 3] > 170)
         sheets[f] = im, labels
-    out, dense = {}, {}
+    out, dense, spots = {}, {}, {}
     for name, (f, (x, y)) in SPRITES.items():
         im, labels = sheets[f]
         near = labels[y - 12:y + 13, x - 12:x + 13]
@@ -206,31 +286,63 @@ def main():
         bud = Image.fromarray(bud.clip(0, 255).astype('uint8'))
         out[f'bush-{name}-budding'] = bud.resize((bud.width * 4 // 5, bud.height * 4 // 5), Image.LANCZOS)
     for name, file in LEVELS.items():
-        (cut_level_cells if ' 0-16' in file else cut_levels)(name, file, out)
-        body = out[f'pot-{name}-0'].width
-        if body < 175:  # chậu vẽ nhỏ hơn các bộ khác thì cho hiện to bằng nhau
-            dense.update({f'pot-{name}-{n}': body / 188 for n in range(17)})
-        out.pop(f'pot-{name}', None)
+        if ' Final' in file:
+            cut_level_cells(name, file, out, spots)
+        else:
+            cut_levels(name, file, out)
     for file, names in POT_GRIDS.items():
-        cut_grid(file, 2, 2, [f'pot-{n}' for n in names], 0.75, out, dense)
+        cut_grid(file, 2, 2, [f'pot-{n}' for n in names], 0.75, out, dense, .8)
+    for file, names in OLD_GRIDS.items():
+        cut_grid(file, 2, 2, [n and f'pot-{n}' for n in names], 0.75, out, dense, .8)
+    for name in LEVELS:
+        base = out.pop(f'pot-{name}', None)
+        if name in REDO_0:
+            wide = np.flatnonzero((np.array(out[f'pot-{name}-0'])[..., 3] > 128).any(0))
+            k = (wide[-1] - wide[0] + 1) / base.width
+            out[f'pot-{name}-0'] = base.resize((round(base.width * k), round(base.height * k)), Image.LANCZOS)
+            dense.pop(f'pot-{name}', None), spots.pop(f'pot-{name}-0')
+    pots = {name: measure(im, *spots.get(name, ())) for name, im in out.items() if name.startswith('pot-')}
+    for name in LEVELS:  # các cấp của một mẫu dùng chung bề rộng thân, để lên cấp chậu không to nhỏ thất thường
+        for n in range(17):
+            pots[f'pot-{name}-{n}']['body'] = pots[f'pot-{name}-0']['body']
+            pots[f'pot-{name}-{n}'].pop('side')
     for file, names in CROP_GRIDS.items():
-        cut_grid(file, 5, 2, [k for n in names for k in (*(f'{n}-{s}' for s in STAGES), f'icon-{n}')], 0.62, out, dense)
+        if not (ROOT / 'image' / f'{file}.png').exists():
+            print('Chưa có', file)
+            continue
+        cut_grid(file, 5, 2, [k for n in names for k in (*(f'{n}-{s}' for s in STAGES), f'icon-{n}')], 0.62, out, dense, .8)
     im, _ = sheets[VINE]
     cols = np.where((im[..., 3] > 40).any(0))[0]
     vine = Image.fromarray(im[:, cols.min():cols.max() + 1])
     out['vine'] = vine.resize((vine.width * 2 // 3, vine.height * 2 // 3), Image.LANCZOS)
-    world = Image.open(ROOT / 'image' / WORLD).convert('RGBA')
-    for name, box in SKIES.items():
-        im = world.crop(box)
-        im.putalpha(255)
-        out[name] = im
     for name, im in out.items():
         if name in dense or name == 'vine' or name.startswith(('pot-', 'decor-')):
             continue
-        dense[name] = k = SKY_UP if name in SKIES else SHELF_UP if name == 'shelf' else SMALL_UP
+        dense[name] = k = SHELF_UP if name == 'shelf' else SMALL_UP
         out[name] = enlarge(im, k)
 
-    # Xếp theo hàng, hình cao trước
+    things, thick = {}, {}
+    for file, (cols, rows, names, shrink) in THINGS.items():
+        cut_grid(file, cols, rows, names, 1, things, thick, shrink, True)
+    dst = ROOT / 'src' / 'assets'
+    levels = {k: out.pop(k) for k in [*out] if re.fullmatch(r'pot-\w+-\d+', k)}
+    pack({k: out.pop(k) for k in [*out] if k.startswith('pot-')}, dense, dst / 'potted')
+    pack(out, dense, dst / 'atlas')
+    pack(levels, dense, dst / 'levels')
+    pack(things, {}, dst / 'things')
+    write_json(dst / 'pots.json', pots)
+    for file, name in SCENES.items():
+        im = Image.open(ROOT / 'image' / f'{file}.jpeg').convert('RGB')
+        im.save(dst / f'{name}.webp', quality=80, method=6)
+
+
+def write_json(path, data):
+    lines = ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in sorted(data.items()))
+    path.write_text(f'{{\n{lines}\n}}\n', encoding='utf8', newline='\n')
+
+
+def pack(out, dense, path):
+    """Xếp hình vào một tấm theo hàng, hình cao trước."""
     width, pad, x, y, row, frames = 2048, 2, 0, 0, 0, {}
     for name, im in sorted(out.items(), key=lambda kv: -kv[1].height):
         if x + im.width > width:
@@ -240,12 +352,9 @@ def main():
     atlas = Image.new('RGBA', (width, y + row))
     for name, im in out.items():
         atlas.paste(im, tuple(frames[name][:2]))
-    dst = ROOT / 'src' / 'assets'
-    dst.mkdir(exist_ok=True)
-    atlas.save(dst / 'atlas.webp', quality=84, method=6)
-    lines = ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in sorted(frames.items()))
-    (dst / 'atlas.json').write_text(f'{{\n{lines}\n}}\n', encoding='utf8', newline='\n')
-    print(atlas.size, len(frames), 'hình,', (dst / 'atlas.webp').stat().st_size // 1024, 'KB')
+    atlas.save(path.with_suffix('.webp'), quality=80, method=5)
+    write_json(path.with_suffix('.json'), frames)
+    print(path.name, atlas.size, len(frames), 'hình,', path.with_suffix('.webp').stat().st_size // 1024, 'KB')
 
 
 if __name__ == '__main__':

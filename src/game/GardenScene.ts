@@ -1,8 +1,9 @@
 import * as Phaser from 'phaser';
-import { AWNINGS, EVENTS, decorDef, SLOTS_PER_TIER, TIERS } from '../core/config';
-import { canGift, eventAt, findPot, guests, helperRoom, plantProgress, plantStage } from '../core/game';
+import { AWNINGS, CHECKIN, EVENTS, GREEN, KNACKS, SLOTS_PER_TIER, SPOTS, TIERS, decorDef, helperDef, potDef } from '../core/config';
+import { canGift, eventAt, findPot, guests, helperRoom, knackOn, phaseOf, plantProgress, plantStage, questDone, questsOf, weatherAt } from '../core/game';
+import { prefs } from '../prefs';
 import { bus, store, type Events } from '../store';
-import { PHASES, SHOP_H, artSize, drawArt, drawCan, drawDrop, drawHelper, drawItem, drawPot, drawShelf, drawShop, drawSky, pixelRatio, plantArt, skyMix } from './art';
+import { FRONT, PHASES, artSize, drawArt, drawCan, drawDrop, drawFront, drawItem, drawPot, drawShelf, drawSky, hasScene, helperArt, loadScene, ownLook, pixelRatio, plantArt, potSpot, skyMix } from './art';
 
 export let dpr = pixelRatio();
 const FONT = '"Nunito Variable", system-ui, sans-serif';
@@ -13,15 +14,16 @@ const BOTTOM = 170; // chừa chỗ cho thanh dưới và nút nhanh
 const TAP_SLOP = 8;
 const HOLD = 280; // nhấn giữ chừng này mili giây thì nhấc chậu lên
 /** Khoảng trên và dưới Tiệm Mây, chừa chỗ cho khách và các nút thu hoạch nhanh. */
-const SHOP_GAP = 100;
+const SHOP_GAP = 70;
 /** Khách mây đứng chờ trước tiệm. */
-export const GUEST_FACES = ['🐰', '🐻', '🦊', '🐱', '🐸', '🐼', '🦉', '🐿️'];
+export const GUESTS = ['Thỏ', 'Gấu', 'Cáo', 'Mèo', 'Ếch', 'Trâu', 'Cú', 'Sóc'];
+const MESSES = ['leaves', 'weed', 'puddle', 'snail', 'leaf', 'web'];
 const EVENT_FACES = { meteor: '🌠', rainbow: '🌈', butterfly: '🦋' };
-const POT_ART = 270;       // bề rộng một chậu trong hình gốc
+const POT_ART = 270;       // bề rộng một chậu trong bộ hình đầu tiên, cây được vẽ theo cỡ này
 const PLANT_SCALE = 1.7;   // cây trong hình gốc nhỏ hơn chậu
 const BUSH_SCALE = 1.3;    // bụi hoa rộng hơn cây thường
 /** Cây trang trí đứng cạnh tên tầng (theo nửa bề rộng vườn); dây leo mọc ở phía còn lại. */
-const DECOR_AT: Record<string, number> = { orange: -0.6, apple: 0.6, sakura: -0.6 };
+const DECOR_SIDE: Record<string, number> = { orange: -1, apple: 1, sakura: -1 };
 /** Màu riêng của từng vùng 10 tầng. */
 const REGION_TINT = [0xffffff, 0xffe2cf, 0xd9d2ff, 0xffd9ee, 0xe2f6ff, 0xcfd4e6, 0xffcdbd, 0xcff5dc, 0xfff0bf, 0xf3e6ff];
 
@@ -42,8 +44,12 @@ interface SlotView {
   bar: Phaser.GameObjects.Graphics;
   time: Phaser.GameObjects.Text;
   drop: Phaser.GameObjects.Container;
+  knack: Phaser.GameObjects.Text;
+  back: Phaser.GameObjects.Container; front: Phaser.GameObjects.Container; // hiệu ứng của chậu +12 trở lên, sau và trước chậu
+  plus: number; soil: { x: number; y: number; w: number };
   key: string;
 }
+interface Yard { x: number; box: Phaser.GameObjects.Container; key: string }
 
 export class GardenScene extends Phaser.Scene {
   private slots: SlotView[] = [];
@@ -55,7 +61,24 @@ export class GardenScene extends Phaser.Scene {
   private sold = { n: -1, till: 0 };
   private seen = store.shown;
   private skies: Phaser.GameObjects.Image[] = [];
-  private shop: { x: number; y: number; w: number; items: Phaser.GameObjects.Container; key: string; look: string } | null = null;
+  private shop: { x: number; y: number; w: number; h: number; yard: number; half: number; items: Phaser.GameObjects.Container; key: string; look: string } | null = null;
+  private bean: Yard | null = null;
+  private chest: Yard | null = null;
+  private yardY = 0;
+  /** Chỗ đặt đồ trang trí của mọi tầng đang dựng, và các chỗ cần dọn hôm nay. */
+  private spots: { x: number; y: number; box: Phaser.GameObjects.Container }[] = [];
+  private messes: { spot: number; x: number; y: number; img: Phaser.GameObjects.Image }[] = [];
+  private spotKey = '';
+  private messKey = '';
+  private decorating = false;
+  private carryG: { from: number; box: Phaser.GameObjects.Container; moved: boolean } | null = null;
+  private scenic: { name: string; img: Phaser.GameObjects.Image } | null = null;
+  private air!: Phaser.GameObjects.Container;
+  private nextFly = 0;
+  private rain: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+  private sunny!: Phaser.GameObjects.Rectangle;
+  private bow!: Phaser.GameObjects.Image;
+  private slow = 0;
   private gift: Phaser.GameObjects.Container | null = null;
   private stars: Phaser.GameObjects.Container | null = null;
   private shelves: { img: Phaser.GameObjects.Image; y: number; h: number; tint: number }[] = [];
@@ -75,7 +98,19 @@ export class GardenScene extends Phaser.Scene {
 
   constructor() { super('garden'); }
 
+  /** Khung của một chậu hoặc giọt nước trên trang, dùng cho hướng dẫn. */
+  rectOf(ix: number, what: 'pot' | 'drop') {
+    const v = this.slots[ix], cam = this.cameras.main.scrollY;
+    if (!v) return null;
+    return what === 'drop' ? { x: v.x + v.drop.x - 24, y: v.y + v.drop.y - 24 - cam, w: 48, h: 48 } : { x: v.x - Math.min(v.w, 96) / 2, y: v.y - 100 - cam, w: Math.min(v.w, 96), h: 112 };
+  }
+  focusOn(ix: number) {
+    const r = this.rectOf(ix, 'pot');
+    if (r && (r.y < 130 || r.y + r.h > this.viewH - 250)) this.goTo(Math.floor(ix / SLOTS_PER_TIER));
+  }
+
   create() {
+    live = this;
     this.build();
     this.goHome();
     this.scale.on('resize', () => this.rebuild());
@@ -85,11 +120,19 @@ export class GardenScene extends Phaser.Scene {
       this.velocity = 0;
       const y = p.y / dpr;
       const w = this.world(p), h = this.hit(w.x, w.y);
+      if (this.decorating && typeof h === 'object' && h && 'spot' in h && store.shown.extra.ground.placed[h.spot]) { this.carryG = { from: h.spot, box: this.spots[h.spot].box, moved: false }; return; }
       const slot = typeof h === 'number' && !store.visiting && !this.swapping.length && !this.onDrop(h, w.x, w.y) && !this.onGift(p.x / dpr, y) && store.shown.slots[h]?.pot != null ? h : -1;
       this.drag = { y, scroll: this.cameras.main.scrollY, moved: false, lastY: y, lastT: p.time, at: this.time.now, slot };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const y = p.y / dpr;
+      if (this.carryG) {
+        if (!this.carryG.moved && Math.hypot(p.x - p.downX, p.y - p.downY) < TAP_SLOP * dpr) return;
+        this.carryG.moved = true;
+        const w = this.world(p);
+        this.carryG.box.setPosition(w.x, w.y + 20);
+        return;
+      }
       if (this.carry) { this.carry.moved ||= Math.hypot(p.x - p.downX, p.y - p.downY) > TAP_SLOP * dpr; return; }
       if (this.drag) {
         // chuột đã có nút lăn để cuộn, nên kéo từ chậu là nhấc chậu luôn, không cần chờ
@@ -106,6 +149,14 @@ export class GardenScene extends Phaser.Scene {
       }
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (this.carryG) {
+        const { from, box, moved } = this.carryG, w = this.world(p), home = this.spots[from], to = this.spots.findIndex((v) => Math.hypot(v.x - w.x, v.y - 24 - w.y) < 60);
+        this.carryG = null;
+        if (moved && to >= 0 && to !== from) { bus.emit('shift', { from, to }); return; }
+        box.setPosition(home.x, home.y);
+        if (!moved) bus.emit('spot', from);
+        return;
+      }
       if (this.carry && this.release()) return;
       const d = this.drag;
       this.drag = null;
@@ -117,11 +168,16 @@ export class GardenScene extends Phaser.Scene {
       else if (h === 'tier') bus.emit('tier', undefined);
       else if (h === 'shop') bus.emit('shop', undefined);
       else if (typeof h === 'number' && !store.visiting && this.onDrop(h, x, y)) bus.emit('water', h);
-      else if (typeof h === 'object' && h) bus.emit('helper', h.helper);
-      else if (h !== null) bus.emit('slot', h);
+      else if (typeof h === 'object' && h) {
+        if ('helper' in h) bus.emit('helper', h.helper);
+        else if ('spot' in h) bus.emit('spot', h.spot);
+        else if ('mess' in h) this.sweep(h.mess);
+        else bus.emit(h.yard, undefined);
+      }
+      else if (typeof h === 'number') bus.emit('slot', h);
     });
     this.input.on('pointerupoutside', () => { this.drag = null; this.putBack(); });
-    const cancel = () => { this.drag = null; this.putBack(); }; // có cuộc gọi tới, chuyển ứng dụng: chậu về chỗ cũ
+    const cancel = () => { this.drag = null; if (this.carryG) { this.carryG = null; this.rebuild(); } this.putBack(); }; // có cuộc gọi tới, chuyển ứng dụng: chậu về chỗ cũ
     this.input.on('gameout', () => { if (this.carry && !this.input.activePointer.isDown) cancel(); });
     addEventListener('blur', cancel);
     addEventListener('touchcancel', cancel);
@@ -136,6 +192,9 @@ export class GardenScene extends Phaser.Scene {
       bus.on('fx', (fx) => this.effect(fx)),
       bus.on('watering', (slots) => slots.forEach((ix, n) => this.time.delayedCall(n * 70, () => this.pour(ix)))),
       bus.on('moved', () => this.settle()),
+      bus.on('decorate', (on) => { this.decorating = on; this.rebuild(); }),
+      bus.on('scene', () => { this.night = -1; }),
+      bus.on('shine', (ix) => this.shine(ix)),
       bus.on('toShop', () => this.glideTo(this.maxScroll)),
       bus.on('toTier', (t) => { if (store.shown.decor.join() !== this.builtDecor) this.rebuild(); this.goTo(t); }), // vẽ lại trước vì vẽ lại sẽ dừng cuộn
     );
@@ -151,7 +210,7 @@ export class GardenScene extends Phaser.Scene {
   private scrollTo(y: number) { this.cameras.main.scrollY = Phaser.Math.Clamp(y, 0, this.maxScroll); }
 
   /** Chỗ đứng khi mới vào: thấy trọn tầng 1, tiệm nằm ngay bên dưới. */
-  private goHome() { this.scrollTo(Math.min(this.maxScroll, this.shop!.y + 30 - (this.viewH - BOTTOM))); }
+  private goHome() { this.scrollTo(Math.min(this.maxScroll, this.shop!.y + 50 - (this.viewH - BOTTOM))); }
 
   private goTo(tier: number) { this.glideTo(Phaser.Math.Clamp(this.tierTop[tier] - 100, 0, this.maxScroll)); }
   private glideTo(y: number) {
@@ -170,15 +229,23 @@ export class GardenScene extends Phaser.Scene {
     return !!this.gift?.visible && Math.hypot(x - this.gift.x, y - this.gift.y) < 36;
   }
 
-  private hit(x: number, y: number): number | 'tier' | 'shop' | { helper: number } | null {
-    const m = this.shop;
-    if (m && Math.abs(x - m.x) < m.w / 2 && y > m.y && y < m.y + SHOP_H + 20) return 'shop';
-    const w = store.visiting ? undefined : this.helpers.find((v) => v.box.visible && v.key && Math.abs(x - v.box.x) < 32 && y > v.y - 52 && y < v.y + 16);
+  private hit(x: number, y: number): number | 'tier' | 'shop' | { helper: number } | { spot: number } | { mess: number } | { yard: 'bean' | 'chest' } | null {
+    const m = this.shop, mine = !store.visiting;
+    if (mine) {
+      const spot = this.decorating ? this.spots.findIndex((v) => Math.abs(x - v.x) < 34 && y > v.y - 62 && y < v.y + 14) : -1;
+      if (spot >= 0) return { spot };
+      const mess = this.messes.find((v) => v.img.active && Math.hypot(x - v.x, y - v.y + 10) < 23);
+      if (mess) return { mess: mess.spot };
+      if (this.bean && Math.abs(x - this.bean.x) < 40 && y > this.yardY - 130 && y < this.yardY + 24) return { yard: 'bean' };
+      if (this.chest && Math.abs(x - this.chest.x) < 38 && y > this.yardY - 66 && y < this.yardY + 24) return { yard: 'chest' };
+    }
+    if (m && Math.abs(x - m.x) < m.w / 2 && y > m.y && y < m.y + m.h + 10) return 'shop';
+    const w = mine ? this.helpers.find((v) => v.box.visible && v.key && Math.abs(x - v.box.x) < 32 && y > v.y - 62 && y < v.y + 16) : undefined;
     if (w) return { helper: w.tier };
     const i = this.slots.findIndex((s) => Math.abs(x - s.x) < s.w / 2 && y > s.y - s.h && y < s.y + 24);
     if (i >= 0) return i;
     const open = store.shown.tiers;
-    if (!store.visiting && open < TIERS.length && y > this.tierTop[open] && y < this.tierTop[open - 1]) return 'tier';
+    if (mine && open < TIERS.length && y > this.tierTop[open] && y < this.tierTop[open - 1]) return 'tier';
     return null;
   }
 
@@ -272,7 +339,10 @@ export class GardenScene extends Phaser.Scene {
     if (this.carry) { this.carry = null; document.body.classList.remove('carrying'); }
     this.swapping = [];
     this.children.removeAll(true);
-    this.shop = this.gift = null;
+    this.shop = this.gift = this.bean = this.chest = this.scenic = this.rain = null;
+    this.carryG = null;
+    this.spots = []; this.messes = []; this.messKey = '';
+    this.spotKey = JSON.stringify(store.shown.extra.ground.placed);
     this.sold = { n: -1, till: 0 };
     this.slots = []; this.clouds = []; this.tierTop = []; this.skies = []; this.shelves = []; this.helpers = []; this.night = -1;
     this.canvasTexture('can', drawCan(52 * dpr));
@@ -291,17 +361,22 @@ export class GardenScene extends Phaser.Scene {
     const rowH = cell * 1.5;
     const shelfK = Math.max(blockW / artSize('shelf').w, 0.52);
     const shelfH = artSize('shelf').h * shelfK, hang = shelfH * 0.72 - 20; // phần kệ tầng trên thõng xuống
-    const tierH = HEAD + hang + rows * (rowH + 30);
+    const narrow = cols === 4, front = Math.min(W - 32, narrow ? 430 : 480), shopH = (front * FRONT.h) / FRONT.w;
+    this.yardY = 0;
     const shown = Math.min(TIERS.length, s.tiers + (store.visiting ? 0 : 2)); // chỉ dựng tầng đã mở và hai tầng kế
-    this.worldH = Math.max(H, TOP + BOTTOM + SHOP_H + SHOP_GAP + tierH * shown);
-    const base = this.worldH - BOTTOM - SHOP_H - SHOP_GAP;
-    for (let t = 0; t < shown; t++) this.tierTop[t] = base - tierH * (t + 1);
+    this.worldH = Math.max(H, 0);
+    // Màn hẹp không đủ chỗ cạnh tên tầng, nên tầng nào có đồ trang trí thì thêm một dải mây bên dưới tên.
+    const placed = s.extra.ground.placed, band = (t: number) => (narrow && t < s.tiers && (this.decorating || [0, 1, 2].some((i) => placed[t * SPOTS + i])) ? 74 : 0);
+    const tierH = (t: number) => HEAD + band(t) + hang + rows * (rowH + 30), yard = narrow ? 120 : 0;
+    const under = BOTTOM + 34 + yard + shopH + SHOP_GAP;
+    this.worldH = Math.max(H, TOP + under + Array.from({ length: shown }, (_, t) => tierH(t)).reduce((a, h) => a + h, 0));
+    for (let t = 0, y = this.worldH - under; t < shown; t++) { y -= tierH(t); this.tierTop[t] = y; }
 
     // Bầu trời đứng yên sau vườn, bốn buổi chồng lên nhau và mờ dần sang nhau.
     PHASES.forEach((_, i) => {
-      this.canvasTexture(`sky-${i}`, drawSky(i, W, H));
-      this.skies.push(this.add.image(0, 0, `sky-${i}`).setOrigin(0).setScrollFactor(0).setVisible(false));
+      this.skies.push(this.add.image(0, 0, 'drop').setName(`bg-${i}`).setOrigin(0).setScrollFactor(0).setVisible(false));
     });
+    for (const k of this.textures.getTextureKeys()) if (k.startsWith('bg-')) this.textures.remove(k);
     const rnd = new Phaser.Math.RandomDataGenerator(['vuon']);
     this.stars = this.add.container(0, 0).setScrollFactor(0);
     for (let i = 0; i < 34; i++) {
@@ -309,14 +384,16 @@ export class GardenScene extends Phaser.Scene {
       this.stars.add(star);
       if (!this.calm && i % 3 === 0) this.tweens.add({ targets: star, alpha: 0.15, duration: rnd.between(1200, 2600), yoyo: true, repeat: -1 });
     }
-    // Mây trôi ở nhiều độ sâu, cuộn chậm hơn vườn.
-    for (let i = 0; i < 9; i++) {
-      const depth = rnd.realInRange(0.25, 0.7), range = (this.worldH - H) * depth + H;
-      const img = this.art(rnd.between(0, W), (range * (i + 0.5)) / 9, `cloud-${i % 5}`, 80 + depth * 150).setAlpha(0.35 + depth * 0.4).setScrollFactor(0, depth);
-      this.clouds.push({ img, v: rnd.realInRange(2, 5) + depth * 8 });
+    this.bow = this.add.image(W * 0.5, H * 0.34, this.rainbow(Math.min(W * 1.1, 720))).setScrollFactor(0).setScale(1 / dpr).setAlpha(0);
+    this.air = this.add.container(0, 0).setScrollFactor(0);
+    // Ba lớp mây trôi khác tốc độ, cuộn chậm hơn vườn. Máy yếu thì chỉ còn một lớp.
+    for (let i = 0; i < (prefs.lite ? 4 : 12); i++) {
+      const depth = [0.2, 0.42, 0.68][i % 3] + rnd.realInRange(-0.05, 0.05), range = (this.worldH - H) * depth + H;
+      const img = this.art(rnd.between(0, W), (range * (i + 0.5)) / (prefs.lite ? 4 : 12), `cloud-${i % 5}`, 80 + depth * 150).setAlpha(0.35 + depth * 0.4).setScrollFactor(0, depth);
+      this.clouds.push({ img, v: rnd.realInRange(1, 3) + depth * depth * 26 });
     }
 
-    const shelfTop = (t: number, row: number) => this.tierTop[t] + hang + HEAD - 10 + (row + 1) * rowH + row * 30;
+    const shelfTop = (t: number, row: number) => this.tierTop[t] + hang + HEAD + band(t) - 10 + (row + 1) * rowH + row * 30;
     // Dây leo đi từ kệ trên cùng của tầng dưới lên kệ của tầng trên, đổi bên theo từng tầng.
     for (let t = 0; t < shown - 1; t++) {
       const side = t % 2 ? -1 : 1;
@@ -326,12 +403,16 @@ export class GardenScene extends Phaser.Scene {
     this.canvasTexture('shelf', drawShelf(blockW, shelfK, dpr));
     for (let t = 0; t < shown; t++) {
       const open = t < s.tiers, tier = TIERS[t], top = this.tierTop[t] + hang;
-      for (const id of s.decor) if (decorDef(id).tier === t + 1) this.addDecor(id, W / 2 + DECOR_AT[id] * (blockW / 2), blockW / 2, top);
+      for (const id of s.decor) if (decorDef(id).tier === t + 1) this.addDecor(id, W / 2 + DECOR_SIDE[id] * (blockW / 2) * (narrow ? 0.6 : 0.4), blockW / 2, top);
       const label = this.text(W / 2, top + 40, `Tầng ${t + 1}\n${tier.name}`, 17, '#ffffff').setStroke('#4a3b5c', 5).setAlign('center');
       if (!open) label.setAlpha(0.85);
       else { // người làm đi lại giữa tên tầng và cây trang trí của bên kia
-        const side = t === 1 ? -1 : 1, from = 84, to = blockW / 2 - (cols === 4 ? 34 : 70);
+        const side = t === 1 ? -1 : 1, from = 84, to = (blockW / 2) * (narrow ? 1 : 0.72) - (narrow ? 34 : 20);
         this.helpers.push({ tier: t, box: this.add.container(W / 2 + side * (from + to) / 2, top + 88), key: '', home: W / 2 + side * (from + to) / 2, span: Math.max(0, (to - from) / 2 - 4), y: top + 88 });
+      }
+      if (open) {
+        const side = t === 1 ? 1 : -1;
+        for (let i = 0; i < SPOTS; i++) this.addSpot(t * SPOTS + i, W / 2 + (blockW / 2) * (narrow ? (i - 1) * 0.66 : [side * 0.66, side * 0.88, -side * 0.88][i]), top + (narrow ? 88 + band(t) : 88));
       }
       for (let r = 0; r < rows; r++) {
         const y = shelfTop(t, r);
@@ -351,64 +432,136 @@ export class GardenScene extends Phaser.Scene {
         }
       }
     }
+    if (!store.visiting) for (let i = 0; i < GREEN.litter; i++) { // chỗ bẩn nằm trên mép kệ, giữa hai chậu
+      const h = (s.daily.day * 31 + i * 17) % 97, t = i % s.tiers, r = h % rows, c = 1 + (h % (cols - 1));
+      this.messes.push({ spot: i, x: W / 2 + (c - cols / 2) * cell, y: shelfTop(t, r) + 14, img: this.art(W / 2 + (c - cols / 2) * cell, shelfTop(t, r) + 16, `mess-${MESSES[(h + i) % MESSES.length]}`, 34).setOrigin(0.5, 1) });
+    }
     this.target = this.add.graphics();
-    this.addShop(W / 2, this.worldH - BOTTOM - SHOP_H - SHOP_GAP + 28, Math.min(W - 16, 620));
+    this.addShop(W / 2, this.worldH - under + 34, front, shopH, blockW, narrow, shelfK, shelfH);
     this.addGift(W);
+    this.sunny = this.add.rectangle(0, 0, W, H, 0xffd36b, 1).setOrigin(0).setScrollFactor(0).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    this.nextFly = 0;
     this.paintSky();
   }
 
   // ---- Tầng 0: Tiệm Mây ----
-  private addShop(x: number, y: number, w: number) {
-    const cloudW = w * 0.42;
-    for (const [dx, k] of [[-0.36, 1], [0.36, 1], [0, 1.25]]) this.art(x + dx * w, y + SHOP_H + 4, 'cloud-1', cloudW * k).setAlpha(0.95);
+  private addShop(x: number, y: number, w: number, h: number, blockW: number, narrow: boolean, shelfK: number, shelfH: number) {
+    if (narrow) for (const [dx, k] of [[-0.3, 1], [0.3, 1], [0, 1.2]]) this.art(x + dx * w, y + h + 2, 'cloud-1', w * 0.42 * k).setAlpha(0.95);
+    // Sân tiệm là một kệ rộng bằng kệ vườn, có cây đậu và rương ở hai đầu.
+    this.yardY = y + h + (narrow ? 120 : 0);
+    const img = this.add.image(x, this.yardY - 25 * shelfK, 'shelf').setOrigin(0.5, 0).setDisplaySize(blockW, shelfH);
+    this.shelves.push({ img, y: this.yardY, h: shelfH, tint: 0xffffff });
     this.add.image(x, y, 'drop').setName('shop').setOrigin(0.5, 0);
-    this.shop = { x, y, w, items: this.add.container(0, 0), key: '', look: '' };
+    const half = narrow ? blockW / 2 - 44 : Math.min(blockW / 2 - 60, w / 2 + 170);
+    this.shop = { x, y, w, h, yard: this.yardY, half, items: this.add.container(0, 0), key: '', look: '' };
+    this.bean = { x: x - half, box: this.add.container(x - half, this.yardY + 4), key: '' };
+    if (!store.visiting) this.chest = { x: x + half, box: this.add.container(x + half, this.yardY + 4), key: '' };
     this.paintShop();
   }
+  /** Cây đậu mỗi ngày lớn một nấc, rương ngày sáng lên khi xong ba nhiệm vụ. */
+  private paintYard() {
+    const s = store.shown, { checkin, today } = s.extra, due = !store.visiting && checkin.day !== s.daily.day;
+    const step = (checkin.n + (due || !checkin.n ? 0 : CHECKIN.length - 1)) % CHECKIN.length;
+    const bean = this.bean!, bk = `${step}|${due}`;
+    if (bean.key !== bk) {
+      bean.key = bk;
+      this.wipe(bean.box);
+      const name = `bean-${step}`, img = this.art(0, 0, name, (artSize(name).w * 116) / 290).setOrigin(0.5, 1);
+      bean.box.add([this.add.ellipse(0, 0, 60, 11, 0x1f4d1c, 0.28), img]);
+      if (!this.calm) this.tweens.add({ targets: img, angle: { from: -1.4, to: 1.4 }, duration: 2300, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+      if (due) this.nudge(bean.box, 0, -img.displayHeight - 16, '🎁');
+    }
+    if (!this.chest) return;
+    const quests = questsOf(s.daily.day), ready = !today.chest && quests.every((q) => s.daily.claimed.includes(q.id) || questDone(s, q) >= q.goal), ck = `${today.chest}|${ready}`;
+    if (this.chest.key === ck) return;
+    this.chest.key = ck;
+    this.wipe(this.chest.box);
+    const box = this.art(0, 0, 'item-chest', 60).setOrigin(0.5, 1).setAlpha(today.chest ? 0.55 : 1);
+    this.chest.box.add([this.add.ellipse(0, 0, 58, 11, 0x1f4d1c, 0.28), box]);
+    if (ready) this.nudge(this.chest.box, 0, -box.displayHeight - 14, '!');
+  }
+  private wipe(box: Phaser.GameObjects.Container) { this.tweens.killTweensOf(box.list); box.removeAll(true); }
+  /** Dấu nhắc nhún nhẹ trên một vật có thể chạm. */
+  private nudge(box: Phaser.GameObjects.Container, x: number, y: number, face: string) {
+    const dot = this.add.circle(x, y, 14, 0xffffff).setStrokeStyle(2.5, 0xf2b632), t = this.text(x, y, face, 15, '#b06a00', face === '!' ? FONT : EMOJI);
+    box.add([dot, t]);
+    if (!this.calm) this.tweens.add({ targets: [dot, t], y: y - 5, duration: 620, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+  }
+
+  // ---- Đồ trang trí, dọn dẹp ----
+  private addSpot(ix: number, x: number, y: number) {
+    const id = store.shown.extra.ground.placed[ix], box = this.add.container(x, y);
+    this.spots[ix] = { x, y, box };
+    if (id) {
+      const { w, h } = artSize(`ground-${id}`), k = Math.min(74 / w, 74 / h);
+      box.add([this.art(0, 4, 'cloud-1', 92), this.art(0, 4, `ground-${id}`, w * k).setOrigin(0.5, 1)]);
+    } else if (this.decorating) box.add([this.art(0, 4, 'cloud-1', 76).setAlpha(0.8), this.text(0, -8, '+', 28, '#6d6080')]);
+    if (this.decorating && !this.calm) this.tweens.add({ targets: box, scale: 1.05, duration: 700, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+  }
+  private paintMess() {
+    const s = store.shown, key = s.extra.today.tidy.join();
+    if (key === this.messKey) return;
+    this.messKey = key;
+    for (const m of this.messes) if (s.extra.today.tidy.includes(m.spot) && m.img.active) m.img.destroy();
+  }
+  /** Chổi quét qua, bụi bay lên. Server ghi nhận sau. */
+  private sweep(spot: number) {
+    const m = this.messes.find((v) => v.spot === spot)!;
+    bus.emit('tidy', spot);
+    if (this.calm) { m.img.destroy(); return; }
+    const broom = this.art(m.x + 26, m.y - 12, 'mess-broom', 42).setAngle(18);
+    this.tweens.add({ targets: broom, x: m.x - 18, angle: -16, duration: 170, yoyo: true, repeat: 1, onComplete: () => broom.destroy() });
+    this.tweens.add({ targets: m.img, x: m.x - 34, alpha: 0, angle: -40, delay: 160, duration: 320, onComplete: () => m.img.destroy() });
+  }
+
   /** Vẽ lại phần nào của tiệm vừa đổi: mặt tiền, hàng trưng bày, khách đứng chờ. */
   private paintShop() {
-    const m = this.shop!, s = store.shown, x = s.extra.shop, g = guests(s, store.now());
+    const m = this.shop!, s = store.shown, x = s.extra.shop, g = guests(s, store.now()), k = m.w / FRONT.w, side = (v: number) => m.x + (v - FRONT.w / 2) * k;
     const n = x.served + g.waiting; // tổng khách từ trước tới giờ, tăng lên là vừa có người mua
     if (this.sold.n >= 0 && n > this.sold.n && !store.visiting) this.customer(g.till - this.sold.till);
     this.sold = { n, till: g.till };
-    const look = `${x.awning}|${x.sign}|${Math.round(m.w)}`;
+    const look = `${x.awning}|${x.sign}|${s.extra.wear.front}|${Math.round(m.w)}`;
     if (look !== m.look) {
       m.look = look;
       const front = this.children.getByName('shop') as Phaser.GameObjects.Image;
       front.setTexture('drop');
-      this.canvasTexture('shopfront', drawShop(m.w, (AWNINGS.find((a) => a.id === x.awning) ?? AWNINGS[0]).colors, x.sign, dpr));
+      this.canvasTexture('shopfront', drawFront(s.extra.wear.front, m.w, (AWNINGS.find((a) => a.id === x.awning) ?? AWNINGS[0]).colors, x.sign, dpr));
       front.setTexture('shopfront').setScale(1 / dpr);
     }
     const pots = x.stands.map((id) => findPot(s, id));
     const key = JSON.stringify([pots.map((p) => p && [p.def, p.plus]), x.shelves, g.goods, g.till]);
     if (key === m.key) return;
     m.key = key;
-    m.items.removeAll(true);
+    this.wipe(m.items);
     const put = <T extends Phaser.GameObjects.GameObject>(o: T) => { m.items.add(o); return o; };
+    // Kệ và quầy chia đều cùng một bề ngang, nên hai hàng thẳng cột với nhau.
+    const column = (i: number, all: number) => side(FRONT.left + ((i + 0.5) / all) * (FRONT.right - FRONT.left)), shelfY = m.y + FRONT.shelf * k, deskY = m.y + FRONT.desk * k;
     x.shelves.forEach((item, i) => {
-      const cx = m.x + ((i + 0.5) / x.shelves.length - 0.5) * (m.w - 90);
-      if (!item) return void put(this.add.ellipse(cx, m.y + 154, 26, 5, 0x7a4a22, 0.35));
-      const px = Math.round(40 * dpr), name = `item:${item}@${px}`;
+      const cx = column(i, x.shelves.length), size = 42 * k;
+      if (!item) return void put(this.add.ellipse(cx, shelfY - 2, 26 * k, 5, 0x4a2c18, 0.35));
+      const px = Math.round(size * dpr), name = `item:${item}@${px}`;
       if (!this.textures.exists(name)) this.textures.addCanvas(name, drawItem(item, px));
-      const img = put(this.add.image(cx, m.y + 157, name).setOrigin(0.5, 1).setScale(1 / dpr));
-      if (img.displayHeight > 46) img.setScale((46 / img.displayHeight) * (1 / dpr));
+      const img = put(this.add.image(cx, shelfY + 1, name).setOrigin(0.5, 1).setScale(1 / dpr));
+      if (img.displayHeight > 46 * k) img.setScale((46 * k) / img.displayHeight / dpr);
       if (item.includes('.') && !this.calm) this.tweens.add({ targets: img, y: img.y - 4, duration: 1100, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     });
-    const gap = Math.min(96, (m.w - 40) / pots.length), size = Math.min(74, gap * 0.8);
+    const gap = ((FRONT.right - FRONT.left) * k) / pots.length, size = Math.min(46 * k, gap * 0.78);
     pots.forEach((p, i) => {
-      const cx = m.x + (i - (pots.length - 1) / 2) * gap;
-      put(this.add.ellipse(cx, m.y + 219, size * 0.9, 13, 0x6b3f1c, 0.45));
-      put(this.add.ellipse(cx, m.y + 216, size * 0.86, 11, 0xffe9c4));
+      const cx = column(i, pots.length);
+      put(this.add.ellipse(cx, deskY - 1, size * 0.95, 9 * k, 0x4a2c18, 0.35));
       if (p) {
-        const px = Math.round(size * dpr), t = `show:${p.def}+${p.plus}@${px}`;
+        const px = Math.round(size * dpr), t = `show:${p.def}+${p.plus}@${px}`, at = potSpot(p.def, p.plus, px);
         if (!this.textures.exists(t)) this.textures.addCanvas(t, drawPot(p.def, p.plus, px));
-        put(this.add.image(cx, m.y + 219, t).setOrigin(0.5, 1).setScale(1 / dpr));
-      } else if (!store.visiting) put(this.text(cx, m.y + 204, '+', 24, '#7a4a22'));
+        put(this.add.image(cx, deskY, t).setOrigin(at.ox, at.oy).setScale(1 / dpr));
+      } else {
+        put(this.add.ellipse(cx, deskY - 4, size * 0.8, 8 * k, 0xffe9c4));
+        if (!store.visiting) put(this.text(cx, deskY - 12 * k, '+', 22 * k, '#7a4a22'));
+      }
     });
-    // giỏ hàng xếp trước quầy, khách đứng dạo khi còn hàng
-    const baskets = g.goods.slice(0, Math.max(3, Math.floor((m.w - 90) / 58))), step = Math.min(78, (m.w - 90) / Math.max(1, baskets.length));
+    // giỏ hàng xếp trên sân, khách đứng dạo khi còn hàng
+    const room = (m.half - 60) * 2, baskets = g.goods.slice(0, Math.max(2, Math.floor((room - 96) / 58))), step = Math.min(66, (room - 96) / Math.max(1, baskets.length));
     baskets.forEach((good, i) => {
-      const cx = m.x + (i - (baskets.length - 1) / 2) * step, y = m.y + SHOP_H + 14, px = Math.round(40 * dpr), name = `item:${good.item}@${px}`;
+      const cx = m.x + (i - (baskets.length - 1) / 2) * step, y = m.yard + 2, px = Math.round(40 * dpr), name = `item:${good.item}@${px}`;
       if (!this.textures.exists(name)) this.textures.addCanvas(name, drawItem(good.item, px));
       for (const [dx, dy] of [[-9, -13], [9, -13], [0, -17]]) {
         const img = put(this.add.image(cx + dx, y + dy + 8, name).setOrigin(0.5, 1).setScale(0.62 / dpr));
@@ -417,26 +570,27 @@ export class GardenScene extends Phaser.Scene {
       put(this.add.graphics()).fillStyle(0xb8773f).lineStyle(2, 0x5a3a24).fillRoundedRect(cx - 24, y - 7, 48, 20, 6).strokeRoundedRect(cx - 24, y - 7, 48, 20, 6);
       put(this.text(cx, y + 3, `×${good.n > 999 ? '999+' : good.n}`, 12, '#ffffff'));
     });
-    if (g.goods.length) for (const side of [-1, 1]) {
-      const face = put(this.text(m.x + side * (m.w / 2 - 22), m.y + SHOP_H + 20, GUEST_FACES[(n + (side + 1)) % GUEST_FACES.length], 25, '#fff', EMOJI));
-      if (!this.calm) this.tweens.add({ targets: face, y: face.y - 5, duration: 520 + side * 70, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+    if (g.goods.length) for (const at of [-1, 1]) {
+      const reach = Math.min(room / 2 - 22, (baskets.length * step) / 2 + 34);
+      const face = put(this.art(m.x + at * reach, m.yard + 10, `guest-${(n + at + 1) % GUESTS.length}`, 44).setOrigin(0.5, 1));
+      if (!this.calm) this.tweens.add({ targets: face, y: face.y - 5, duration: 520 + at * 70, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     }
-    const note = store.visiting ? '' : g.till ? `Khách trả ${g.till.toLocaleString('vi-VN')} Gold, chạm để thu` : g.goods.length ? 'Đang chờ khách' : 'Chạm để bày hàng';
-    if (note) put(this.text(m.x, m.y + SHOP_H + 42, note, 14, '#ffffff').setStroke('#4a3b5c', 5));
+    const note = store.visiting ? '' : g.till ? `Khách trả ${g.till.toLocaleString('vi-VN')} Gold, chạm để thu` : g.goods.length ? 'Đang chờ khách' : 'Chạm vào tiệm để bày hàng';
+    if (note) put(this.text(m.x, m.yard + 38, note, 14, '#ffffff').setStroke('#4a3b5c', 5));
   }
   /** Một khách đi vào, trả tiền rồi đi ra phía bên kia. */
   private customer(paid: number) {
     const m = this.shop!, cam = this.cameras.main.scrollY;
-    if (this.calm || paid <= 0 || m.y > cam + this.viewH || m.y + SHOP_H < cam) return;
-    const y = m.y + SHOP_H + 22, from = Math.random() < 0.5 ? -1 : 1, stop = m.x + Phaser.Math.Between(-60, 60);
-    const face = this.text(m.x + from * (m.w / 2 + 30), y, GUEST_FACES[Math.floor(Math.random() * GUEST_FACES.length)], 30, '#fff', EMOJI).setAlpha(0);
+    if (this.calm || paid <= 0 || m.yard > cam + this.viewH || m.yard < cam) return;
+    const y = m.yard + 12, from = Math.random() < 0.5 ? -1 : 1, stop = m.x + Phaser.Math.Between(-60, 60);
+    const face = this.art(m.x + from * (m.half + 30), y, `guest-${Phaser.Math.Between(0, GUESTS.length - 1)}`, 50).setOrigin(0.5, 1).setAlpha(0);
     this.tweens.add({ targets: face, y: y - 7, duration: 170, yoyo: true, repeat: 14, ease: 'Sine.Out' });
     this.tweens.chain({
       targets: face,
       tweens: [{ x: stop, alpha: 1, duration: 1300 }, {
-        x: m.x - from * (m.w / 2 + 30), alpha: 0, delay: 600, duration: 1700, ease: 'Quad.In',
+        x: m.x - from * (m.half + 30), alpha: 0, delay: 600, duration: 1700, ease: 'Quad.In',
         onStart: () => {
-          const t = this.text(stop, y - 30, `+${paid.toLocaleString('vi-VN')}`, 19, '#ffe27a').setStroke('#4a3b5c', 5);
+          const t = this.text(stop, y - 70, `+${paid.toLocaleString('vi-VN')}`, 19, '#ffe27a').setStroke('#4a3b5c', 5);
           this.tweens.add({ targets: t, y: t.y - 44, alpha: 0, duration: 1100, ease: 'Cubic.Out', onComplete: () => t.destroy() });
         },
       }],
@@ -446,21 +600,21 @@ export class GardenScene extends Phaser.Scene {
 
   /** Người đang làm ở mỗi tầng đứng trên đám mây nhỏ; tầng chưa có ai mà còn chỗ thì cắm bảng thuê. */
   private paintHelpers(time: number) {
-    const s = store.shown, jobs = s.extra.helpers.jobs, free = !store.visiting && jobs.filter((j) => !j.done).length < helperRoom(s);
+    const s = store.shown, night = phaseOf(store.now()) === 3, { jobs } = s.extra.helpers, free = !store.visiting && jobs.filter((j) => !j.done).length < helperRoom(s);
     const y0 = this.cameras.main.scrollY - 60, y1 = y0 + this.viewH + 140;
     for (const v of this.helpers) {
       const near = v.y > y0 && v.y < y1;
       v.box.setVisible(near);
       if (!near) continue;
-      const job = jobs.find((j) => j.tier === v.tier), key = job ? `${job.who}|${job.done}` : free ? 'sign' : '';
+      const job = jobs.find((j) => j.tier === v.tier), suit = job && s.extra.wear[job.who], key = job ? `${job.who}|${job.done}|${suit}|${job.done && night}` : free ? 'sign' : '';
       if (key !== v.key) {
         v.key = key;
         v.box.removeAll(true);
         if (job) {
-          const t = `helper:${job.who}@${dpr}`;
-          if (!this.textures.exists(t)) this.textures.addCanvas(t, drawHelper(job.who, 52 * dpr));
-          v.box.add([this.art(0, 6, 'cloud-1', 76), this.add.image(0, 4, t).setOrigin(0.5, 1).setScale(1 / dpr)]);
-          if (job.done && !store.visiting) v.box.add([this.add.circle(24, -50, 13, 0x2f8455).setStrokeStyle(2.5, 0xffffff), this.text(24, -50, '✓', 15, '#ffffff')]);
+          const def = helperDef(job.who), art = helperArt(job.who, job.done ? (night ? 'sleep' : 'wave') : def.water && !def.pick ? 'water' : 'pick', suit);
+          const { w, h } = artSize(art);
+          v.box.add([this.art(0, 6, 'cloud-1', 84), this.art(0, 6, art, (w * 66) / Math.max(h, 230)).setOrigin(0.5, 1)]);
+          if (job.done && !store.visiting) v.box.add([this.add.circle(26, -54, 13, 0x2f8455).setStrokeStyle(2.5, 0xffffff), this.text(26, -54, '✓', 15, '#ffffff')]);
         } else if (key) {
           v.box.add([this.art(0, 6, 'cloud-1', 66).setAlpha(0.9), this.add.rectangle(0, -4, 5, 22, 0x8a5a30), this.add.graphics().fillStyle(0xffe9c4).lineStyle(2.5, 0x8a5a30).fillRoundedRect(-27, -40, 54, 30, 7).strokeRoundedRect(-27, -40, 54, 30, 7), this.text(0, -25, 'Thuê', 14, '#6b4320')]);
         }
@@ -469,13 +623,13 @@ export class GardenScene extends Phaser.Scene {
       const wave = this.calm || job.done ? 0 : time / 4200 + v.tier * 1.7; // xong ca thì đứng chờ
       v.box.x = v.home + Math.sin(wave) * v.span;
       const body = v.box.list[1] as Phaser.GameObjects.Image;
-      if (wave) body.setFlipX(Math.cos(wave) < 0).setY(4 - Math.abs(Math.sin(time / 190)) * 5);
+      if (wave) body.setFlipX(Math.cos(wave) < 0).setY(6 - Math.abs(Math.sin(time / 190)) * 5);
     }
   }
 
   /** Quà sự kiện bay qua trời, đứng yên theo màn hình. */
   private addGift(W: number) {
-    this.gift = this.add.container(W * 0.8, 170, [
+    this.gift = this.add.container(Math.min(W * 0.8, W - 98), 170, [
       this.add.circle(0, 0, 27, 0xffffff, 0.92).setStrokeStyle(3, 0xf2b632), this.text(0, 1, '', 30, '#fff', EMOJI),
     ]).setScrollFactor(0).setVisible(false);
   }
@@ -485,29 +639,110 @@ export class GardenScene extends Phaser.Scene {
     if (!on) return;
     const face = g.list[1] as Phaser.GameObjects.Text, icon = EVENT_FACES[eventAt(now).kind as (typeof EVENTS.kinds)[number]];
     if (face.text !== icon) face.setText(icon);
-    if (!this.calm) g.setPosition(this.viewW * (0.5 + 0.36 * Math.sin(time / 5200)), 176 + 14 * Math.sin(time / 900));
+    // Màn hình hẹp thì bay ngắn lại, không chui xuống dưới hai cột nút.
+    const W = this.viewW, span = Math.min(W * 0.36, W / 2 - 98);
+    if (!this.calm) g.setPosition(W / 2 + span * Math.sin(time / 5200), 176 + 14 * Math.sin(time / 900));
   }
 
-  /** Độ đậm của từng buổi theo giờ chung; mây và kệ ngả màu theo. */
+  /** Độ đậm của từng buổi theo giờ chung; mây và kệ ngả màu theo. Nền mua thêm chỉ có một hình nên cũng ngả màu theo buổi. */
   private paintSky() {
-    const w = skyMix(Date.now());
+    const w = skyMix(store.now()), style = store.shown.extra.wear.scene, scene = style ? `bg-${style}` : '';
     const key = Math.round(w[0] * 60) + Math.round(w[1] * 60) * 100 + Math.round(w[2] * 60) * 1e4 + Math.round(w[3] * 60) * 1e6;
-    if (key === this.night) return;
+    if (key === this.night && (this.scenic?.name ?? '') === scene) return;
+    const ready = (name: string) => {
+      if (!hasScene(name)) { void loadScene(name).then(() => { this.night = -1; }).catch(() => {}); return false; }
+      if (!this.textures.exists(name)) this.textures.addCanvas(name, drawSky(name, this.viewW, this.viewH));
+      return true;
+    };
+    if (scene ? !ready(scene) : PHASES.some((_, i) => w[i] > 0 && !ready(`bg-${i}`)) && this.night !== -1) return;
     this.night = key;
+    if ((this.scenic?.name ?? '') !== scene) {
+      this.scenic?.img.destroy();
+      this.scenic = scene ? { name: scene, img: this.add.image(0, 0, scene).setOrigin(0).setScrollFactor(0) } : null;
+      if (this.scenic) this.children.sendToBack(this.scenic.img); // moveAbove bỏ qua hình đang nằm trên sẵn, còn các trời khác lúc này đều ẩn
+    }
     let under = true;
-    this.skies.forEach((img, i) => { img.setVisible(w[i] > 0); if (w[i] > 0) { img.setAlpha(under ? 1 : w[i]); under = false; } });
+    this.skies.forEach((img, i) => {
+      const on = !scene && w[i] > 0 && this.textures.exists(`bg-${i}`);
+      img.setVisible(on);
+      if (on) { img.setTexture(`bg-${i}`).setAlpha(under ? 1 : w[i]); under = false; }
+    });
     if (w[3] > 0 && w[0] > 0) this.skies[0].setAlpha(1), this.skies[3].setAlpha(w[3]); // đêm sang bình minh: đêm nằm trên và mờ đi
     this.stars!.setAlpha(w[3]);
-    const mix = (tint: number) => {
+    const mix = (tint: number, of: 'tint' | 'veil' = 'tint') => {
       let out = 0;
       for (const shift of [16, 8, 0]) {
-        const v = PHASES.reduce((a, p, i) => a + w[i] * ((p.tint >> shift) & 255), 0);
+        const v = PHASES.reduce((a, p, i) => a + w[i] * ((p[of] >> shift) & 255), 0);
         out |= Math.round((v * ((tint >> shift) & 255)) / 255) << shift;
       }
       return out;
     };
+    this.scenic?.img.setTint(mix(0xffffff, 'veil'));
     this.clouds.forEach((c) => c.img.setTint(mix(0xffffff)));
     this.shelves.forEach((v) => v.img.setTint(mix(v.tint)));
+  }
+
+  // ---- Thời tiết và vật bay ----
+  private rainbow(w: number) {
+    const key = `bow@${Math.round(w * dpr)}`;
+    if (!this.textures.exists(key)) {
+      const cv = document.createElement('canvas'), W = cv.width = Math.round(w * dpr), H = cv.height = Math.round(w * 0.52 * dpr), c = cv.getContext('2d')!;
+      const cols = ['#ff8fa3', '#ffb36b', '#ffe27a', '#8ce99a', '#74c7ff', '#c79bff'], step = W * 0.016;
+      cols.forEach((col, i) => { c.beginPath(); c.arc(W / 2, H, W * 0.47 - i * step, Math.PI, 0); c.strokeStyle = col; c.lineWidth = step * 1.15; c.stroke(); });
+      c.globalCompositeOperation = 'destination-in';
+      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#000'); g.addColorStop(1, 'transparent');
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      this.textures.addCanvas(key, cv);
+    }
+    return key;
+  }
+  private paintWeather(delta: number) {
+    const kind = weatherAt(store.now())?.kind, ease = (o: { alpha: number }, to: number) => { o.alpha += (to - o.alpha) * Math.min(1, delta / 900); };
+    ease(this.sunny, kind === 'sun' ? 0.13 : 0);
+    ease(this.bow, kind === 'after' ? 0.75 : 0);
+    if (kind !== 'rain') { this.rain?.stop(); return; }
+    if (this.calm) return;
+    if (!this.rain) {
+      if (!this.textures.exists('streak')) { const g = this.add.graphics().fillStyle(0xffffff).fillRoundedRect(0, 0, 3, 26, 1.5); g.generateTexture('streak', 3, 26); g.destroy(); }
+      this.rain = this.add.particles(0, 0, 'streak', {
+        x: { min: -40, max: this.viewW + 80 }, y: -30, lifespan: 1100, speedY: { min: 850, max: 1100 }, speedX: -110, angle: 0, rotate: 6,
+        scale: { min: 0.35, max: 0.7 }, alpha: { min: 0.3, max: 0.6 }, tint: 0xd6ecff, frequency: prefs.lite ? 40 : Math.max(8, 9000 / this.viewW), quantity: 1,
+      }).setScrollFactor(0);
+    }
+    if (!this.rain.emitting) this.rain.start();
+  }
+  /** Thỉnh thoảng có một vật nhỏ bay ngang trời, tùy buổi. */
+  private fly(time: number) {
+    if (this.calm || prefs.lite || time < this.nextFly) return;
+    const first = !this.nextFly;
+    this.nextFly = time + Phaser.Math.Between(9000, 19000);
+    if (first) return;
+    const night = phaseOf(store.now()) === 3, name = Phaser.Utils.Array.GetRandom(night ? ['fly-lantern', 'fly-lantern', 'fly-boat', 'firefly'] : ['fly-lac', 'fly-lac', 'fly-kite', 'fly-boat', 'fly-dragonfly', 'fly-butterfly']);
+    const dir = Math.random() < 0.5 ? 1 : -1, W = this.viewW, x0 = dir > 0 ? -90 : W + 90, x1 = W - x0;
+    const flock = name === 'fly-lac' ? 3 : name === 'fly-lantern' ? 4 : name === 'firefly' ? 9 : 1, y = Phaser.Math.Between(110, Math.round(this.viewH * 0.5));
+    for (let i = 0; i < flock; i++) {
+      const put = <T extends Phaser.GameObjects.Image | Phaser.GameObjects.Arc>(o: T) => { this.air.add(o); return o; };
+      if (name === 'firefly') {
+        const f = put(this.add.circle(Phaser.Math.Between(10, W - 10), Phaser.Math.Between(140, this.viewH - 160), 2.6, 0xf4ff9a).setAlpha(0));
+        this.tweens.add({ targets: f, alpha: 0.95, x: f.x + Phaser.Math.Between(-60, 60), y: f.y - 40, delay: i * 420, duration: 1700, yoyo: true, repeat: 1, ease: 'Sine.InOut', onComplete: () => f.destroy() });
+      } else if (name === 'fly-lantern') {
+        const f = put(this.art(Phaser.Math.Between(30, W - 30), this.viewH * 0.75, name, 34 + i * 6).setAlpha(0));
+        this.tweens.add({ targets: f, y: -60, x: f.x + Phaser.Math.Between(-50, 50), alpha: { from: 0.95, to: 0.8 }, delay: i * 1500, duration: 19000, onComplete: () => f.destroy() });
+      } else {
+        const lac = name === 'fly-lac', wide = lac ? 58 : name === 'fly-boat' ? 100 : name === 'fly-kite' ? 72 : 34;
+        // hình chim và chuồn chuồn quay mặt sang trái, nên bay sang phải thì lật lại
+        const f = put(this.art(x0 - dir * i * 74, y + (i % 2) * 34, lac ? 'fly-lac-0' : name, wide).setFlipX(dir > 0 && name !== 'fly-kite'));
+        this.tweens.add({ targets: f, x: x1, duration: name === 'fly-boat' ? 34000 : lac ? 13000 : 17000, delay: i * 260, onComplete: () => { this.tweens.killTweensOf(f); f.destroy(); }, onUpdate: lac ? () => f.setTexture(this.tex(`fly-lac-${Math.floor(this.time.now / 210 + i) % 2}`, wide)) : undefined });
+        this.tweens.add({ targets: f, y: f.y - 26, duration: 1900, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+      }
+    }
+  }
+  /** Lên +15: cả tầng sáng lên một nhịp. */
+  private shine(ix: number) {
+    const a = this.slots[ix - (ix % SLOTS_PER_TIER)], b = this.slots[ix - (ix % SLOTS_PER_TIER) + SLOTS_PER_TIER - 1];
+    if (!a || !b) return;
+    const glow = this.add.rectangle(this.viewW / 2, (a.y - a.h + b.y) / 2, this.viewW, b.y - a.y + a.h + 60, 0xffe9a8, 0.55).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: glow, alpha: 0, duration: 1500, ease: 'Quad.Out', onComplete: () => glow.destroy() });
   }
 
   private addVine(x: number, bottom: number, top: number, w: number, side: number, alpha: number) {
@@ -545,6 +780,38 @@ export class GardenScene extends Phaser.Scene {
     return key;
   }
 
+  // ---- Hiệu ứng chậu từ +12 ----
+  /** Dựng các mảnh hiệu ứng; `animate` cho chúng chuyển động khi chậu đang ở trên màn hình. Mẫu có hình riêng đã vẽ sẵn cánh nên không thêm. */
+  private dress(v: SlotView, def: string, plus: number) {
+    this.wipe(v.back); this.wipe(v.front);
+    v.plus = plus;
+    if (plus < 12) return;
+    const w = this.cell * 0.8, own = ownLook(def, plus), middle = v.soil.y * 0.45;
+    const add = (box: Phaser.GameObjects.Container, name: string, wide: number, x = 0, y = 0) => { const o = this.art(x, y, name, wide); o.setName(name); box.add(o); return o; };
+    if (plus >= 16) add(v.back, 'fx-lac-0', w * 0.3);
+    if (plus >= 15) for (const x of [-0.34, 0.34]) add(v.back, 'fx-cloud', w * 0.6, x * w, 2);
+    if (plus >= 14 && !own) for (const k of [-1, 1]) add(v.back, k < 0 ? 'fx-wing-l' : 'fx-wing-r', w * 0.42, k * w * 0.4, middle * 1.1).setOrigin(k < 0 ? 1 : 0, 0.75);
+    if (plus >= 14) for (let i = 0; i < 3; i++) add(v.front, 'fx-petal', w * 0.09);
+    if (plus >= 13) for (let i = 0; i < 2; i++) add(v.front, 'fx-crystal', w * 0.07);
+    add(v.front, 'fx-star', w * 0.2);
+    if (plus >= 15) for (let i = 0; i < 2; i++) add(v.front, 'fx-star', w * 0.14).setData('leaf', i);
+    if (this.calm) this.animate(v, 900, 0);
+  }
+  private animate(v: SlotView, time: number, seed: number) {
+    const t = time / 1000 + seed * 0.7, w = this.cell * 0.8, { x, y, w: sw } = v.soil, n: Record<string, number> = {};
+    for (const o of [...v.back.list, ...v.front.list] as Phaser.GameObjects.Image[]) {
+      const i = n[o.name] = (n[o.name] ?? -1) + 1, size = (k: number) => o.setScale(k / dpr);
+      if (o.name === 'fx-star' && o.getData('leaf') === undefined) { const a = t * 1.9; o.setPosition(x + Math.cos(a) * sw * 0.56, y + Math.sin(a) * sw * 0.15).setAlpha(0.55 + 0.4 * Math.sin(a)).setAngle(t * 60); }
+      else if (o.name === 'fx-star') { const p = (t * 0.6 + i * 0.5) % 1; o.setPosition(x + Math.sin(seed + i * 4 + Math.floor(t * 0.6 + i * 0.5)) * w * 0.32, y - w * (0.25 + 0.5 * ((i * 0.37 + seed * 0.3) % 1))); size(Math.sin(p * Math.PI)); }
+      else if (o.name === 'fx-crystal') { const a = t * 1.2 + i * Math.PI; o.setPosition(Math.cos(a) * w * 0.62, y * 0.5 + Math.sin(a) * w * 0.12).setVisible(Math.sin(a) > -0.75); }
+      else if (o.name === 'fx-petal') { const p = (t * 0.28 + i / 3) % 1; o.setPosition((i - 1) * w * 0.42 + Math.sin(t * 2 + i) * 5, -p * w * 1.1).setAlpha(Math.sin(p * Math.PI) * 0.9).setAngle(t * 50 + i * 90); }
+      else if (o.name.startsWith('fx-wing')) o.setAngle((o.name === 'fx-wing-l' ? 1 : -1) * Math.sin(t * 2.4) * 7);
+      else if (o.name === 'fx-cloud') o.setX((i ? 1 : -1) * w * 0.34 + Math.sin(t + i * 2) * 3);
+      else if (o.name === 'fx-lac-0') { const a = t * 0.9; o.setPosition(Math.cos(a) * w * 0.72, y * 0.9 + Math.sin(a) * w * 0.3).setFlipX(Math.sin(a) < 0); }
+    }
+    if (v.plus >= 16 && !this.calm) v.pot.setTint(Phaser.Display.Color.HSVToRGB((t * 0.08) % 1, 0.1, 1).color); else v.pot.clearTint();
+  }
+
   private addDecor(id: string, x: number, half: number, top: number) {
     const w = half > 250 ? 118 : 96;
     this.art(x, top + 88, 'cloud-1', w * 1.35);
@@ -569,8 +836,9 @@ export class GardenScene extends Phaser.Scene {
       this.add.circle(0, 1.5, 16, 0x24587f, 0.35), this.add.circle(0, 0, 15, 0xffffff), this.add.image(0, 0, 'drop').setScale(0.92 / dpr),
     ]).setVisible(false);
     if (!this.calm) this.tweens.add({ targets: drop, y: drop.y - 4, duration: 700, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
-    const box = this.add.container(x, y, [shadow, ghost, pot, plant, bar, time, drop]);
-    this.slots.push({ x, y, w: cell, h: cell * 1.45, box, pot, ghost, plant, bar, time, drop, key: '' });
+    const back = this.add.container(0, 4), front = this.add.container(0, 4), knack = this.text(-cell * 0.36, -h * 0.86, '', 15, '#fff', EMOJI);
+    const box = this.add.container(x, y, [shadow, ghost, back, pot, plant, front, bar, time, knack, drop]);
+    this.slots.push({ x, y, w: cell, h: cell * 1.45, box, pot, ghost, plant, bar, time, drop, knack, back, front, plus: 0, soil: { x: 0, y: -h * 0.74, w: w * 0.8 }, key: '' });
   }
 
   update(time: number, delta: number) {
@@ -578,15 +846,19 @@ export class GardenScene extends Phaser.Scene {
     if (!same) { this.rebuild(); this.goHome(); } // sang vườn khác
     this.seen = store.shown;
     this.paintSky();
-    if (store.shown.tiers === this.builtTiers && store.shown.decor.join() !== this.builtDecor) this.rebuild();
+    if (store.shown.tiers === this.builtTiers && (store.shown.decor.join() !== this.builtDecor || JSON.stringify(store.shown.extra.ground.placed) !== this.spotKey)) this.rebuild();
     if (store.shown.tiers !== this.builtTiers) {
       const grew = store.shown.tiers > this.builtTiers;
       this.rebuild();
       if (grew) this.goTo(store.shown.tiers - 1); else this.goHome();
     }
-    if (time - this.painted > 250) { this.painted = time; this.paintShop(); }
+    if (time - this.painted > 250) { this.painted = time; this.paintShop(); this.paintYard(); this.paintMess(); }
     this.paintGift(time);
     this.paintHelpers(time);
+    this.paintWeather(delta);
+    this.fly(time);
+    // Máy chạy chậm liên tục vài giây thì tự bớt mây và vật bay.
+    if (!prefs.lite && !document.hidden) { this.slow = this.game.loop.actualFps < 26 ? this.slow + delta : 0; if (this.slow > 8000) { prefs.lite = true; this.rebuild(); } }
     if (this.drag && !this.drag.moved && this.drag.slot >= 0 && this.time.now - this.drag.at > HOLD) this.lift(this.drag.slot, this.input.activePointer, false);
     if (this.carry) this.drift(delta);
     if (!this.drag && Math.abs(this.velocity) > 0.02) {
@@ -607,6 +879,8 @@ export class GardenScene extends Phaser.Scene {
       if (!slot) return;
       const pot = findPot(s, slot.pot);
       const stage = plantStage(slot.plant, now);
+      const knack = pot && potDef(pot.def).knack && potDef(pot.def).knack !== 'near' && knackOn(pot.def, slot.plant?.crop ?? null, now) ? KNACKS[potDef(pot.def).knack!].icon : '';
+      if (v.knack.text !== knack) v.knack.setText(knack);
       const key = `${pot?.def}|${pot?.plus}|${slot.plant?.crop}|${stage}|${slot.plant?.watered}`;
       if (key !== v.key) {
         const look = `${slot.plant?.crop}|${stage}`; // tưới hay đập chậu thì cây không mọc lại từ đầu
@@ -614,19 +888,25 @@ export class GardenScene extends Phaser.Scene {
         v.key = key;
         v.pot.setVisible(!!pot);
         v.ghost.setVisible(!pot && !store.visiting);
-        if (pot) v.pot.setTexture(this.potTex(pot.def, pot.plus));
+        if (pot) {
+          const at = potSpot(pot.def, pot.plus, this.cell * 0.8);
+          v.pot.setTexture(this.potTex(pot.def, pot.plus)).setOrigin(at.ox, at.oy).clearTint();
+          v.soil = { x: at.x, y: at.y, w: at.w };
+          this.dress(v, pot.def, pot.plus);
+        } else this.dress(v, '', 0);
         v.drop.setVisible(!store.visiting && !!slot.plant && stage !== 'ready' && !slot.plant.watered);
         v.plant.setVisible(stage !== 'empty').setAngle(0);
         this.tweens.killTweensOf(v.plant);
         if (stage !== 'empty') {
           const name = plantArt(slot.plant!.crop, stage);
-          v.plant.setTexture(this.tex(name, ((this.cell * 0.8) / POT_ART) * (name.startsWith('bush') ? BUSH_SCALE : PLANT_SCALE) * artSize(name).w)).setScale(1 / dpr);
+          v.plant.setTexture(this.tex(name, ((this.cell * 0.8) / POT_ART) * (name.startsWith('bush') ? BUSH_SCALE : PLANT_SCALE) * Phaser.Math.Clamp(v.soil.w / (this.cell * 0.8 * 0.72), 0.86, 1.08) * artSize(name).w)).setScale(1 / dpr).setPosition(v.soil.x, 4 + v.soil.y + 3);
           if (grew && !this.calm) {
             v.plant.setScale(0.5 / dpr);
             this.tweens.add({ targets: v.plant, scale: 1 / dpr, duration: 380, ease: 'Back.Out' });
           }
         }
       }
+      if (v.plus >= 12 && !this.calm) this.animate(v, time, i);
       if (stage === 'ready' && !this.calm) v.plant.setAngle(Math.sin(time / 260 + i) * 4);
       v.bar.clear();
       let left = '';
@@ -636,6 +916,7 @@ export class GardenScene extends Phaser.Scene {
         v.bar.fillStyle(slot.plant.watered ? 0x2f86c9 : 0x3f9d57, 1).fillRoundedRect(-w / 2 + 2, 11, Math.max(14, (w - 4) * p), 14, 7);
         left = short(slot.plant.readyAt - now);
       }
+      if (!slot.plant && slot.rest && slot.rest > now) left = `💤 ${short(slot.rest - now)}`;
       if (v.time.text !== left) v.time.setText(left);
     });
   }
@@ -691,6 +972,10 @@ export class GardenScene extends Phaser.Scene {
     }
   }
 }
+
+let live: GardenScene | null = null;
+export const slotRect = (ix: number, what: 'pot' | 'drop') => live?.rectOf(ix, what) ?? null;
+export const focusSlot = (ix: number) => live?.focusOn(ix);
 
 export function startGarden(parent: HTMLElement) {
   const game = new Phaser.Game({

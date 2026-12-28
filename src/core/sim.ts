@@ -1,6 +1,6 @@
 // Người chơi ảo để đo cân bằng. Không có trong bản phát hành.
 // Các con số chọn sao cho mỗi nhóm luôn còn việc để làm và Gold không bị ứ.
-import { ACHIEVEMENTS, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, HELP, MAX_PLUS, POTS, cropDef, helperDef, potDef } from './config';
+import { ACHIEVEMENTS, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, GROUND, HELP, MAX_PLUS, POTS, cropDef, helperDef, potDef } from './config';
 import * as G from './game';
 
 const MIN = 60_000;
@@ -29,6 +29,8 @@ export function simulate({ gaps, active, helpers = [] }: Profile, days: number, 
     s.slots.forEach((x, i) => { if (x.plant && now >= x.plant.readyAt) { const r = G.harvest(s, i, now, rng); if (r.ok) dustIn += r.dust; } });
     for (const o of [...s.orders]) { const r = G.deliver(s, o.id, now, rng); if (r.ok) { goldIn += r.gold; dustIn += r.dust; } }
     for (const q of G.questsOf(s.daily.day)) { const r = G.claim(s, q.id, rng); if (r.ok) { goldIn += r.gold; dustIn += r.dust; } }
+    for (const r of [G.openChest(s, rng), G.openWeek(s, rng)]) if (r.ok) { goldIn += r.gold; dustIn += r.dust; }
+    for (let i = 0; i < 5; i++) G.tidyUp(s, i);
     const w: Record<string, number> = {};
     for (const o of s.orders) for (const x of o.items) w[x.crop] = (w[x.crop] ?? 0) + x.n;
     const t = G.greet(s, now);
@@ -39,6 +41,9 @@ export function simulate({ gaps, active, helpers = [] }: Profile, days: number, 
   };
   const spend = () => {
     while (G.wish(s, 'gem', 10, rng).ok);
+    while (G.wish(s, 'gem', 1, rng, true).ok);
+    while (G.wish(s, 'gold', 1, rng, true).ok);
+    for (const p of s.pots) if (p.plus >= 14 && !p.trait) G.setTrait(s, p.id, 'aroma');
     budget += (goldIn - counted) * 0.4; counted = goldIn;
     while (G.unlockTier(s).ok);
     const holes = s.slots.filter((x) => x.pot === null).length - free().length;
@@ -65,6 +70,7 @@ export function simulate({ gaps, active, helpers = [] }: Profile, days: number, 
       paying(() => G.buyPot(s, 'clay', n));
       G.forge(s, p.id, s.pots.slice(-n).map((x) => x.id), rng);
     }
+    for (const g of GROUND) if (!s.extra.ground.owned[g.id] && spare() > g.price * 3) { paying(() => G.buyGround(s, g.id)); for (let i = 0; i < s.tiers * 3 && !G.layGround(s, i, g.id).ok; i++); }
     for (const d of DECOR) if (spare() > d.price * 3) paying(() => G.buyDecor(s, d.id));
   };
   const plant = (limit: number, perMinute: boolean) => {
@@ -81,6 +87,11 @@ export function simulate({ gaps, active, helpers = [] }: Profile, days: number, 
     });
   };
 
+  /** Dùng hết món tăng tốc cho các cây sẽ chín không kịp lúc quay lại. */
+  const hurry = (gap: number) => {
+    s.slots.forEach((x, i) => { if (x.plant && x.plant.readyAt > now + gap * MIN) for (const item of ['sundial', 'silt', 'compost'] as const) if (G.boost(s, item, i, now).ok) break; });
+    s.slots.forEach((_, i) => { if (s.extra.bag.compost > 0) G.boost(s, 'compost', i, now); });
+  };
   const hire = () => {
     for (const j of [...s.extra.helpers.jobs]) if (j.done) G.dismiss(s, j.tier);
     const used = new Set(s.extra.helpers.jobs.map((j) => j.tier));
@@ -100,7 +111,7 @@ export function simulate({ gaps, active, helpers = [] }: Profile, days: number, 
   for (; day <= days; day++) {
     for (const gap of gaps) {
       for (let m = 0; m < active; m++, now += MIN) { collect(); if (m % 5 === 0) spend(); plant(active - m, true); }
-      collect(); spend(); plant(gap, false);
+      collect(); spend(); plant(gap, false); hurry(gap);
       if (helpers.length) hire();
       now += gap * MIN;
     }

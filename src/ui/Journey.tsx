@@ -3,6 +3,8 @@ import { JOURNEY, RARITIES, type Metric } from '../core/config';
 import * as G from '../core/game';
 import { useGame } from '../store';
 import { act, fmt, prizeText, useBusy } from './bits';
+import { levelUp } from './App';
+import { Foot } from './frame';
 import { thank } from './Today';
 
 export const TASKS: Partial<Record<Metric, (n: string) => string>> = {
@@ -29,8 +31,8 @@ export function JourneySheet() {
               return <li key={id}><div className="row"><span className="grow">{have >= goal ? '✅ ' : ''}{TASKS[id]!(fmt(goal))}</span><b>{fmt(have)}/{fmt(goal)}</b></div><span className="meter"><i style={{ width: `${(have / goal) * 100}%` }} /></span></li>;
             })}
           </ul>
-          <p>Quà: {[prizeText({ ...c.prize, gold: c.prize.gold * s.tiers }), c.prize.pot !== undefined && `🪴 một chậu ${RARITIES[c.prize.pot].name}`].filter(Boolean).join(' · ')}</p>
-          <button className="primary" disabled={busy || !G.chapterReady(s)} onClick={() => run(async () => { const r = await act({ type: 'chapter' }); if (r) thank(r); })}>Nhận quà và đi tiếp</button>
+          <p>Quà: {[prizeText({ ...c.prize, gold: c.prize.gold * s.tiers, xp: Math.floor((G.xpNeed(s) * c.xpPct) / 100) }), c.prize.pot !== undefined && `🪴 một chậu ${RARITIES[c.prize.pot].name}`].filter(Boolean).join(' · ')}</p>
+          <Foot><button className="primary" disabled={busy || !G.chapterReady(s)} onClick={() => run(async () => { const r = await act({ type: 'chapter' }); if (r) { thank(r); levelUp(r.levelUps); } })}>Nhận quà và đi tiếp</button></Foot>
         </div>
       ) : <p>Bạn đã đi hết {JOURNEY.length} chặng. Các chặng mới sẽ có ở bản sau.</p>}
       <ol className="trail">

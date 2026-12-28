@@ -5,7 +5,7 @@ import type { Account, Board, BoardKind, Brief, Friends, Listing, News, Profile,
 
 export interface Reply { state: GameState; player: string; account: Account; google: string; news?: News; result?: unknown }
 export type Way = { code: string } | { name: string };
-export interface Garden { state: GameState; name: string; value: number; offers: Listing[]; hearts: number; heart: 'done' | 'open' | 'none'; by?: Way }
+export interface Garden { state: GameState; name: string; value: number; offers: Listing[]; hearts: number; heart: 'done' | 'open' | 'none'; friend: boolean; by?: Way }
 export class Offline extends Error {}
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

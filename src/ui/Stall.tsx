@@ -67,7 +67,7 @@ function Mover({ item, max, verb, go }: { item: string; max: number; verb: strin
     <div className="panel">
       <div className="row"><CropImg crop={item} size={34} /><b className="grow">{itemName(item)}</b><b>{fmt(v)}/{fmt(max)}</b></div>
       {max > 1 && <input type="range" min={1} max={max} value={v} aria-label={`Số ${itemName(item)}`} onChange={(e) => setN(+e.target.value)} />}
-      <button className="primary" onClick={() => go(v)}>{verb} {fmt(v)} món</button>
+      <button className="primary" data-guide={verb === 'Bày' ? 'stock' : undefined} onClick={() => go(v)}>{verb} {fmt(v)} món</button>
     </div>
   );
 }

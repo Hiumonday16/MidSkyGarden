@@ -1,6 +1,6 @@
 // Mọi hành động của người chơi, gọi theo tên. Bản offline chạy file này; server chạy bản Python tương đương
 // (server/app/rules.py). Hai bên được so khớp bằng server/tests/golden.json.
-import type { Metric, WheelId } from './config';
+import type { BoostId, Metric, TraitId, WheelId } from './config';
 import * as G from './game';
 import type { GameState, Pot, Result, Rng } from './game';
 
@@ -14,7 +14,20 @@ export type Action =
   | { type: 'tier' }
   | { type: 'stock'; item: string; amount: number }
   | { type: 'stockAll'; keep: boolean }
-  | { type: 'wish'; wheel: WheelId; n: number }
+  | { type: 'wish'; wheel: WheelId; n: number; ticket?: boolean }
+  | { type: 'aim'; def: string }
+  | { type: 'dig'; slot: number }
+  | { type: 'boost'; item: BoostId; slot: number }
+  | { type: 'brew'; crop: string; n: number }
+  | { type: 'trait'; pot: number; trait: TraitId }
+  | { type: 'chest' | 'weekly' | 'comeback' }
+  | { type: 'tidy'; spot: number }
+  | { type: 'ground'; id: string }
+  | { type: 'lay'; spot: number; id: string | null }
+  | { type: 'shift'; from: number; to: number }
+  | { type: 'style'; id: string }
+  | { type: 'wear'; slot: string; id: string | null }
+  | { type: 'treat'; who: string; crop: string }
   | { type: 'fill' }
   | { type: 'buy'; def: string; n: number }
   | { type: 'lock'; pot: number }
@@ -43,19 +56,21 @@ export type Action =
   | { type: 'buyHelper'; who: string }
   | ({ type: 'look' } & G.Look);
 
-export interface Harvested { slot: number; crop: string; amount: number; dust: number; mutant: string | null }
+export interface Harvested { slot: number; crop: string; amount: number; dust: number; mutant: string | null; tip: number; egg: boolean }
 export interface Results {
+  dig: object; boost: { slots: number[] }; brew: { compost: number }; trait: object; aim: object; chest: G.Won; weekly: G.Won; comeback: G.Won;
+  tidy: { clean: number }; ground: object; lay: object; shift: object; style: object; wear: object; treat: { liked: boolean; level: number; up: boolean };
   plant: { planted: number }; harvest: { items: Harvested[]; levelUps: number };
   water: { watered: number[] }; place: object; take: object; move: object; tier: object; lock: object;
   stock: object; stockAll: { stocked: number }; wish: { pots: Pot[]; isNew: boolean[] };
   buy: { pot: Pot }; recycle: { dust: number };
-  enhance: { success: boolean; plus: number }; forge: { success: boolean; plus: number }; fill: { placed: number };
+  enhance: G.Struck; forge: G.Struck; fill: { placed: number };
   fuse: { pot: Pot; upgraded: boolean; isNew: boolean; refund: number };
   decor: object; discard: object;
-  deliver: { gold: number; dust: number; gems: number; levelUps: number }; claim: G.Won;
+  deliver: { gold: number; dust: number; gems: number; silt: number; levelUps: number }; claim: G.Won;
   rack: { pot: Pot }; checkin: G.Won; achieve: G.Won; gift: { kind: G.EventKind; gold: number; dust: number; item: string | null };
   stand: object; shelf: object; addStand: object; look: object; greet: { guests: number; gold: number };
-  gemPot: { pot: Pot }; gemCrop: object; play: { medal: number; gold: number; dust: number; gems: number; xp: number; levelUps: number }; chapter: G.Won;
+  gemPot: { pot: Pot }; gemCrop: object; play: { medal: number; gold: number; dust: number; gems: number; xp: number; levelUps: number }; chapter: G.Won & { xp: number; levelUps: number };
   hire: object; dismiss: object; buyHelper: object;
 }
 export type ResultOf<A extends Action> = Result<Results[A['type']]>;
@@ -75,7 +90,7 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
       let levelUps = 0, error = 'Không có cây để thu hoạch';
       for (const slot of a.slots) {
         const r = G.harvest(s, slot, now, rng);
-        if (r.ok) { items.push({ slot, crop: r.crop, amount: r.amount, dust: r.dust, mutant: r.mutant }); levelUps += r.levelUps; } else error = r.error;
+        if (r.ok) { items.push({ slot, crop: r.crop, amount: r.amount, dust: r.dust, mutant: r.mutant, tip: r.tip, egg: r.egg }); levelUps += r.levelUps; } else error = r.error;
       }
       return items.length ? { ok: true, items, levelUps } as Result : { ok: false, error };
     }
@@ -91,7 +106,22 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     case 'tier': return G.unlockTier(s);
     case 'stock': return G.stock(s, a.item, a.amount, now);
     case 'stockAll': return G.stockAll(s, a.keep, now);
-    case 'wish': return G.wish(s, a.wheel, a.n, rng);
+    case 'wish': return G.wish(s, a.wheel, a.n, rng, a.ticket);
+    case 'aim': return G.setAim(s, a.def);
+    case 'dig': return G.dig(s, a.slot, now);
+    case 'boost': return G.boost(s, a.item, a.slot, now);
+    case 'brew': return G.brew(s, a.crop, a.n);
+    case 'trait': return G.setTrait(s, a.pot, a.trait);
+    case 'chest': return G.openChest(s, rng);
+    case 'weekly': return G.openWeek(s, rng);
+    case 'comeback': return G.comeback(s, rng);
+    case 'tidy': return G.tidyUp(s, a.spot);
+    case 'ground': return G.buyGround(s, a.id);
+    case 'lay': return G.layGround(s, a.spot, a.id);
+    case 'shift': return G.shiftGround(s, a.from, a.to);
+    case 'style': return G.buyStyle(s, a.id);
+    case 'wear': return G.wear(s, a.slot, a.id);
+    case 'treat': return G.treat(s, a.who, a.crop);
     case 'buy': return G.buyPot(s, a.def, a.n);
     case 'fill': return G.fillSlots(s);
     case 'lock': return G.toggleLock(s, a.pot);

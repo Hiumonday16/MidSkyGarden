@@ -89,13 +89,13 @@ def test_plants_grow_on_server_time(client, monkeypatch):
     start(client)
     t = [1_800_000_000_000]
     monkeypatch.setattr(api, 'now_ms', lambda: t[0])
-    assert act(client, type='plant', slots=[0, 1], crop='carrot').json['result'] == {'ok': True, 'planted': 2}
+    assert act(client, type='plant', slots=[1, 2], crop='carrot').json['result'] == {'ok': True, 'planted': 2}
     t[0] += 29_999
-    assert act(client, type='harvest', slots=[0, 1]).json['result']['error'] == 'Cây chưa chín'
+    assert act(client, type='harvest', slots=[1, 2]).json['result']['error'] == 'Cây chưa chín'
     t[0] += 1
-    r = act(client, type='harvest', slots=[0, 1]).json
+    r = act(client, type='harvest', slots=[1, 2]).json
     assert len(r['result']['items']) == 2 and r['state']['stats']['harvests'] == 2
-    assert act(client, type='harvest', slots=[0]).json['result']['ok'] is False
+    assert act(client, type='harvest', slots=[1]).json['result']['ok'] is False
 
 
 def test_fast_clock_is_consistent(app, client, monkeypatch):
@@ -104,10 +104,10 @@ def test_fast_clock_is_consistent(app, client, monkeypatch):
     monkeypatch.setattr(api, 'now_ms', lambda: t[0])
     app.config['GAME_SPEED'] = 10
     try:
-        plant = act(client, type='plant', slots=[0], crop='carrot').json['state']['slots'][0]['plant']
+        plant = act(client, type='plant', slots=[1], crop='carrot').json['state']['slots'][1]['plant']
         assert plant['readyAt'] - plant['plantedAt'] == 30_000  # client vẫn thấy 30 giây trong game
         t[0] += 3_000
-        assert act(client, type='harvest', slots=[0]).json['result']['ok'] is True
+        assert act(client, type='harvest', slots=[1]).json['result']['ok'] is True
     finally:
         app.config['GAME_SPEED'] = 1
 
@@ -205,7 +205,7 @@ def test_orders_and_quests(basic_quests, app, client):
     for o in s['orders'][1:]:
         assert act(client, type='deliver', order=o['id']).json['result']['error'] == 'Chưa đủ nông sản'
         stock(app, pid, o['items'])
-        assert act(client, type='deliver', order=o['id']).json['result'] == {'ok': True, 'gold': o['gold'], 'dust': o['dust'], 'gems': 3 if o['place'] == 3 else 0, 'levelUps': 0}
+        assert act(client, type='deliver', order=o['id']).json['result'] == {'ok': True, 'gold': o['gold'], 'dust': o['dust'], 'gems': 3 if o['place'] == 3 else 0, 'silt': 0, 'levelUps': 0}
     r = act(client, type='claim', quest='deliver').json
     assert r['result']['ok'] and r['state']['stats']['delivered'] == 3 and r['state']['daily']['claimed'] == ['deliver']
     assert act(client, type='claim', quest='deliver').json['result']['ok'] is False

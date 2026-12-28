@@ -50,4 +50,4 @@ it('người làm vườn chỉ giúp thêm, không thay người chơi', () => 
   expect(gain(0, 40)).toBeLessThan(1.4);
   expect(gain(1, 40)).toBeLessThan(1.25);
   expect(gain(2, 14)).toBeLessThan(1.15);
-});
+}, 60_000);

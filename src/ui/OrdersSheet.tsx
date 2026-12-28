@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { DAY_OFFSET_HOURS, ORDERS, VALUE_TIERS, cropDef } from '../core/config';
+import { ORDERS, VALUE_TIERS, cropDef } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { useGame } from '../store';
 import { levelUp } from './App';
-import { CropImg, act, duration, fmt, prizeText as prize, useBusy, useNow } from './bits';
+import { Art, CropImg, act, duration, fmt, guestOf, prizeText as prize, useBusy, useNow } from './bits';
 import { toast } from './toast';
-
-const GUESTS = [['🐰', 'Thỏ Mây'], ['🐻', 'Gấu Nâu'], ['🦊', 'Cáo Nhỏ'], ['🐱', 'Mèo Lười'], ['🐸', 'Ếch Xanh'], ['🐼', 'Gấu Trúc'], ['🦉', 'Cú Đêm'], ['🐿️', 'Sóc Nâu']];
 
 export function OrdersSheet() {
   const s = useGame();
@@ -16,7 +14,6 @@ export function OrdersSheet() {
   const [dropping, setDropping] = useState(0);
   const value = G.gardenValue(s), rank = G.valueTier(value);
   const cur = VALUE_TIERS[rank], next = VALUE_TIERS[rank + 1];
-  const midnight = (G.dayOf(now) + 1) * 86_400_000 - DAY_OFFSET_HOURS * 3_600_000;
 
   return (
     <>
@@ -29,14 +26,14 @@ export function OrdersSheet() {
       <ul className="list">
         {s.orders.map((o) => {
           const special = o.place === G.SPECIAL;
-          const [face, name] = GUESTS[(o.id * 5) % GUESTS.length];
+          const { art, name } = guestOf(o);
           if (now < o.at) return <li key={o.id} className="order wait"><span className="big" aria-hidden>☁️</span><span>Khách mới tới sau {duration(o.at - now)}</span></li>;
           const ready = G.canDeliver(s, o, now);
           return (
             <li key={o.id} className={`order ${special ? 'special' : ''}`}>
               <div className="row">
-                <span className="big" aria-hidden>{face}</span>
-                <span className="grow"><b>{name}</b>{special && <small>Đơn đặc biệt hôm nay</small>}</span>
+                <Art name={art} size={48} />
+                <span className="grow"><b>{name}</b>{special && <small>Đơn đặc biệt</small>}</span>
                 <span className="needs">
                   {o.items.map((i) => {
                     const have = Math.min(i.n, s.produce[i.crop] ?? 0);
@@ -49,9 +46,9 @@ export function OrdersSheet() {
                 {!special && (dropping === o.id
                   ? <button className="danger" disabled={busy} onClick={() => run(async () => { await act({ type: 'discard', order: o.id }); setDropping(0); })}>Chắc chắn bỏ</button>
                   : <button disabled={busy} onClick={() => setDropping(o.id)}>Bỏ</button>)}
-                <button className="primary" disabled={busy || !ready} onClick={() => run(async () => {
+                <button className="primary" data-guide="deliver" disabled={busy || !ready} onClick={() => run(async () => {
                   const r = await act({ type: 'deliver', order: o.id });
-                  if (r) { sfx('coin'); toast(`${name} cảm ơn bạn! +${prize(r)}`, 'good'); levelUp(r.levelUps); }
+                  if (r) { sfx('coin'); toast(`${name} cảm ơn bạn! +${prize({ ...r, bag: { silt: r.silt } })}`, 'good'); levelUp(r.levelUps); }
                 })}>Giao</button>
               </div>
             </li>
@@ -59,7 +56,7 @@ export function OrdersSheet() {
         })}
       </ul>
 
-      <small>Đơn đặc biệt mới có sau {duration(midnight - now)}.</small>
+      <small>{s.orders.some((o) => o.place === G.SPECIAL) ? '' : `Đơn đặc biệt kế tiếp tới sau ${duration(Math.max(0, G.specialDue(s) - now))}, vườn càng xanh mát thì càng tới sớm. `}Cứ giao {ORDERS.siltEvery} đơn thì được một Nước phù sa.</small>
     </>
   );
 }

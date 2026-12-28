@@ -16,7 +16,7 @@ function next(s: G.GameState): Step | null {
   if (!st.harvests && !growing) return ['Chạm vào một chậu để trồng cà rốt'];
   if (!st.harvests) return ['Bấm giọt nước trên cây để tưới cho mau chín, rồi chạm vào cây chín để thu hoạch'];
   if (!st.enhances) return ['Đập một chậu lên +1 để tăng cơ hội thu gấp đôi', pots, 'Mở Chậu'];
-  if (!st.fusions) return ['Ghép hai chậu Đất Nung giống nhau lên bậc Hiếm', pots, 'Mở Chậu'];
+  if (!st.fusions) return ['Ghép hai chậu cùng mẫu lên bậc Hiếm', pots, 'Mở Chậu'];
   if (!st.sold && goods) return ['Khách mây đang tới mua. Tiền nằm ở Tiệm Mây, chờ một chút rồi thu', { kind: 'stall' }, 'Mở Tiệm Mây'];
   if (!st.sold) return ['Mở Kho, chạm vào cà rốt rồi bày lên quầy để khách tới mua', { kind: 'bag' }, 'Mở Kho'];
   if (!st.delivered) return ['Gom đủ nông sản rồi giao đơn hàng, khách trả cao hơn bán ở quầy', { kind: 'orders' }, 'Xem đơn hàng'];
@@ -38,7 +38,7 @@ const WIDE = 1530, // rộng hơn mức này thì bảng nằm gọn ngoài vư�
    KEY = 'vuon-lung-troi/quests';
 const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 
-export function Quests({ now, open }: { now: number; open: (s: Sheet) => void }) {
+export function Quests({ now, open, quiet }: { now: number; open: (s: Sheet) => void; /** Chỗ này đang có tin khác thì không hiện gợi ý. */ quiet: boolean }) {
   const s = useGame();
   const [show, setShow] = useState(() => (innerWidth >= WIDE ? saved() !== 'closed' : false));
   useEffect(() => { // thu cửa sổ nhỏ lại thì bảng tự gập, để khỏi che vườn
@@ -56,7 +56,7 @@ export function Quests({ now, open }: { now: number; open: (s: Sheet) => void })
   if (!show) return (
     <>
       <button className="quest-tab" aria-label="Mở nhiệm vụ" onClick={() => toggle(true)}><span aria-hidden>📋</span>{calls > 0 && <i className="badge" aria-label={`${calls} phần thưởng chờ nhận`}>{calls}</i>}</button>
-      {step && <p className="hint">{step[0]}</p>}
+      {step && !quiet && <p className="hint">{step[0]}</p>}
     </>
   );
   return (

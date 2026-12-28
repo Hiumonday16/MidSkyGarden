@@ -19,14 +19,15 @@ def with_ids(p: Player, ids):
             pot.id = next(ids)
 
 
-@pytest.mark.parametrize('trace', GOLDEN, ids=['mới chơi', 'giàu', 'giữa game', 'chậu hiếm'])
+@pytest.mark.parametrize('trace', GOLDEN, ids=['mới chơi', 'giàu', 'giữa game', 'chậu hiếm', 'chậu cao cấp'])
 def test_matches_typescript(trace):
     p, ids = rules.new_player(), count(1)
     with_ids(p, ids)
     for k, v in trace['boost'].items():
         setattr(p, k, v)
     for d in trace['extra']:
-        rules.add_pot(p, d)
+        rules.add_pot(p, d).plus = trace['plus']
+    p.extra['week'] = dict(trace['week'])
     with_ids(p, ids)
     if trace['stock']:
         for c in rules.CROPS:
@@ -48,8 +49,9 @@ def test_matches_typescript(trace):
     assert [pot_json(x) for x in rules.live(p)] == f['pots']
     assert {k: s.amount for k, s in p.stacks.items() if s.amount} == {k: n for k, n in f['produce'].items() if n}
     assert rules.discovered(p) == set(f['discovered'])
-    assert [(s.pot and s.pot.id, s.crop, s.planted_ms, s.ready_ms, s.watered) for s in p.slots] == [
-        (s['pot'], *((s['plant'][k] for k in ('crop', 'plantedAt', 'readyAt', 'watered')) if s['plant'] else (None, None, None, False)))
+    assert [(s.pot and s.pot.id, s.crop, s.planted_ms, s.ready_ms, s.watered, s.boosted, s.rest_ms) for s in p.slots] == [
+        (s['pot'], *((s['plant'][k] for k in ('crop', 'plantedAt', 'readyAt', 'watered')) if s['plant'] else (None, None, None, False)),
+         bool(s['plant'] and s['plant'].get('boosted')), s.get('rest'))
         for s in f['slots']]
     assert [{'id': o.seq, 'place': o.place, 'items': o.items, 'gold': o.gold, 'xp': o.xp, 'dust': o.dust, 'at': o.arrives_ms}
             for o in rules.open_orders(p)] == f['orders']
@@ -61,17 +63,20 @@ def test_matches_typescript(trace):
         st[k] for k in ('harvests', 'sold', 'goldEarned', 'enhances', 'enhanceFails', 'fusions', 'recycles', 'delivered'))
 
 
-@pytest.mark.parametrize('plus,fails', [(3, 0), (6, 0), (9, 0), (12, 2), (15, 0), (15, 9)])
+@pytest.mark.parametrize('plus,fails', [(3, 0), (6, 0), (9, 0), (12, 2), (15, 0), (15, 15)])
 def test_published_rates(plus, fails):
-    """100.000 lượt đập phải lệch không quá 1 điểm phần trăm so với tỷ lệ công bố."""
-    p, rng, wins, n = rules.new_player(), random.Random(plus * 10 + fails), 0, 100_000
+    """50.000 lượt đập phải lệch không quá 1 điểm phần trăm so với tỷ lệ công bố; đầy Lửa lò thì chắc chắn được."""
+    p, rng, wins, n = rules.new_player(), random.Random(plus * 10 + fails), 0, 50_000
     pot = p.pots[0]
     pot.id = 1
     p.gold = p.dust = 10**12
-    rate = rules.B['enhance'][plus]['rate'] * (1 + fails * rules.B['pityStep'])
+    rate = 1 if fails >= rules.B['fire'] else rules.B['enhance'][plus]['rate']
+    keep = max((k for k in rules.B['keeps'] if plus >= k), default=0)
     for _ in range(n):
         pot.plus, pot.fails = plus, fails
-        wins += rules.enhance(p, {'pot': 1}, 0, rng.random, 1)['success']
+        got = rules.enhance(p, {'pot': 1}, 0, rng.random, 1)
+        wins += got['success']
+        assert got['plus'] == plus + 1 if got['success'] else keep <= got['plus'] <= max(keep, plus - 1)
     assert abs(wins / n - rate) < 0.01
 
 

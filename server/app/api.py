@@ -20,12 +20,13 @@ def now_ms() -> int:
 
 
 def pot_json(p: Pot) -> dict:
-    return {'id': p.id, 'def': p.definition, 'plus': p.plus, 'fails': p.fails, 'locked': p.locked}
+    return {'id': p.id, 'def': p.definition, 'plus': p.plus, 'fails': p.fails, 'locked': p.locked, **({'trait': p.trait} if p.trait else {})}
 
 
 def extra_json(p: Player, at) -> dict:
     x = rules.with_defaults(p.extra)
     x['shop']['since'] = at(x['shop']['since']) if x['shop']['since'] else 0
+    x['special'] = at(x['special']) if x['special'] else 0
     for j in x['helpers']['jobs']:
         j['at'], j['until'] = at(j['at']), at(j['until'])
     return x
@@ -46,7 +47,9 @@ def state_json(p: Player, now: int) -> dict:
         'pots': [pot_json(x) for x in rules.live(p)],
         'slots': [{
             'pot': s.pot.id if s.pot else None,
-            'plant': {'crop': s.crop, 'plantedAt': at(s.planted_ms), 'readyAt': at(s.ready_ms), 'watered': s.watered} if s.crop else None,
+            'plant': {'crop': s.crop, 'plantedAt': at(s.planted_ms), 'readyAt': at(s.ready_ms), 'watered': s.watered,
+                      'boosted': s.boosted, 'helped': s.helped} if s.crop else None,
+            **({'rest': at(s.rest_ms)} if s.rest_ms and s.rest_ms > now else {}),
         } for s in p.slots],
         'produce': {k: v.amount for k, v in p.stacks.items()},
         'discovered': [f.definition for f in p.found],
@@ -266,6 +269,8 @@ def garden():
     x, blank = s['extra'], rules.with_defaults(None)
     blank['shop'] |= {k: x['shop'][k] for k in ('goods', 'stands', 'shelves', 'served', 'awning', 'sign', 'hello')}
     blank['look'] = x['look']
+    blank['ground']['placed'], blank['wear'], blank['clean'] = x['ground']['placed'], x['wear'], x['clean']
+    blank['today']['tidy'] = x['today']['tidy']
     blank['helpers']['jobs'] = [{**j, 'got': {}, 'seeds': 0} for j in x['helpers']['jobs'] if not j['done']]
     placed = {v['pot'] for v in s['slots']} | set(x['shop']['stands'])
     s |= {'gold': 0, 'dust': 0, 'gems': 0, 'xp': 0, 'produce': {}, 'orders': [], 'discovered': [], 'extra': blank,

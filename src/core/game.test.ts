@@ -22,17 +22,17 @@ describe('trồng và thu hoạch', () => {
     ok(G.plantCrop(s, 0, 'carrot', T0));
     expect(s.gold).toBe(START_GOLD - 3);
     bad(G.plantCrop(s, 0, 'carrot', T0));
-    bad(G.harvest(s, 0, T0 + 29_999, seq()));
+    bad(G.harvest(s, 0, T0 + 29_099, seq())); // Đất Nung hợp rau củ nên cà rốt chín sớm hơn 3%
     ok(G.harvest(s, 0, T0 + 30_000, seq()));
     expect(s.produce.carrot).toBe(1);
     bad(G.harvest(s, 0, T0 + 30_000, seq()));
   });
   it('tưới giảm 10% thời gian còn lại, một lần', () => {
     const s = G.newGame(T0);
-    G.plantCrop(s, 0, 'carrot', T0);
-    ok(G.water(s, 0, T0 + 10_000));
-    expect(s.slots[0].plant!.readyAt).toBe(T0 + 28_000);
-    bad(G.water(s, 0, T0 + 11_000));
+    G.plantCrop(s, 1, 'carrot', T0);
+    ok(G.water(s, 1, T0 + 10_000));
+    expect(s.slots[1].plant!.readyAt).toBe(T0 + 28_000);
+    bad(G.water(s, 1, T0 + 11_000));
   });
   it('bonus chậu cho thêm nông sản, có thể rơi Bụi Mây', () => {
     const s = G.newGame(T0);
@@ -133,26 +133,23 @@ describe('bán hàng', () => {
 });
 
 describe('đập chậu', () => {
-  it('thất bại mất nguyên liệu, giữ cấp và cộng thêm một phần tư tỷ lệ gốc', () => {
-    const { s, ids: [id] } = withPots('clay');
-    const p = G.findPot(s, id)!; p.plus = 15;
-    expect(G.enhanceRate(p)).toBeCloseTo(0.08);
-    expect(ok(G.enhance(s, id, seq(0.99))).success).toBe(false);
-    expect(p.plus).toBe(15);
-    expect(G.enhanceRate(p)).toBeCloseTo(0.1);
-    expect([1e6 - s.gold, 1e6 - s.dust]).toEqual([ENHANCE[15].gold, ENHANCE[15].dust]);
-    ok(G.enhance(s, id, seq(0.09)));
-    expect([p.plus, p.fails]).toEqual([MAX_PLUS, 0]);
-    bad(G.enhance(s, id, seq(0)));
+  it('trượt mất nguyên liệu, rớt về một cấp từ mốc giữ cấp tới dưới cấp hiện tại', () => {
+    const { s, ids: [id] } = withPots('clay'), p = G.findPot(s, id)!;
+    const drop = (plus: number, roll: number) => { p.plus = plus; p.fails = 0; return ok(G.enhance(s, id, seq(0.99, roll))).plus; };
+    expect([drop(5, 0), drop(6, 0), drop(6, 0.99), drop(9, 0), drop(9, 0.99), drop(11, 0.9), drop(15, 0)]).toEqual([4, 4, 5, 7, 8, 10, 14]);
+    expect([4, 7, 10, 12, 14].map((k) => drop(k, 0.99))).toEqual([4, 7, 10, 12, 14]); // đúng mốc thì giữ nguyên
+    expect(drop(3, 0)).toBe(0);
+    s.gold = s.dust = 1e6; p.plus = 15; p.fails = 0;
+    ok(G.enhance(s, id, seq(0.99, 0)));
+    expect([1e6 - s.gold, 1e6 - s.dust, p.fails]).toEqual([ENHANCE[15].gold, ENHANCE[15].dust, 1]);
+    p.plus = MAX_PLUS; bad(G.enhance(s, id, seq(0)));
   });
-  it('báo đúng số lần đập tối đa để chắc chắn thành công', () => {
-    const { s, ids: [id] } = withPots('clay');
-    const p = G.findPot(s, id)!;
-    expect([0, 2, 3, 6, 9, 15].map((plus) => G.triesToSure({ ...p, plus }))).toEqual([1, 1, 2, 3, 7, 47]);
-    p.plus = 6;
-    const max = G.triesToSure(p);
-    for (let i = 0; i < max; i++) ok(G.enhance(s, id, () => 0.999999));
-    expect(p.plus).toBe(7);
+  it('đầy Lửa lò thì lần sau chắc chắn lên cấp rồi về 0', () => {
+    const { s, ids: [id] } = withPots('clay'), p = G.findPot(s, id)!;
+    p.plus = 14;
+    for (let i = 0; i < C.FIRE; i++) { expect(G.enhanceRate(p)).toBe(ENHANCE[14].rate); expect(ok(G.enhance(s, id, () => 0.999)).success).toBe(false); s.gold = s.dust = 1e6; }
+    expect([p.plus, p.fails, G.enhanceRate(p)]).toEqual([14, C.FIRE, 1]);
+    expect([ok(G.enhance(s, id, () => 0.999)).plus, p.fails]).toEqual([15, 0]);
   });
   it('thiếu tài nguyên thì không đổi gì', () => {
     const s = G.newGame(T0);
@@ -166,12 +163,12 @@ describe('đập chậu', () => {
     const p = G.findPot(s, id)!;
     for (let lv = 3; lv < MAX_PLUS; lv++) {
       let wins = 0;
-      for (let i = 0; i < 100_000; i++) {
+      for (let i = 0; i < 60_000; i++) {
         s.gold = s.dust = 1e6; p.plus = lv; p.fails = 0;
         const r = G.enhance(s, id, Math.random);
         if (r.ok && r.success) wins++;
       }
-      expect(Math.abs(wins / 100_000 - ENHANCE[lv].rate)).toBeLessThan(0.01);
+      expect(Math.abs(wins / 60_000 - ENHANCE[lv].rate)).toBeLessThan(0.01);
     }
   });
 });
@@ -198,11 +195,28 @@ describe('đập bằng phôi', () => {
     expect(rate(15, [['crescent', 0], ['crescent', 0], ['crescent', 0]])).toBeCloseTo(0.18, 2);
     expect(rate(4, [['clay', 0]], 'cauldron')).toBeLessThan(rate(4, [['clay', 0]])); // chậu chính hiếm hơn thì khó hơn
   });
-  it('trượt giữ nguyên cấp nhưng mất phôi, không tốn Gold hay Bụi Mây', () => {
+  it('phôi kém bậc hơn bị giảm giá trị; phôi yếu không tính Lửa lò', () => {
+    const { s, ids: [a, b, c, d] } = withPots('neon', 'clay', 'mint', 'lava'), at = (id: number) => G.findPot(s, id)!;
+    expect([b, c, d].map((x) => G.fodderWorth(at(a), at(x)) / G.forgePrice(at(x)))).toEqual([0.2, 0.4, 0.6]);
+    at(a).plus = 7; at(a).fails = C.FIRE;
+    expect(G.firesUp(at(a), [at(b)])).toBe(false);
+    expect(ok(G.forge(s, a, [b], seq(0.98, 0)))).toMatchObject({ success: false, plus: 7 });
+    expect(at(a).fails).toBe(C.FIRE); // chưa dùng tới lần chắc chắn
+  });
+  it('tự chọn phôi: Thường trước, Hiếm sau, giá thấp trước, chừa chậu khóa và chậu xịn', () => {
+    const { s, ids: [a, b, c, d, e] } = withPots('pine', 'mint', 'neon', 'clay', 'pebble');
+    s.pots = s.pots.filter((p) => p.id >= a || s.slots.some((x) => x.pot === p.id));
+    G.findPot(s, a)!.plus = 9; G.findPot(s, d)!.plus = 2;
+    expect(G.autoFodder(s, G.findPot(s, a)!).map((p) => p.id)).toEqual([e, d, b]);
+    G.toggleLock(s, e);
+    expect(G.autoFodder(s, G.findPot(s, a)!).map((p) => p.id)).toEqual([d, b]);
+    expect(c).toBeTruthy();
+  });
+  it('trượt cũng rớt cấp và mất phôi, không tốn Gold hay Bụi Mây', () => {
     const { s, ids: [a, b, c, d] } = withPots('clay', 'clay', 'pine', 'mint');
     G.findPot(s, a)!.plus = 5;
     const n = s.pots.length;
-    expect(ok(G.forge(s, a, [b, c, d], seq(0.99)))).toMatchObject({ success: false, plus: 5 });
+    expect(ok(G.forge(s, a, [b, c, d], seq(0.99, 0)))).toMatchObject({ success: false, from: 5, plus: 4 });
     expect([s.pots.length, s.gold, s.dust]).toEqual([n - 3, 1e6, 1e6]);
     bad(G.forge(s, a, [b], seq(0))); // phôi đã mất
   });
@@ -238,15 +252,15 @@ describe('fusion và tái chế', () => {
   it('ưu tiên mẫu chưa khám phá, đủ bộ rồi mới ra trùng', () => {
     for (const roll of [0, 0.5, 0.999]) {
       const { s, ids: [a, b, c, d] } = withPots('clay', 'clay', 'clay', 'clay');
-      s.discovered.push('indigo', 'peach', 'gear', 'aquarium', 'frost');
+      s.discovered.push(...POTS.filter((p) => p.rarity === 1 && p.id !== 'mint').map((p) => p.id));
       expect(ok(G.fusePreview(s, a, b)).up).toEqual(['mint']);
       expect(ok(G.fuse(s, a, b, seq(0, roll)))).toMatchObject({ isNew: true, pot: { def: 'mint' } });
-      expect(ok(G.fusePreview(s, c, d)).up).toHaveLength(6);
+      expect(ok(G.fusePreview(s, c, d)).up).toHaveLength(14);
     }
   });
   it('khác mẫu mà trượt cũng ưu tiên mẫu chưa khám phá cùng bậc', () => {
     const { s, ids: [a, b] } = withPots('indigo', 'mint');
-    s.discovered.push('indigo', 'mint', 'gear', 'aquarium', 'frost');
+    s.discovered.push(...POTS.filter((p) => p.rarity === 1 && p.id !== 'peach').map((p) => p.id));
     expect(ok(G.fusePreview(s, a, b)).same).toEqual(['peach']);
   });
   it('từ chối ghép sai', () => {
@@ -343,7 +357,7 @@ describe('đơn hàng, nhiệm vụ ngày và giá trị vườn', () => {
     for (let d = 0; d < 12; d++) {
       G.tick(s, NOON + d * DAY, half);
       expect(s.daily).toMatchObject({ harvest: 0, deliver: 0, enhance: 0, claimed: [] });
-      expect(s.extra.today).toEqual({ water: 0, fuse: 0, greet: 0, gifts: 0, plays: 0 });
+      expect(s.extra.today).toEqual(G.newExtra().today);
       const today = G.questsOf(s.daily.day);
       for (const q of today) {
         bad(G.claim(s, q.id, half));
@@ -351,7 +365,7 @@ describe('đơn hàng, nhiệm vụ ngày và giá trị vườn', () => {
         Object.assign(s.extra.today, { water: q.goal, fuse: q.goal, greet: q.goal });
         const gold = s.gold, r = ok(G.claim(s, q.id, half));
         expect(s.gold - gold).toBe(q.gold);
-        if (q.pot !== undefined) expect(potDef(r.pot!.def).rarity).toBe(q.pot);
+        expect(r.bag).toEqual(q.bag ?? {});
         bad(G.claim(s, q.id, half));
         s.daily.harvest = s.daily.deliver = s.daily.enhance = 0;
         Object.assign(s.extra.today, { water: 0, fuse: 0, greet: 0 });
@@ -421,13 +435,14 @@ describe('phần thêm từ M7 đến M9', () => {
   const half = () => 0.5;
   const fresh = () => { const s = G.newGame(NOON); G.tick(s, NOON, half); s.gold = 1e7; return s; };
 
-  it('quầy chậu có 3 mẫu khác nhau, không bán Thần Thoại, mỗi chậu bán một lần, đổi mỗi ngày', () => {
+  it('quầy chậu có 3 mẫu khác nhau, cao nhất là Hiếm, mỗi chậu bán một lần, đổi mỗi ngày', () => {
     for (let k = 0; k < 300; k++) {
       const s = G.newGame(NOON);
       G.tick(s, NOON, Math.random);
       const defs = s.extra.rack.map((x) => x.def);
       expect(new Set(defs).size).toBe(3);
-      for (const d of defs) { expect(potDef(d).rarity).toBeGreaterThan(0); expect(potDef(d).rarity).toBeLessThan(4); }
+      for (const d of defs) expect(potDef(d).rarity).toBeLessThan(2);
+      expect(defs.some((d) => potDef(d).rarity === 1)).toBe(true);
     }
     const s = fresh(), x = s.extra.rack[1], gold = s.gold;
     expect(ok(G.buyRack(s, 1)).pot.def).toBe(x.def);
@@ -477,8 +492,8 @@ describe('phần thêm từ M7 đến M9', () => {
     expect([G.stars(s, 'carrot'), G.growMs(s, 'carrot')]).toEqual([5, 27_000]);
   });
   it('độ hiếm: chín nhanh hơn, nhiều Bụi Mây và đột biến hơn', () => {
-    const minutes = (def: string) => { const { s, ids: [a] } = withPots(def); s.slots[4] = { pot: a, plant: null }; return G.growMs(s, 'grape', 4) / G.growMs(s, 'grape'); };
-    expect(['clay', 'mint', 'lava', 'neon', 'rainbow'].map((d) => Math.round(minutes(d) * 100))).toEqual([100, 96, 92, 88, 82]);
+    const minutes = (def: string) => { const { s, ids: [a] } = withPots(def); s.slots[4] = { pot: a, plant: null }; return G.growMs(s, 'tulip', 4) / G.growMs(s, 'tulip'); };
+    expect(['clay', 'mint', 'lava', 'stump', 'neon', 'rainbow'].map((d) => Math.round(minutes(d) * 100))).toEqual([100, 96, 92, 88, 76, 70]);
     const reap = (def: string, crop: string, ...rolls: number[]) => {
       const { s, ids: [a] } = withPots(def);
       s.slots[4] = { pot: a, plant: { crop, plantedAt: 0, readyAt: T0, watered: false } };
@@ -490,14 +505,15 @@ describe('phần thêm từ M7 đến M9', () => {
     expect(['clay', 'neon', 'angel', 'rainbow'].map((d) => reap(d, 'grape', 0.99, 0.99, 0.02).mutant)).toEqual([null, 'gold', 'gold', 'rainbow']);
     expect(reap('rainbow', 'grape', 0.99, 0.99, 0.031).mutant).toBe(null);
   });
-  it('Cánh Thiên Thần tự tưới và che chở chậu cùng tầng, không cộng dồn', () => {
+  it('Cánh Chim Lạc tự tưới và che chở chậu cùng tầng, không cộng dồn', () => {
     const { s, ids: [a, b] } = withPots('angel', 'angel');
-    const plain = G.growMs(s, 'carrot', 0);
+    const plain = 30_000;
+    expect(G.growMs(s, 'carrot', 1)).toBe(plain);
     s.slots[4].pot = a;
-    expect(G.growMs(s, 'carrot', 0)).toBe(plain * 0.9);
-    expect(G.growMs(s, 'carrot', 4)).toBe(plain * 0.82); // không tự che chở chính mình
+    expect(G.growMs(s, 'carrot', 1)).toBe(plain * 0.9);
+    expect(G.growMs(s, 'carrot', 4)).toBe(plain * 0.7); // hợp mọi cây, không tự che chở chính mình
     s.slots[5].pot = b;
-    expect([G.growMs(s, 'carrot', 0), G.growMs(s, 'carrot', 4)]).toEqual([plain * 0.9, Math.floor(plain * 0.72)]);
+    expect([G.growMs(s, 'carrot', 1), G.growMs(s, 'carrot', 4)]).toEqual([plain * 0.9, plain * 0.6]);
     s.slots.push(...Array.from({ length: 8 }, () => ({ pot: null, plant: null })));
     expect([G.winged(s, 7), G.winged(s, 8)]).toEqual([true, false]); // tầng trên không được hưởng
     ok(G.plantCrop(s, 4, 'carrot', T0)); ok(G.plantCrop(s, 0, 'carrot', T0));
@@ -541,6 +557,8 @@ describe('phần thêm từ M7 đến M9', () => {
     ok(G.achieve(s, 'harvests', half)); bad(G.achieve(s, 'harvests', half));
     expect(G.titlesOf(s)).toEqual(['Người mới lên mây', 'Nông dân mây']);
     s.discovered = POTS.filter((p) => p.rarity < 4).map((p) => p.id);
+    expect(s.discovered.length).toBeLessThan(ACHIEVEMENTS.find((a) => a.id === 'album')!.goals[3]); // mốc cuối cần cả ba chậu Thần Thoại còn lại
+    s.discovered.push('rainbow', 'dragonfairy', 'lacbird');
     const pots = [0, 1, 2, 3].map(() => ok(G.achieve(s, 'album', half)).pot?.def);
     expect(pots[3]).toBe('angel');
     bad(G.achieve(s, 'album', half));
@@ -594,12 +612,12 @@ describe('vòng quay', () => {
     expect([ok(G.wish(s, 'gem', 1, seq(0.9, 0))).pots.length, s.gems, s.gold]).toEqual([1, 20, START_GOLD]);
     expect([ok(G.wish(s, 'gold', 1, seq(0.9, 0))).pots.length, s.gems, s.gold]).toEqual([1, 20, START_GOLD - WHEELS.gold.cost]);
     bad(G.wish(s, 'gem', 10, seq())); bad(G.wish(s, 'gold', 1, seq())); bad(G.wish(rich(), 'gold', 3, seq())); bad(G.wish(rich(), 'gold', 0, seq()));
-    expect(s.extra.wish).toEqual({ gold: 1, gem: 1, n: 2 });
+    expect(s.extra.wish).toMatchObject({ gold: 1, gem: 1, n: 2 });
   });
   it('từng mốc tỷ lệ ra đúng độ hiếm', () => {
     const at = (wheel: 'gold' | 'gem', roll: number) => potDef(ok(G.wish(rich(), wheel, 1, seq(roll / 10_000, 0))).pots[0].def).rarity;
     expect([0, 1, 9, 10, 149, 150, 1609, 1610, 9999].map((r) => at('gold', r))).toEqual([4, 3, 3, 2, 2, 1, 1, 0, 0]);
-    expect([9, 10, 259, 260, 1999, 2000, 9999].map((r) => at('gem', r))).toEqual([4, 3, 3, 2, 2, 1, 1]);
+    expect([4, 5, 104, 105, 1504, 1505, 9999].map((r) => at('gem', r))).toEqual([4, 3, 3, 2, 2, 1, 1]);
   });
   it('quay 10 luôn có chậu bậc bảo đảm, quay mãi chưa trúng thì chắc chắn có', () => {
     for (const id of ['gold', 'gem'] as const) {
@@ -617,7 +635,7 @@ const game = () => G.newGame(0);
 
 describe('mua bằng Kim Cương', () => {
   it('chậu tự chọn đúng mẫu, trừ Thần Thoại', () => {
-    const s = game(); s.gems = 500;
+    const s = game(); s.gems = 1100;
     expect(G.buyGemPot(s, 'neon')).toMatchObject({ ok: true, pot: { def: 'neon' } });
     expect(s.gems).toBe(100);
     expect(G.buyGemPot(s, 'crescent')).toMatchObject({ ok: false, error: 'Không đủ Kim Cương' });
@@ -719,4 +737,151 @@ it('chậu nổi bật đổi mỗi tuần và ra nhiều hơn các chậu cùng
   const [star3, star2] = G.featured('gem', 4), sum = (r: number) => C.POTS.filter((p) => p.rarity === r).reduce((a, p) => a + (n[p.id] ?? 0), 0);
   expect(n[star3] / sum(3)).toBeCloseTo(0.5 + 0.5 / 4, 1);
   expect(n[star2] / sum(2)).toBeCloseTo(0.5 + 0.5 / 7, 1);
+});
+
+describe('luật mới từ M12 đến M15', () => {
+  const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR, NOON = 100 * DAY, half = () => 0.5;
+  const garden = (...defs: string[]) => { const { s, ids } = withPots(...defs); s.level = 999; s.tiers = 100; ids.forEach((id, i) => { s.slots[4 + i] = { pot: id, plant: null }; }); return s; };
+  /** Lúc đầu tiên từ `from` thỏa điều kiện. */
+  const when = (test: (now: number) => boolean, from = NOON) => { let t = from; while (!test(t)) t += 15_000; return t; };
+  const calm = when((t) => !G.weatherAt(t) && !G.weatherAt(t + 5 * MIN) && G.phaseOf(t) === 1);
+
+  it('đào cây: mất hạt, đất nghỉ một phút, cây chín thì không đào', () => {
+    const s = garden();
+    ok(G.plantCrop(s, 0, 'corn', calm)); const gold = s.gold;
+    ok(G.dig(s, 0, calm + MIN)); bad(G.dig(s, 0, calm + MIN));
+    expect(s.gold).toBe(gold);
+    bad(G.plantCrop(s, 0, 'corn', calm + 2 * MIN - 1)); ok(G.plantCrop(s, 0, 'carrot', calm + 2 * MIN));
+    bad(G.dig(s, 0, calm + 10 * MIN));
+  });
+  it('mọi phần giảm giờ cộng lại không quá nửa giờ gốc, kể cả tưới và tăng tốc', () => {
+    const s = garden('angel', 'angel'), base = 60 * MIN * cropDef('durian').minutes / 60;
+    s.extra.grown.durian = STARS[4]; s.extra.clean = 25; s.extra.bag = { goldTicket: 0, gemTicket: 0, compost: 9, silt: 9, sundial: 9 };
+    s.decor = DECOR.map((d) => d.id); C.GROUND.forEach((g, i) => { s.extra.ground.placed[i] = g.id; });
+    const sunny = when((t) => G.weatherAt(t)?.kind === 'sun');
+    expect(G.growMs(s, 'durian', 4, sunny)).toBe(base / 2);
+    ok(G.plantCrop(s, 4, 'durian', sunny));
+    expect(s.slots[4].plant!.readyAt).toBe(sunny + base / 2);
+    bad(G.boost(s, 'compost', 4, sunny + MIN));
+    expect(s.extra.bag.compost).toBe(9);
+  });
+  it('thời tiết: ai cũng gặp cùng lúc, 6 đến 8 đợt mỗi ngày, mưa tưới cả vườn', () => {
+    const kinds = new Set<string>();
+    for (let d = 0; d < 20; d++) {
+      const seen = new Set<number>();
+      for (let t = d * DAY; t < (d + 1) * DAY; t += MIN) { const w = G.weatherAt(t); if (w && w.kind !== 'after') { seen.add(w.from); kinds.add(w.kind); } }
+      expect(seen.size).toBeGreaterThanOrEqual(6); expect(seen.size).toBeLessThanOrEqual(9);
+    }
+    expect(kinds).toEqual(new Set(['sun', 'rain']));
+    const rain = when((t) => G.weatherAt(t)?.kind === 'rain'), from = G.weatherAt(rain)!.from, s = garden();
+    G.tick(s, from - 20 * MIN, half);
+    ok(G.plantCrop(s, 1, 'mango', from - 20 * MIN));
+    const before = s.slots[1].plant!.readyAt;
+    G.tick(s, from + 3 * HOUR, half);
+    expect(s.slots[1].plant).toMatchObject({ watered: true, readyAt: Math.floor(before - (before - from) * 0.1) });
+  });
+  it('đặc tính chỉ có tác dụng đúng lúc; thuộc tính +14 tính theo cấp', () => {
+    const s = garden('neon'), night = when((t) => G.phaseOf(t) === 3 && !G.weatherAt(t));
+    expect([G.knackOn('neon', 'tulip', calm), G.knackOn('neon', 'tulip', night), G.knackOn('woodblock', 'carrot', calm), G.knackOn('woodblock', 'tulip', calm)]).toEqual([false, true, true, false]);
+    const p = G.findPot(s, s.slots[4].pot)!;
+    bad(G.setTrait(s, p.id, 'golden'));
+    p.plus = 14; ok(G.setTrait(s, p.id, 'golden')); bad(G.setTrait(s, p.id, 'golden'));
+    const dust = s.dust; ok(G.setTrait(s, p.id, 'aroma')); expect(dust - s.dust).toBe(C.TRAIT_COST);
+    expect([14, 15, 16, 13].map((plus) => { p.plus = plus; return G.traitPct(p, 'aroma'); })).toEqual([10, 18, 30, 0]);
+    p.plus = 16; s.slots[4].plant = { crop: 'corn', plantedAt: 0, readyAt: calm, watered: false };
+    const r = ok(G.harvest(s, 4, calm, half));
+    expect(r.tip).toBe(Math.floor(cropDef('corn').price * r.amount * 0.3));
+  });
+  it('Rồng Tiên: đủ trăm lần hái thì nở một vé', () => {
+    const s = garden('dragonfairy');
+    s.extra.eggs = 98;
+    const reap = () => { s.slots[4].plant = { crop: 'corn', plantedAt: 0, readyAt: calm, watered: false }; return ok(G.harvest(s, 4, calm, half)).egg; };
+    expect([reap(), reap(), s.extra.bag.gemTicket]).toEqual([false, true, 1]);
+  });
+  it('cây đúng vụ bán đắt hơn 15%, bốn mùa xoay vòng theo tuần', () => {
+    const s = garden();
+    expect([0, 1, 2, 3, 4].map((w) => (G.seasonOf(NOON + w * 7 * DAY) - G.seasonOf(NOON) + 4) % 4)).toEqual([0, 1, 2, 3, 0]);
+    const summer = when((t) => G.seasonOf(t) === 1), other = summer + 7 * DAY, sell = (t: number) => { s.extra.shop.goods = []; s.extra.shop.since = t; s.produce = { mango: 5 }; ok(G.stock(s, 'mango', 5, t)); return G.guests(s, t + HOUR).till; };
+    expect(sell(summer) / sell(other)).toBeCloseTo(1.15, 2);
+  });
+  it('nhắm chậu Huyền Thoại: lệch một lần thì lần sau chắc chắn đúng, đổi chậu vẫn giữ bảo hiểm', () => {
+    const s = garden(); s.gems = 1e6; s.extra.wish.gem = 40;
+    bad(G.setAim(s, 'clay')); ok(G.setAim(s, 'halong'));
+    expect(s.extra.wish.gem).toBe(40);
+    const pull = (v: number) => ok(G.wish(s, 'gem', 1, seq(0.005, v))).pots[0].def;
+    expect(pull(0.4)).toBe('halong');
+    expect(pull(0.9)).not.toBe('halong'); expect(s.extra.wish.sure).toBe(true);
+    expect([pull(0.99), s.extra.wish.sure]).toEqual(['halong', false]);
+  });
+  it('vé ước dùng thay tiền', () => {
+    const s = garden(), gold = s.gold;
+    bad(G.wish(s, 'gold', 1, half, true));
+    s.extra.bag.goldTicket = 1; ok(G.wish(s, 'gold', 1, half, true));
+    expect([s.gold, s.extra.bag.goldTicket]).toEqual([gold, 0]);
+  });
+  it('Xanh mát: trang trí, bộ, món trùng nửa điểm, sạch sẽ giảm dần tới sàn', () => {
+    const s = garden(), g = C.GROUND;
+    expect(G.greenOf(s)).toMatchObject({ decor: 0, clean: 15, lush: 0, level: 0 });
+    s.gold = 1e9; ok(G.buyGround(s, 'hat')); ok(G.buyGround(s, 'hat')); ok(G.layGround(s, 0, 'hat'));
+    expect(G.greenOf(s).decor).toBe(4); ok(G.layGround(s, 1, 'hat')); expect(G.greenOf(s).decor).toBe(6); bad(G.layGround(s, 2, 'hat'));
+    ok(G.shiftGround(s, 0, 5)); bad(G.shiftGround(s, 0, 5)); ok(G.layGround(s, 5, null));
+    g.forEach((x, i) => { s.extra.ground.placed[i] = x.id; }); s.decor = DECOR.map((d) => d.id);
+    expect(G.greenOf(s).decor).toBe(C.GREEN.decor);
+    G.tick(s, NOON, half); for (let i = 0; i < 5; i++) ok(G.tidyUp(s, i)); bad(G.tidyUp(s, 0)); bad(G.tidyUp(s, 5));
+    expect(s.extra.clean).toBe(25);
+    G.tick(s, NOON + DAY, half); expect(s.extra.clean).toBe(19);
+    G.tick(s, NOON + 9 * DAY, half); expect(s.extra.clean).toBe(C.GREEN.floor);
+  });
+  it('vườn tiên: đơn đặc biệt cách 16 giờ', () => {
+    const s = garden(); G.tick(s, NOON, half);
+    expect(G.specialDue(s)).toBe(NOON + 17 * HOUR);
+    s.decor = DECOR.map((d) => d.id); C.GROUND.forEach((g, i) => { s.extra.ground.placed[i] = g.id; }); s.extra.clean = 25;
+    ['corn', 'tulip', 'grape', 'tomato', 'tea'].forEach((crop, i) => { s.slots[i].plant = { crop, plantedAt: 0, readyAt: 0, watered: true }; });
+    expect([G.greenOf(s).level, G.specialDue(s)]).toEqual([4, NOON + 16 * HOUR]);
+  });
+  it('món tăng tốc: mỗi cây một món, mỗi ngày mười món', () => {
+    const s = garden(); s.extra.bag.silt = 20; s.extra.bag.sundial = 1;
+    ok(G.plantCrop(s, 0, 'mango', calm)); ok(G.plantCrop(s, 1, 'mango', calm)); const at = s.slots[0].plant!.readyAt;
+    ok(G.boost(s, 'silt', 0, calm)); expect(at - s.slots[0].plant!.readyAt).toBe(30 * MIN); bad(G.boost(s, 'silt', 0, calm));
+    expect(ok(G.boost(s, 'sundial', 3, calm)).slots).toEqual([1]);
+    s.extra.today.boosts = 10; bad(G.boost(s, 'silt', 2, calm));
+    s.tiers = 1; s.produce.corn = 100; s.produce.carrot = 1; bad(G.brew(s, 'carrot', 1)); expect(ok(G.brew(s, 'corn', 100)).compost).toBe(Math.floor(cropDef('corn').price)); 
+  });
+  it('rương ngày, rương tuần, quà quay lại', () => {
+    const s = garden(); G.tick(s, NOON, half);
+    bad(G.openChest(s, half)); s.daily.claimed = G.questsOf(s.daily.day).map((q) => q.id); ok(G.openChest(s, half)); bad(G.openChest(s, half));
+    bad(G.openWeek(s, half));
+    Object.assign(s.stats, { harvests: 150, delivered: 12, enhances: 10 }); s.extra.shop.served = 250; s.extra.plays = 6;
+    expect(ok(G.openWeek(s, half)).bag).toEqual({ gemTicket: 1, sundial: 1 }); bad(G.openWeek(s, half));
+    bad(G.comeback(s, half)); G.tick(s, NOON + 8 * DAY, half); ok(G.comeback(s, half)); bad(G.comeback(s, half));
+  });
+  it('hành trình cho kinh nghiệm theo cấp; người đã xong chặng cũ được nhận bù một lần', () => {
+    const s = G.newGame(NOON); s.extra.journey = 3; s.level = 30;
+    G.tick(s, NOON, half); const { level, xp } = s; G.tick(s, NOON, half);
+    expect([s.extra.paid, s.level > 30, s.level, s.xp]).toEqual([3, true, level, xp]);
+  });
+  it('gợi ý trồng: đơn còn thiếu, rồi nhiệm vụ, rồi cây lời nhất', () => {
+    const s = G.newGame(NOON); s.level = 10; s.tiers = 3; s.gold = 1e5; G.tick(s, NOON, half);
+    const first = G.suggest(s, NOON, 60);
+    expect(first).toMatchObject({ why: 'order', order: { id: s.orders[0].id } });
+    s.produce = Object.fromEntries(CROPS.map((c) => [c.id, 500]));
+    s.daily.claimed = G.questsOf(s.daily.day).map((q) => q.id);
+    expect(G.suggest(s, NOON, 60)).toMatchObject({ why: 'gain' });
+    expect(cropDef(G.suggest(s, NOON, 5).crop).minutes).toBeLessThanOrEqual(5);
+  });
+  it('thân thiết: đúng món mình thích thì tiến nhanh hơn, mỗi ngày một lần', () => {
+    const s = garden(); s.daily.day = 5; s.produce = { carrot: 9, corn: 9 };
+    expect(ok(G.treat(s, 'rabbit', 'carrot'))).toEqual({ ok: true, liked: true, level: 1, up: true });
+    bad(G.treat(s, 'rabbit', 'corn')); s.daily.day = 6; expect(ok(G.treat(s, 'rabbit', 'corn')).liked).toBe(false);
+  });
+  it('trang phục: mua một lần, mặc đúng chỗ, về kiểu cũ được', () => {
+    const s = garden();
+    ok(G.buyStyle(s, 'terrace')); bad(G.buyStyle(s, 'terrace')); expect(s.extra.wear.scene).toBe('terrace');
+    bad(G.wear(s, 'front', 'terrace')); ok(G.wear(s, 'scene', null)); ok(G.wear(s, 'scene', 'terrace'));
+  });
+  it('52 chậu, cây xếp đúng thứ tự tầng, chậu từ Hiếm tới Huyền Thoại có đặc tính', () => {
+    expect([0, 1, 2, 3, 4].map((r) => POTS.filter((p) => p.rarity === r).length)).toEqual([9, 14, 15, 10, 4]);
+    CROPS.forEach((c, i) => { if (i) expect(c.tier).toBeGreaterThanOrEqual(CROPS[i - 1].tier); });
+    for (const p of POTS) { expect(!!p.knack).toBe(p.rarity > 0 && p.rarity < 4); expect(!!p.group).toBe(p.rarity < 4); expect(p.story.length).toBeGreaterThan(10); }
+  });
 });

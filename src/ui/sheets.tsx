@@ -1,102 +1,15 @@
 import { useEffect, useState } from 'react';
-import { COMMON_POT_PRICE, GEM_POT, DAY_OFFSET_HOURS, RACK_PRICE, RARITIES, STARS, STAR_CUT, CROPS, DECOR, POTS, SLOTS_PER_TIER, TIERS, cropDef, potDef, WINGS_PCT, type Rarity } from '../core/config';
+import { COMMON_POT_PRICE, GEM_POT, GROUPS, KNACKS, DAY_OFFSET_HOURS, RACK_PRICE, RARITIES, CROPS, DECOR, POTS, SLOTS_PER_TIER, TIERS, cropDef, potDef, type BagId, type Rarity } from '../core/config';
 import * as G from '../core/game';
 import { ONLINE, bus, store, useGame } from '../store';
 import { sfx, sound } from '../sound';
 import { AccountSettings, DeleteAccount } from './Account';
-import type { Sheet } from './App';
-import { Art, CropImg, PotCard, PotImg, RarityTag, act, bonusText, duration, fmt, useBusy, useNow, Perks, Power, rarityPerks } from './bits';
+import { Art, CropImg, ITEMS, PotImg, act, duration, fmt, useBusy, useNow, Perks } from './bits';
+import { DecorShop, StyleShop } from './Decor';
+import { Foot } from './frame';
+import { prefs, setPrefs, type SkyMode } from '../prefs';
 import { GoodsPicker } from './Stall';
 import { toast } from './toast';
-
-export function SlotSheet({ ix, close, open, onPlant }: { ix: number; close: () => void; open: (s: Sheet) => void; onPlant: (c: string) => void }) {
-  const s = useGame();
-  const now = useNow(250);
-  const [busy, run] = useBusy();
-  const slot = s.slots[ix];
-  if (!slot) return null;
-  const pot = G.findPot(s, slot.pot);
-
-  if (!pot) {
-    const free = s.pots.filter((p) => !G.isPlaced(s, p.id)).sort((a, b) => G.potPower(b) - G.potPower(a));
-    const holes = s.slots.filter((x) => x.pot === null).length;
-    return free.length ? (
-      <>
-        {holes > 1 && <button className="primary" disabled={busy} onClick={() => run(async () => { if (await act({ type: 'fill' })) close(); })}>Đặt chậu tốt nhất vào {Math.min(holes, free.length)} ô trống</button>}
-        <p>Hoặc chọn một chậu cho ô này.</p>
-        <div className="grid">
-          {free.map((p) => <PotCard key={p.id} pot={p} disabled={busy} onClick={() => run(() => act({ type: 'place', slot: ix, pot: p.id }))} />)}
-        </div>
-      </>
-    ) : (
-      <>
-        <p>Bạn chưa có chậu rảnh nào.</p>
-        <button className="primary" onClick={() => open({ kind: 'shop' })}>Mua chậu</button>
-      </>
-    );
-  }
-
-  const plant = slot.plant;
-  return (
-    <>
-      <div className="row">
-        <PotImg def={pot.def} plus={pot.plus} size={64} />
-        <div className="grow">
-          <b>{potDef(pot.def).name}{pot.plus ? ` +${pot.plus}` : ''}</b> <RarityTag def={pot.def} />
-          <div className="muted">{bonusText(G.potBonus(pot))}</div>
-          {potDef(pot.def).rarity > 0 && <small>{rarityPerks(potDef(pot.def).rarity).slice(1).join(' · ')}</small>}
-          {G.winged(s, ix) && <small>🪽 Được đôi cánh cùng tầng che chở, chín nhanh thêm {WINGS_PCT}%</small>}
-        </div>
-        <button onClick={() => open({ kind: 'pots', potId: pot.id })}>Đập chậu</button>
-      </div>
-      <Power def={pot.def} />
-      {plant ? (
-        <div className="panel">
-          <div className="row"><CropImg crop={plant.crop} /><span className="grow"><b>{cropDef(plant.crop).name}</b><small><Mastery crop={plant.crop} /></small></span></div>
-          {now >= plant.readyAt ? <p>Đã chín, chạm vào cây để thu hoạch.</p> : (
-            <>
-              <p>Còn {duration(plant.readyAt - now)}</p>
-              <div className="meter"><i style={{ width: `${G.plantProgress(plant, now) * 100}%` }} /></div>
-              <button className="primary" disabled={plant.watered}
-                onClick={() => { bus.emit('water', ix); close(); }}>
-                {plant.watered ? 'Đã tưới' : 'Tưới nước, giảm 10% thời gian còn lại'}
-              </button>
-            </>
-          )}
-        </div>
-      ) : (
-        <>
-          <ul className="list">
-            {[...CROPS.filter((c) => G.cropUnlocked(s, c.id)).reverse(), ...G.nextCrops(s)].map((c) => {
-              const unlocked = G.cropUnlocked(s, c.id);
-              const cost = G.seedCost(s, c.id), stars = G.stars(s, c.id);
-              if (!unlocked) return (
-                <li key={c.id} className="crop locked">
-                  <span className="big"><CropImg crop={c.id} /></span>
-                  <span className="grow"><b>{c.name}</b><small>Mở ở cấp {c.level}, tầng {c.tier}. {duration(G.growMs(s, c.id, ix))}, bán {fmt(c.price)}</small></span>
-                  <GemBuy price={G.gemCropPrice(c.id)} label={`Mở sớm ${c.name}`} onBuy={async () => { if (await act({ type: 'gemCrop', crop: c.id })) { sfx('level'); toast(`Đã mở khóa ${c.name}`, 'good'); } }}>Mở sớm</GemBuy>
-                </li>
-              );
-              return (
-                <li key={c.id}>
-                  <button className="crop" disabled={busy || s.gold < cost}
-                    onClick={() => run(async () => { if (await act({ type: 'plant', slots: [ix], crop: c.id })) { sfx('plant'); onPlant(c.id); close(); } })}>
-                    <span className="big"><CropImg crop={c.id} /></span>
-                    <span className="grow"><b>{c.name}</b>{stars > 0 && <span className="stars" aria-label={`${stars} sao thành thạo`}>{'★'.repeat(stars)}</span>}
-                      <small>{`${duration(G.growMs(s, c.id, ix))} · bán ${fmt(c.price)} · ${c.xp} XP · ✨\u00a0${(c.dust * 100).toLocaleString('vi-VN')}%`}</small>
-                    </span>
-                    <span>{cost ? `🪙 ${fmt(cost)}` : 'Miễn phí'}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <button disabled={busy} onClick={() => run(async () => { if (await act({ type: 'take', slot: ix })) close(); })}>Cất chậu vào kho</button>
-        </>
-      )}
-    </>
-  );
-}
 
 /** Nút mua bằng Kim Cương, bấm hai lần mới mua để không tiêu nhầm. */
 export function GemBuy({ price, label, onBuy, children }: { price: number; label: string; onBuy: () => Promise<unknown>; children?: React.ReactNode }) {
@@ -110,12 +23,6 @@ export function GemBuy({ price, label, onBuy, children }: { price: number; label
       {sure ? 'Mua thật?' : children}<span>💎 {fmt(price)}</span>
     </button>
   );
-}
-
-/** Trồng một loại đủ nhiều thì lên sao và chín nhanh hơn. */
-function Mastery({ crop }: { crop: string }) {
-  const s = useGame(), n = G.stars(s, crop), grown = s.extra.grown[crop] ?? 0;
-  return <><span className="stars">{'★'.repeat(n)}{'☆'.repeat(STARS.length - n)}</span> {n < STARS.length ? `Thu hoạch ${fmt(grown)}/${fmt(STARS[n])} để lên sao, mỗi sao chín nhanh hơn ${STAR_CUT}%` : 'Đã thành thạo'}</>;
 }
 
 export function TierSheet({ close }: { close: () => void }) {
@@ -133,10 +40,10 @@ export function TierSheet({ close }: { close: () => void }) {
         <li>{okLevel ? '✅' : '⬜'} Cấp {t.level} (bạn đang cấp {s.level})</li>
         <li>{okGold ? '✅' : '⬜'} {fmt(t.gold)} Gold (bạn có {fmt(s.gold)})</li>
       </ul>
-      <button className="primary" disabled={busy || !okLevel || !okGold}
+      <Foot><button className="primary" disabled={busy || !okLevel || !okGold}
         onClick={() => run(async () => { if (await act({ type: 'tier' })) { sfx('level'); toast(`Đã mở tầng ${s.tiers + 1}!`, 'good'); close(); } })}>
         Mở tầng
-      </button>
+      </button></Foot>
     </>
   );
 }
@@ -149,14 +56,36 @@ export function BagSheet({ openStall }: { openStall: () => void }) {
     <>
       <GoodsPicker />
       <button onClick={openStall}>{onSale ? `Xem quầy, còn ${fmt(onSale)} món đang bán` : 'Sang Tiệm Mây'}</button>
+      <h3>Vật phẩm</h3>
+      <div className="goods">{(Object.keys(ITEMS) as BagId[]).map((k) => <div key={k} className={`ware ${s.extra.bag[k] ? '' : 'none'}`}><Art name={`item-${k}`} size={56} /><b>{ITEMS[k].name} ×{s.extra.bag[k]}</b><small>{ITEMS[k].text}</small></div>)}</div>
+      <Brew />
     </>
   );
 }
-
-export function ShopSheet({ close }: { close: () => void }) {
+/** Ủ nông sản thừa thành phân hữu cơ. */
+function Brew() {
   const s = useGame();
   const [busy, run] = useBusy();
-  const [tab, setTab] = useState<'pots' | 'gems' | 'decor'>('pots');
+  const [pick, setPick] = useState(''), [amount, setAmount] = useState(0);
+  const need = G.compostNeed(s), least = (c: string) => Math.ceil(need / cropDef(c).price), list = CROPS.filter((c) => (s.produce[c.id] ?? 0) >= least(c.id));
+  const c = list.find((x) => x.id === pick) ?? list[0];
+  if (!c) return <small>Có dư nông sản đáng giá từ {fmt(need)} Gold thì ủ được một Phân hữu cơ.</small>;
+  const n = Math.min(s.produce[c.id], Math.max(least(c.id), amount)), made = Math.floor((n * c.price) / need);
+  return (
+    <div className="panel">
+      <div className="row"><b className="grow">Ủ phân từ hàng thừa</b><small>Mỗi {fmt(need)} Gold hàng được 1 phân</small></div>
+      <div className="row"><CropImg crop={c.id} size={34} /><select className="grow" aria-label="Nông sản để ủ" value={c.id} onChange={(e) => { setPick(e.target.value); setAmount(0); }}>{list.map((x) => <option key={x.id} value={x.id}>{x.name} (có {fmt(s.produce[x.id])})</option>)}</select></div>
+      <input type="range" min={least(c.id)} max={s.produce[c.id]} value={n} aria-label={`Số ${c.name}`} onChange={(e) => setAmount(+e.target.value)} />
+      <button disabled={busy} onClick={() => run(async () => { const r = await act({ type: 'brew', crop: c.id, n }); if (r) { sfx('plant'); toast(`Ủ được ${r.compost} Phân hữu cơ`, 'good'); } })}>Ủ {fmt(n)} {c.name}, được {fmt(made)} phân</button>
+    </div>
+  );
+}
+
+export type ShopTab = 'pots' | 'gems' | 'decor' | 'style';
+export function ShopSheet({ close, decorate, initial = 'pots' }: { close: () => void; decorate: () => void; initial?: ShopTab }) {
+  const s = useGame();
+  const [busy, run] = useBusy();
+  const [tab, setTab] = useState<ShopTab>(initial);
   const now = useNow(1000);
   const buy = (def: string, n: number) => run(async () => { if (await act({ type: 'buy', def, n })) { sfx('coin'); toast(`Đã mua ${n > 1 ? `${n} ` : ''}${potDef(def).name}`, 'good'); } });
   const tabs = (
@@ -164,34 +93,11 @@ export function ShopSheet({ close }: { close: () => void }) {
       <button aria-pressed={tab === 'pots'} onClick={() => setTab('pots')}>Chậu</button>
       <button aria-pressed={tab === 'gems'} onClick={() => setTab('gems')}>💎 Kim Cương</button>
       <button aria-pressed={tab === 'decor'} onClick={() => setTab('decor')}>Trang trí</button>
+      <button aria-pressed={tab === 'style'} onClick={() => setTab('style')}>Nền và tiệm</button>
     </div>
   );
-  if (tab === 'decor') return (
-    <>
-      {tabs}
-      <p>Trang trí làm vườn đẹp hơn và cộng vào giá trị vườn. Vườn giá trị cao thì khách trả nhiều hơn.</p>
-      <ul className="list">
-        {DECOR.map((d) => {
-          const owned = s.decor.includes(d.id), open = s.tiers >= d.tier;
-          return (
-            <li key={d.id} className="row">
-              <Art name={`decor-${d.id}`} size={64} />
-              <span className="grow"><b>{d.name}</b><small>{open ? `Đặt ở tầng ${d.tier}` : `Cần mở tầng ${d.tier}`}</small></span>
-              <button aria-label={owned ? `Xem ${d.name}` : `Mua ${d.name}`} disabled={busy || (!owned && (!open || s.gold < d.price))}
-                onClick={() => run(async () => {
-                  if (!owned && !(await act({ type: 'decor', def: d.id }))) return;
-                  if (!owned) toast(`${d.name} đã có trong vườn`, 'good');
-                  close();
-                  bus.emit('toTier', d.tier - 1);
-                })}>
-                {owned ? 'Xem' : `🪙 ${fmt(d.price)}`}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
+  if (tab === 'decor') return <>{tabs}<DecorShop close={close} decorate={decorate} /></>;
+  if (tab === 'style') return <>{tabs}<StyleShop /></>;
   if (tab === 'gems') return (
     <>
       {tabs}
@@ -204,7 +110,7 @@ export function ShopSheet({ close }: { close: () => void }) {
             {POTS.filter((p) => p.rarity === r).map((p) => (
               <div key={p.id} className="pot-card" style={{ '--rarity': RARITIES[r].color } as React.CSSProperties}>
                 {!s.discovered.includes(p.id) && <i className="new">Mới</i>}
-                <PotImg def={p.id} size={72} /><span className="pot-name">{p.name}</span>
+                <PotImg def={p.id} size={72} /><span className="pot-name">{p.name}</span><small>{GROUPS[p.group!].icon}{p.knack ? KNACKS[p.knack].icon : ''}</small>
                 <GemBuy price={price} label={`Mua ${p.name}`} onBuy={async () => { if (await act({ type: 'gemPot', def: p.id })) { sfx('coin'); toast(`Đã mua ${p.name}`, 'good'); } }} />
               </div>
             ))}
@@ -256,7 +162,7 @@ export function SettingsSheet({ close }: { close: () => void }) {
   const copy = async () => {
     const st = s.stats;
     const text = [
-      `MidSkyGarden · báo cáo chơi thử M11 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
+      `MidSkyGarden · báo cáo chơi thử M15 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
       `Thời gian từ lúc bắt đầu: ${Math.round((Date.now() - st.startedAt) / 60000)} phút (tốc độ hiện tại x${s.clock.speed})`,
       `Cấp ${s.level}, ${s.tiers} tầng, ${s.gold} Gold, ${s.dust} Bụi Mây`,
       `Thu hoạch ${st.harvests}, bán ${st.sold}, kiếm ${st.goldEarned} Gold`,
@@ -293,6 +199,16 @@ export function SettingsSheet({ close }: { close: () => void }) {
             {sound.settings[k] ? '🔊' : '🔇'} {name}: {sound.settings[k] ? 'bật' : 'tắt'}
           </button>
         ))}
+      </div>
+      <h3>Nền trời</h3>
+      <div className="seg wrapseg">
+        {([['auto', 'Tự động'], ['real', 'Giờ thật'], ['0', 'Bình minh'], ['1', 'Ban ngày'], ['2', 'Hoàng hôn'], ['3', 'Ban đêm']] as [SkyMode, string][]).map(([k, name]) => (
+          <button key={k} aria-pressed={prefs.sky === k} onClick={() => { setPrefs({ sky: k }); bus.emit('scene', undefined); redraw((x) => x + 1); }}>{name}</button>))}
+      </div>
+      <small>Tự động thì một ngày trong game dài 12 phút. Cách hiện trời chỉ để ngắm, đặc tính ngày đêm của chậu vẫn theo ngày trong game.</small>
+      <div className="row">
+        <button className="grow" role="switch" aria-checked={prefs.lite} onClick={() => { setPrefs({ lite: !prefs.lite }); bus.emit('scene', undefined); redraw((x) => x + 1); }}>🍃 Giảm hiệu ứng cho máy yếu: {prefs.lite ? 'bật' : 'tắt'}</button>
+        <button className="grow" onClick={() => { close(); bus.emit('guide', undefined); }}>🧭 Xem lại hướng dẫn</button>
       </div>
       <h3>Góp ý</h3>
       <p className="muted">Báo cáo gồm tiến độ chơi, không có thông tin cá nhân. Sao chép rồi gửi kèm góp ý của bạn.</p>

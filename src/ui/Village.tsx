@@ -46,7 +46,7 @@ export function Village({ close }: { close: () => void }) {
   );
 }
 
-const KINDS: [BoardKind, string][] = [['level', 'Cấp cao nhất'], ['wealth', 'Giàu nhất'], ['pot', 'Chậu hiếm nhất'], ['hearts', 'Tiệm nhiều tim']];
+const KINDS: [BoardKind, string][] = [['level', 'Cấp cao nhất'], ['wealth', 'Giàu nhất'], ['pot', 'Chậu hiếm nhất'], ['hearts', 'Tiệm nhiều tim'], ['garden', 'Vườn đẹp tuần này']];
 function Boards({ close, show }: { close: () => void; show: (name: string) => void }) {
   const [kind, setKind] = useState<BoardKind>('level');
   const [data, load, error] = useRemote<Record<BoardKind, Board>>(remote.board);
@@ -60,7 +60,7 @@ function Boards({ close, show }: { close: () => void; show: (name: string) => vo
               <b className="place">{['🥇', '🥈', '🥉'][i] ?? i + 1}</b>
               {kind === 'pot' && r.pot ? <PotImg def={r.pot} plus={r.plus} size={44} /> : <Avatar look={r.avatar} size={40} />}
               <span className="grow"><button className="link" onClick={() => show(r.name)}>{r.name}</button>
-                <small>{kind === 'level' ? `${r.tiers} tầng mây` : kind === 'wealth' ? `Cấp ${r.level}` : kind === 'hearts' ? `💗 ${fmt(r.hearts)} tim` : r.pot && `${potDef(r.pot).name} +${r.plus}`}</small>
+                <small>{kind === 'level' ? `${r.tiers} tầng mây` : kind === 'wealth' ? `Cấp ${r.level}` : kind === 'hearts' || kind === 'garden' ? `💗 ${fmt(r.hearts)} tim${kind === 'garden' ? ' tuần này' : ''}` : r.pot && `${potDef(r.pot).name} +${r.plus}`}</small>
               </span>
               {kind === 'level' && <b>Cấp {r.level}</b>}
               {kind === 'wealth' && <b>🪙 {fmt(r.wealth)}</b>}
@@ -172,7 +172,7 @@ function FriendList({ close, show }: { close: () => void; show: (name: string) =
     void store.refresh();
   });
   if (!data) return <Wait error={error} retry={load} />;
-  const who = (n: Neighbor) => <span className="grow"><b>{n.name}</b><small>Cấp {n.level} · {n.tiers} tầng{n.seen ? ` · ${ago(n.seen)}` : ''}</small></span>;
+  const who = (n: Neighbor) => <span className="grow"><b>{n.name}</b><small>Cấp {n.level} · {n.tiers} tầng{n.seen ? ` · ${ago(n.seen)}` : ''}</small>{n.feat && <small className="feat">🎉 Vừa đập được chậu {potDef(n.feat).name} +16</small>}</span>;
   return (
     <>
       <form className="row" onSubmit={(e) => { e.preventDefault(); void go('befriend', name, 'Đã gửi lời mời'); }}>
