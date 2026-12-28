@@ -31,8 +31,8 @@ export type Action =
   | { type: 'fill' }
   | { type: 'buy'; def: string; n: number }
   | { type: 'lock'; pot: number }
-  | { type: 'enhance'; pot: number }
-  | { type: 'forge'; pot: number; fodder: number[] }
+  | { type: 'enhance'; pot: number; safe?: boolean }
+  | { type: 'forge'; pot: number; fodder: number[]; safe?: boolean }
   | { type: 'fuse'; a: number; b: number }
   | { type: 'recycle'; pots: number[] }
   | { type: 'decor'; def: string }
@@ -125,8 +125,8 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     case 'buy': return G.buyPot(s, a.def, a.n);
     case 'fill': return G.fillSlots(s);
     case 'lock': return G.toggleLock(s, a.pot);
-    case 'enhance': return G.enhance(s, a.pot, rng);
-    case 'forge': return G.forge(s, a.pot, a.fodder, rng);
+    case 'enhance': return G.enhance(s, a.pot, rng, a.safe);
+    case 'forge': return G.forge(s, a.pot, a.fodder, rng, a.safe);
     case 'fuse': return G.fuse(s, a.a, a.b, rng);
     case 'recycle': return G.recycle(s, a.pots);
     case 'decor': return G.buyDecor(s, a.def);

@@ -1,6 +1,6 @@
 // Luật chơi thuần: không đụng DOM, không tự lấy giờ hay random, để sau này chuyển lên server.
 import {
-  ACHIEVEMENTS, ACH_PRIZES, ALBUM_POT, AWNINGS, BOOSTS, CHECKIN, COMEBACK, COMPOST_WORTH, CUT_CAP, DAY_CHEST, DAY_ENDS, DIG_REST, EGG_EVERY, FIRE, GREEN, GROUND, KEEPS, KNACKS, PALS, SEASON_PCT, SPOTS, STYLES,
+  ACHIEVEMENTS, ACH_PRIZES, ALBUM_POT, AWNINGS, BOOSTS, CHECKIN, COMEBACK, COMPOST_WORTH, CUT_CAP, DAY_CHEST, DAY_ENDS, DIG_REST, EGG_EVERY, GREEN, GROUND, KNACKS, PALS, PROTECT, SEASON_PCT, SPOTS, STYLES,
   TRAITS, TRAIT_COST, TRAIT_FROM, WEATHER, WEEK_CHEST, WEEK_TASKS, COMMON_POT_PRICE, CROPS, DAY_OFFSET_HOURS, DECOR, DEFAULT_SPEED, ENHANCE, EVENTS,
   FEATURED, FIRST_TITLE, FORGE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_SURE, FUSE_UP, GEM_CROP, GEM_POT, HELLOS, HELP, HELPERS, JOURNEY, MAX_PLUS, MUTANTS, ORDERS, PLAY, PLUS_BONUS, POTS, POT_VALUES,
   QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, WINGS_PCT, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, START_DUST, START_GEMS, START_GOLD, START_SPARES,
@@ -9,7 +9,7 @@ import {
 
 export const SAVE_VERSION = 3;
 
-export interface Pot { id: number; def: string; plus: number; /** Số vạch Lửa lò. */ fails: number; locked: boolean; trait?: TraitId }
+export interface Pot { id: number; def: string; plus: number; locked: boolean; trait?: TraitId }
 /** `boosted`: đã dùng một món tăng tốc. `helped`: đã được một người bạn giúp. */
 export interface Plant { crop: string; plantedAt: number; readyAt: number; watered: boolean; boosted?: boolean; helped?: boolean }
 /** `rest`: đất đang nghỉ tới lúc này, sau khi đào cây bằng xẻng. */
@@ -121,7 +121,7 @@ const fail = (error: string) => ({ ok: false as const, error });
 
 export function newGame(realNow: number): GameState {
   const starters = POTS.slice(0, STARTER_POTS);
-  const pots = [...starters.map((p) => p.id), ...START_SPARES].map((def, i) => ({ id: i + 1, def, plus: 0, fails: 0, locked: false }));
+  const pots = [...starters.map((p) => p.id), ...START_SPARES].map((def, i) => ({ id: i + 1, def, plus: 0, locked: false }));
   return {
     version: SAVE_VERSION,
     gold: START_GOLD, dust: START_DUST, gems: START_GEMS, level: 1, xp: 0, tiers: 1,
@@ -283,10 +283,10 @@ export const seedCost = (s: GameState, id: string) => {
   return id === CROPS[0].id && s.gold < c.seed ? 0 : c.seed;
 };
 export const enhanceRate = (p: Pot) =>
-  p.plus >= MAX_PLUS ? 0 : p.fails >= FIRE ? 1 : ENHANCE[p.plus].rate;
+  p.plus >= MAX_PLUS ? 0 : ENHANCE[p.plus].rate;
 
-/** Trượt thì không rớt xuống dưới cấp này. */
-export const keepOf = (plus: number) => KEEPS.reduce((best, k) => (plus >= k ? k : best), 0);
+/** Phí bảo vệ cho lần đập tới. Chậu +0 không có gì để mất nên không cần. */
+export const protectFee = (p: Pot) => (p.plus > 0 && p.plus < MAX_PLUS ? ENHANCE[p.plus].gold * PROTECT : 0);
 
 export type Stage = 'empty' | 'sprout' | 'young' | 'budding' | 'ready';
 export function plantStage(plant: Plant | null, now: number): Stage {
@@ -423,7 +423,7 @@ export function unlockTier(s: GameState): Result {
 
 // ---- Mua chậu ----
 function addPot(s: GameState, def: string): Pot {
-  const pot = { id: s.nextPotId++, def, plus: 0, fails: 0, locked: false };
+  const pot = { id: s.nextPotId++, def, plus: 0, locked: false };
   s.pots.push(pot);
   if (!s.discovered.includes(def)) s.discovered.push(def);
   return pot;
@@ -485,34 +485,33 @@ export function toggleLock(s: GameState, potId: number): Result {
   return { ok: true };
 }
 
-export interface Struck { success: boolean; from: number; plus: number }
-/** Ghi kết quả một lần đập. Trượt thì rớt về một cấp ngẫu nhiên từ mốc giữ cấp tới dưới cấp hiện tại; `fire` là lần này có tính vạch Lửa lò. */
-function strike(s: GameState, p: Pot, success: boolean, fire: boolean, rng: Rng): Result<Struck> {
-  const from = p.plus, keep = keepOf(from);
+export interface Struck { success: boolean; from: number; plus: number; /** Trượt nhưng có bảo vệ nên giữ nguyên cấp. */ saved: boolean }
+/** Ghi kết quả một lần đập. Trượt thì rớt về một cấp ngẫu nhiên từ 0 tới dưới cấp hiện tại, trừ khi có bảo vệ. */
+function strike(s: GameState, p: Pot, success: boolean, safe: boolean, rng: Rng): Result<Struck> {
+  const from = p.plus, saved = !success && safe && from > 0;
   s.stats.enhances++;
   s.daily.enhance++;
   if (success) {
     p.plus++;
-    if (fire) p.fails = 0;
     if (p.plus === MAX_PLUS) s.extra.feat = { def: p.def, day: s.daily.day };
   } else {
     s.stats.enhanceFails++;
-    if (fire) p.fails = Math.min(FIRE, p.fails + 1);
-    if (from > keep) p.plus = keep + Math.floor(rng() * (from - keep));
+    if (from > 0 && !saved) p.plus = Math.floor(rng() * from);
   }
-  return { ok: true, success, from, plus: p.plus };
+  return { ok: true, success, from, plus: p.plus, saved };
 }
-export function enhance(s: GameState, potId: number, rng: Rng): Result<Struck> {
+export function enhance(s: GameState, potId: number, rng: Rng, safe = false): Result<Struck> {
   const p = findPot(s, potId);
   if (!p) return fail('Không tìm thấy chậu');
   if (p.plus >= MAX_PLUS) return fail('Chậu đã đạt cấp tối đa');
   const cost = ENHANCE[p.plus];
-  if (s.gold < cost.gold) return fail('Không đủ Gold');
+  const gold = cost.gold + (safe ? protectFee(p) : 0);
+  if (s.gold < gold) return fail('Không đủ Gold');
   if (s.dust < cost.dust) return fail('Không đủ Bụi Mây');
   const success = rng() < enhanceRate(p);
-  s.gold -= cost.gold;
+  s.gold -= gold;
   s.dust -= cost.dust;
-  return strike(s, p, success, true, rng);
+  return strike(s, p, success, safe, rng);
 }
 /** Chọn thuộc tính cho chậu từ +14. Lần đầu miễn phí, đổi lại thì tốn Bụi Mây. */
 export function setTrait(s: GameState, potId: number, trait: TraitId): Result {
@@ -537,8 +536,6 @@ export const forgeNeed = (p: Pot) => FORGE.need[p.plus] * FORGE.rarityPct[potDef
 export const fodderWorth = (p: Pot, f: Pot) => Math.floor((forgePrice(f) * FORGE.lowPct[Math.min(FORGE.lowPct.length - 1, Math.max(0, potDef(p.def).rarity - potDef(f.def).rarity))]) / 100);
 export const forgeRate = (p: Pot, fodder: Pot[]) =>
   p.plus >= MAX_PLUS ? 0 : Math.min(FORGE.cap[p.plus], (fodder.reduce((a, f) => a + fodderWorth(p, f), 0) * 100) / forgeNeed(p));
-/** Phôi đủ tốt (bằng hoặc hơn tỷ lệ đập bằng Gold) thì mới tính vạch Lửa lò. */
-export const firesUp = (p: Pot, fodder: Pot[]) => p.plus < MAX_PLUS && forgeRate(p, fodder) >= ENHANCE[p.plus].rate;
 /** Tự chọn phôi: hết Thường rồi tới Hiếm, giá trị thấp vào trước, tới khi đủ ba phôi hoặc đạt trần. */
 export function autoFodder(s: GameState, p: Pot): Pot[] {
   const list = s.pots.filter((x) => x.id !== p.id && potDef(x.def).rarity < 2 && isFree(s, x))
@@ -549,7 +546,7 @@ export function autoFodder(s: GameState, p: Pot): Pot[] {
 }
 
 /** Đập bằng phôi: phôi luôn mất, trượt cũng rớt cấp như đập bằng Gold. */
-export function forge(s: GameState, potId: number, fodderIds: number[], rng: Rng): Result<Struck> {
+export function forge(s: GameState, potId: number, fodderIds: number[], rng: Rng, safe = false): Result<Struck> {
   const p = findPot(s, potId);
   if (!p) return fail('Không tìm thấy chậu');
   if (p.plus >= MAX_PLUS) return fail('Chậu đã đạt cấp tối đa');
@@ -562,9 +559,12 @@ export function forge(s: GameState, potId: number, fodderIds: number[], rng: Rng
     if (!isFree(s, f)) return fail('Phôi đang đặt trong vườn hoặc đã khóa');
     fodder.push(f);
   }
-  const fire = firesUp(p, fodder), success = rng() < (fire && p.fails >= FIRE ? 1 : forgeRate(p, fodder));
+  const fee = safe ? protectFee(p) : 0;
+  if (s.gold < fee) return fail('Không đủ Gold');
+  const success = rng() < forgeRate(p, fodder);
+  s.gold -= fee;
   s.pots = s.pots.filter((x) => !fodderIds.includes(x.id));
-  return strike(s, p, success, fire, rng);
+  return strike(s, p, success, safe, rng);
 }
 
 const spentDust = (p: Pot) => ENHANCE.slice(0, p.plus).reduce((a, e) => a + e.dust, 0);
@@ -988,14 +988,16 @@ export function setAim(s: GameState, def: string): Result {
   s.extra.wish.aim = def;
   return { ok: true };
 }
+/** Số vé cho một lần bấm: quay 10 cũng chỉ tính 9 vé, giống như trả tiền. */
+export const ticketsFor = (wheel: WheelId, n: number) => (n === 10 ? WHEELS[wheel].ten / WHEELS[wheel].cost : 1);
 /** Quay 1 hoặc 10 lượt. `isNew[i]` cho biết chậu thứ i là mẫu lần đầu có. */
 export function wish(s: GameState, wheel: WheelId, n: number, rng: Rng, ticket = false): Result<{ pots: Pot[]; isNew: boolean[] }> {
   if (n !== 1 && n !== 10) return fail('Số lượt không hợp lệ');
   const w = WHEELS[wheel], price = n === 10 ? w.ten : w.cost, purse = wheel === 'gem' ? 'gems' : 'gold';
   if (ticket) {
     const id = `${wheel}Ticket` as const;
-    if (s.extra.bag[id] < n) return fail('Không đủ vé ước');
-    s.extra.bag[id] -= n;
+    if (s.extra.bag[id] < ticketsFor(wheel, n)) return fail('Không đủ vé ước');
+    s.extra.bag[id] -= ticketsFor(wheel, n);
   } else {
     if (s[purse] < price) return fail(wheel === 'gem' ? 'Không đủ Kim Cương' : 'Không đủ Gold');
     s[purse] -= price;

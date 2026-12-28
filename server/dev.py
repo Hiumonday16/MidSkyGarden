@@ -28,9 +28,9 @@ def add_trial(app):
         p.gold, p.dust, p.gems, p.harvests, p.enhances = gold, dust, gems, 900, 60
         for i in range(len(p.slots), tiers * B['slotsPerTier']):
             p.slots.append(rules.Slot(ix=i, watered=False, boosted=False, helped=False))
-        for definition, plus, fails in pots:
+        for definition, plus in pots:
             pot = rules.add_pot(p, definition)
-            pot.plus, pot.fails = plus, fails
+            pot.plus = plus
         db.session.flush()
         spare = iter([x for x in p.pots if x not in [s.pot for s in p.slots]])
         now, crops = api.now_ms(), [c for c in B['crops'] if c['tier'] <= tiers]
@@ -48,10 +48,10 @@ def add_trial(app):
         for old in db.session.scalars(select(Player).where(Player.google_sub.in_(['thu-giau', 'thu-ban']))):
             old.google_sub = old.name = old.share_code = None
         db.session.flush()
-        rich = [(x['id'], i * 5 % 14, i % 9) for i, x in enumerate(B['pots']) if x['rarity'] < 4] + [('dragonfairy', 3, 0), ('lacbird', 14, 0), ('rainbow', 15, 15), ('starlamp', 14, 15), ('gear', 13, 15)]
-        rich += [('clay', 0, 0)] * 6 + [('mint', 0, 0)] * 4 + [('koi', 0, 0)] * 2 + [('neon', 0, 0)] * 2
+        rich = [(x['id'], i * 5 % 14) for i, x in enumerate(B['pots']) if x['rarity'] < 4] + [('dragonfairy', 3), ('lacbird', 14), ('rainbow', 15), ('starlamp', 14), ('gear', 13)]
+        rich += [('clay', 0)] * 6 + [('mint', 0)] * 4 + [('koi', 0)] * 2 + [('neon', 0)] * 2
         a = make('thu-giau', 'Vườn Đủ Đầy', 45, 8, 3_000_000, 30_000, 6000, rich, 3)
-        b = make('thu-ban', 'Bạn Hàng Xóm', 14, 3, 40_000, 400, 200, [('waterwheel', 6, 0), ('candy', 9, 0), ('hoian', 16, 0), ('bamboo', 4, 0), ('indigo', 2, 0)], 9)
+        b = make('thu-ban', 'Bạn Hàng Xóm', 14, 3, 40_000, 400, 200, [('waterwheel', 6), ('candy', 9), ('hoian', 16), ('bamboo', 4), ('indigo', 2)], 9)
         a.extra = {**a.extra, 'ground': {'owned': {'hat': 2, 'jar': 1, 'lantern': 2, 'dragonfly': 1}, 'placed': {'0': 'hat', '1': 'jar', '3': 'lantern'}},
                    'aid': {**a.extra['aid'], 'by': {'Bạn Hàng Xóm': {'water': 3, 'feed': 1}}}}
         b.extra = {**b.extra, 'feat': {'def': 'hoian', 'day': b.daily_day}}

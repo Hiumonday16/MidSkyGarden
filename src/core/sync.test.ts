@@ -11,7 +11,7 @@ it('server dùng đúng bảng số trong config.ts', async () => {
     pots: C.POTS.map(({ id, rarity, power = null, group = null, knack = null, season = null }) => ({ id, rarity, power, group, knack, season })),
     rarities: C.RARITIES.map(({ bonus, fast, fit, dust, luck, recycle }) => ({ bonus, fast, fit, dust, luck, recycle })),
     tiers: C.TIERS.map(({ level, gold }) => ({ level, gold })),
-    slotsPerTier: C.SLOTS_PER_TIER, enhance: C.ENHANCE, keeps: C.KEEPS, fire: C.FIRE, traits: Object.fromEntries(Object.entries(C.TRAITS).map(([k, { pct }]) => [k, { pct }])), traitFrom: C.TRAIT_FROM, traitCost: C.TRAIT_COST, plusBonus: C.PLUS_BONUS, wingsPct: C.WINGS_PCT, forge: C.FORGE, starterPots: C.STARTER_POTS,
+    slotsPerTier: C.SLOTS_PER_TIER, enhance: C.ENHANCE, protect: C.PROTECT, traits: Object.fromEntries(Object.entries(C.TRAITS).map(([k, { pct }]) => [k, { pct }])), traitFrom: C.TRAIT_FROM, traitCost: C.TRAIT_COST, plusBonus: C.PLUS_BONUS, wingsPct: C.WINGS_PCT, forge: C.FORGE, starterPots: C.STARTER_POTS,
     fuseFee: C.FUSE_FEE, fuseUp: C.FUSE_UP, fuseSure: C.FUSE_SURE, fuseDustRefund: C.FUSE_DUST_REFUND,
     waterCut: C.WATER_CUT, commonPotPrice: C.COMMON_POT_PRICE, xpFactor: C.xpToNext(1),
     startGold: C.START_GOLD, startDust: C.START_DUST, startGems: C.START_GEMS, tierGems: C.TIER_GEMS, wheels: C.WHEELS, startSpares: C.START_SPARES,
@@ -43,7 +43,7 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
   const pick = rngFrom(seed), roll = rngFrom(seed + 99);
   const s = G.newGame(0);
   Object.assign(s, boost);
-  for (const def of extra) { s.pots.push({ id: s.nextPotId++, def, plus, fails: 0, locked: false }); if (!s.discovered.includes(def)) s.discovered.push(def); }
+  for (const def of extra) { s.pots.push({ id: s.nextPotId++, def, plus, locked: false }); if (!s.discovered.includes(def)) s.discovered.push(def); }
   s.extra.week = structuredClone(week);
   if (stock) s.produce = Object.fromEntries(C.CROPS.flatMap((c) => [[c.id, stock], [`${c.id}.gold`, 2]]));
   let now = 0;
@@ -61,8 +61,8 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
       () => ({ type: 'water', slots: [slot(), slot()] }), () => ({ type: 'place', slot: slot(), pot: pot() }), () => ({ type: 'take', slot: slot() }), () => ({ type: 'move', from: slot(), to: slot() }), () => ({ type: 'move', from: slot(), to: slot() }),
       () => ({ type: 'tier' }), () => ({ type: 'stock', item: item(), amount: Math.floor(pick() * 12) - 3 }), () => ({ type: 'stockAll', keep: pick() < 0.7 }),
       () => ({ type: 'buy', def: one(C.POTS.slice(0, 6)).id, n: 1 + Math.floor(pick() * 3) }), () => ({ type: 'buy', def: one(C.POTS.slice(0, 5)).id, n: 1 }), () => ({ type: 'fill' }),
-      () => ({ type: 'forge', pot: pot(), fodder: [pot(), pot(), pot()].slice(Math.floor(pick() * 3)) }), () => ({ type: 'forge', pot: pot(), fodder: [pot()] }),
-      () => ({ type: 'lock', pot: pot() }), () => ({ type: 'enhance', pot: pot() }), () => ({ type: 'enhance', pot: pot() }),
+      () => ({ type: 'forge', pot: pot(), fodder: [pot(), pot(), pot()].slice(Math.floor(pick() * 3)) }), () => ({ type: 'forge', pot: pot(), fodder: [pot()], safe: true }),
+      () => ({ type: 'lock', pot: pot() }), () => ({ type: 'enhance', pot: pot(), safe: true }), () => ({ type: 'enhance', pot: pot() }),
       () => ({ type: 'fuse', a: pot(), b: pot() }), () => ({ type: 'fuse', a: pot(), b: pot() }), () => ({ type: 'recycle', pots: pick() < 0.5 ? [pot()] : [pot(), pot()] }), () => ({ type: 'wish', wheel: one(['gold', 'gem'] as const), n: one([1, 1, 10, 10, 3]) }),
       () => ({ type: 'decor', def: one(C.DECOR).id }), () => ({ type: 'claim', quest: one(one(C.QUESTS)).id }), () => ({ type: 'claim', quest: one(G.questsOf(s.daily.day)).id }), () => ({ type: 'discard', order: order() }),
       () => ({ type: 'deliver', order: order() }), () => ({ type: 'deliver', order: order() }), () => ({ type: 'deliver', order: order() }),
@@ -97,7 +97,7 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
       () => ({ type: 'shift', from: Number(Object.keys(s.extra.ground.placed)[0] ?? 0), to: Math.floor(pick() * (s.tiers * C.SPOTS + 1)) }),
       () => ({ type: 'style', id: one(C.STYLES).id }), () => { const x = one(C.STYLES); return { type: 'wear', slot: x.slot, id: pick() < 0.2 ? null : x.id }; },
       () => ({ type: 'treat', who: one(C.HELPERS).id, crop: one(C.CROPS).id }), () => ({ type: 'aim', def: one(C.POTS.filter((p) => p.rarity > 1)).id }), () => ({ type: 'wish', wheel: one(['gold', 'gem'] as const), n: 1, ticket: true }),
-      () => { const hot = s.pots.find((p) => p.plus > 9 && p.plus < 16); return { type: 'enhance', pot: hot?.id ?? pot() }; },
+      () => { const hot = s.pots.find((p) => p.plus > 9 && p.plus < 16); return { type: 'enhance', pot: hot?.id ?? pot(), safe: pick() < 0.5 }; },
       () => ({ type: 'look', avatar: pick() < 0.5 ? `crop:${one(C.CROPS).id}` : `pot:${one(C.POTS).id}`, title: pick() < 0.7 ? one(G.titlesOf(s)) : one(C.ACHIEVEMENTS).title,
         awning: one(C.AWNINGS).id, sign: one(C.SIGNS), hello: pick() < 0.9 ? one(C.HELLOS) : 'Xin chào' }),
     ];
@@ -123,7 +123,7 @@ it('ván mẫu cho server chơi lại', async () => {
     trace(1, 700, { gold: 100, dust: 3, gems: 30, level: 1 }, 0),
     trace(2, 1200, { gold: 4_000_000, dust: 9000, gems: 90000, level: 60 }, 80),
     trace(3, 1200, { gold: 90_000, dust: 400, gems: 400, level: 6 }, 40),
-    trace(4, 600, { gold: 900_000, dust: 900, gems: 9000, level: 60 }, 20, ['rainbow', 'angel', 'rainbow', 'angel', 'stump', 'stump', 'neon', 'neon', 'lava', 'lava', 'frost', 'dragonfairy', 'pavilion', 'candy']),
+    trace(24, 600, { gold: 900_000, dust: 900, gems: 9000, level: 60 }, 20, ['rainbow', 'angel', 'rainbow', 'angel', 'stump', 'stump', 'neon', 'neon', 'lava', 'lava', 'frost', 'dragonfairy', 'pavilion', 'candy']),
     trace(5, 1500, { gold: 9_000_000, dust: 90_000, gems: 9000, level: 60 }, 60, ['dragonfairy', 'neon', 'aquarium', 'candy', 'bronze', 'woodblock', 'coracle', 'indigo', 'angel'], 14, { id: 0, start: [-150, -12, -250, -10, -6], done: false }, 1.5),
   ];
   const seen = new Set(traces.flatMap((t) => t.log.filter((l) => l.result.ok).map((l) => l.action.type)));

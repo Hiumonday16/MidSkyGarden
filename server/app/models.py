@@ -81,7 +81,7 @@ class Pot(db.Model):
     player_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'), index=True)
     definition: Mapped[str] = mapped_column(String(32))
     plus: Mapped[int] = mapped_column(default=0)
-    fails: Mapped[int] = mapped_column(default=0)
+    fails: Mapped[int] = mapped_column(default=0)  # không dùng nữa, giữ cột để khỏi phải sửa bảng
     locked: Mapped[bool] = mapped_column(default=False)
     trait: Mapped[str | None] = mapped_column(String(16))  # thuộc tính chọn từ +14
     created_at: Mapped[Time] = mapped_column(server_default=func.now())

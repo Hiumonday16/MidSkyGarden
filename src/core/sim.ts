@@ -64,7 +64,9 @@ export function simulate({ gaps, active, helpers = [] }: Profile, days: number, 
       const low = v.reduce((a, p) => (p.plus < a.plus ? p : a)), top = v.reduce((a, p) => (p.plus > a.plus ? p : a));
       const p = low.plus < 3 || i % 3 ? low : top, e = ENHANCE[p.plus];
       if (spare() < e.gold) break;
-      if (s.dust >= e.dust) { paying(() => G.enhance(s, p.id, rng)); continue; }
+      const safe = p.plus > 4; // từ +5 thì trả thêm phí bảo vệ
+      if (safe && spare() < e.gold + G.protectFee(p)) break;
+      if (s.dust >= e.dust) { paying(() => G.enhance(s, p.id, rng, safe)); continue; }
       if (p.plus > 4 || spare() < 3 * COMMON_POT_PRICE + 1000) break; // hết Bụi Mây thì dùng phôi cho cấp thấp
       const n = Math.min(3, Math.ceil(G.forgeNeed(p) / 100 / FORGE.price[0]));
       paying(() => G.buyPot(s, 'clay', n));

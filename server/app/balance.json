@@ -1570,14 +1570,7 @@
    "dust": 140
   }
  ],
- "keeps": [
-  4,
-  7,
-  10,
-  12,
-  14
- ],
- "fire": 15,
+ "protect": 2,
  "traits": {
   "golden": {
    "pct": [

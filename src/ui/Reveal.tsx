@@ -20,8 +20,7 @@ export function Reveal() {
   const d = potDef(def), r = RARITIES[d.rarity];
   return (
     <div className={`reveal ${lit ? 'lit' : ''}`} role="dialog" aria-modal="true" aria-label={lit ? `Chậu mới: ${d.name}` : 'Một chậu rất hiếm'} style={{ '--rarity': r.color } as React.CSSProperties}>
-      <div className="rays" aria-hidden />
-      <PotImg def={def} size={220} />
+      <div className="lit-pot"><div className="rays" aria-hidden /><PotImg def={def} size={220} /></div>
       <h2>{lit ? d.name : 'Có gì đó đang tỏa sáng…'}</h2>
       {lit && <><p><b>{r.name}</b></p><p className="tale">{d.story}</p><Nature def={def} /><Perks rarity={d.rarity} /><Power def={def} /></>}
       <button ref={button} className="primary" onClick={() => (lit ? setDef(null) : setLit(true))}>{lit ? 'Thêm vào bộ sưu tập' : 'Mở ngay'}</button>

@@ -161,8 +161,9 @@ function Garden() {
 
   return (
     <>
+      <button className="corner me" aria-label="Trang cá nhân" onClick={() => go({ kind: 'profile', tab: medals ? 'achievements' : 'me' })}><Avatar look={s.extra.look.avatar} size={36} />{medals > 0 && <i className="badge" aria-label={`${medals} thành tích chờ nhận`}>{medals}</i>}</button>
+      <button className="corner gear" aria-label="Cài đặt" onClick={() => go({ kind: 'settings' })}><span aria-hidden>⚙️</span></button>
       <header className="top">
-        <button className="me" aria-label="Trang cá nhân" onClick={() => go({ kind: 'profile', tab: medals ? 'achievements' : 'me' })}><Avatar look={s.extra.look.avatar} size={36} />{medals > 0 && <i className="badge" aria-label={`${medals} thành tích chờ nhận`}>{medals}</i>}</button>
         <div className="level" aria-label={`Cấp ${s.level}, ${s.xp} trên ${xpToNext(s.level)} XP`}>
           <b>Cấp {s.level}</b>
           <span className="xp"><i style={{ width: `${(s.xp / xpToNext(s.level)) * 100}%` }} /></span>
@@ -170,9 +171,9 @@ function Garden() {
         <span className="coin" title={`${fmt(s.gold)} Gold`}>🪙 {short(s.gold)}</span>
         <span className="coin" title={`${fmt(s.dust)} Bụi Mây`}>✨ {short(s.dust)}</span>
         <button className="coin" title={`${fmt(s.gems)} Kim Cương`} aria-label={`${fmt(s.gems)} Kim Cương, mở ước nguyện`} onClick={() => go({ kind: 'wish' })}>💎 {short(s.gems)}</button>
-        <button className="icon gift" aria-label="Hôm nay" onClick={() => go({ kind: 'today' })}>🎁{gifts > 0 && <i className="badge" aria-label={`${gifts} phần thưởng chờ nhận`}>{gifts}</i>}</button>
       </header>
       {!sheet && <div className="side">
+        <button aria-label="Hôm nay" onClick={() => go({ kind: 'today' })}><span aria-hidden>🎁</span>{gifts > 0 && <i className="badge" aria-label={`${gifts} phần thưởng chờ nhận`}>{gifts}</i>}</button>
         <button aria-label="Ước nguyện" onClick={() => go({ kind: 'wish' })}><span aria-hidden>💫</span>{wishReady() && <i className="badge" aria-label="Đủ Kim Cương để ước">!</i>}</button>
         {s.stats.harvests > 0 && <button aria-label="Hứng sao" onClick={() => go({ kind: 'play' })}><span aria-hidden>⭐</span>{s.extra.today.plays < PLAY.perDay && <i className="badge" aria-label="Lượt có thưởng còn lại">{PLAY.perDay - s.extra.today.plays}</i>}</button>}
         {s.tiers >= HELP.from && <button aria-label="Người làm vườn" onClick={() => go({ kind: 'helper', tier: s.extra.helpers.jobs.find((j) => j.done)?.tier ?? s.extra.helpers.jobs[0]?.tier ?? 0 })}><span aria-hidden>🐰</span>{shiftsDone() > 0 && <i className="badge" aria-label="Ca đã xong">{shiftsDone()}</i>}</button>}

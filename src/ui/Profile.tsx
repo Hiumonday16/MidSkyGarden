@@ -46,7 +46,6 @@ export function ProfileSheet({ open, initial = 'me' }: { open: (s: Sheet) => voi
           <button aria-pressed={tab === 'me'} onClick={() => setTab('me')}>Hồ sơ</button>
           <button aria-pressed={tab === 'achievements'} onClick={() => setTab('achievements')}>Thành tích</button>
         </div>
-        <button className="icon" aria-label="Cài đặt" onClick={() => open({ kind: 'settings' })}>⚙️</button>
       </div>
       {tab === 'achievements' ? <Achievements /> : (
         <>

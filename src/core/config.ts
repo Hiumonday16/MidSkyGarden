@@ -216,10 +216,8 @@ export const ENHANCE = [
   { rate: 0.08, gold: 22000, dust: 140 },
 ];
 export const MAX_PLUS = ENHANCE.length;
-/** Các mốc giữ cấp: đã qua mốc thì trượt không rớt xuống dưới mốc đó. */
-export const KEEPS = [4, 7, 10, 12, 14];
-/** Lửa lò: trượt đủ từng này lần thì lần sau chắc chắn lên cấp. */
-export const FIRE = 15;
+/** Phí bảo vệ một lần đập, gấp từng này lần giá Gold của cấp đó. Có bảo vệ thì trượt vẫn giữ nguyên cấp. */
+export const PROTECT = 2;
 /** Thuộc tính chọn được từ +14. Phần tử là phần trăm ở +14, +15, +16. */
 export type TraitId = 'golden' | 'aroma' | 'spirit';
 export const TRAITS: Record<TraitId, { name: string; icon: string; text: string; pct: number[] }> = {

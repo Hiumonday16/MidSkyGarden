@@ -63,28 +63,29 @@ def test_matches_typescript(trace):
         st[k] for k in ('harvests', 'sold', 'goldEarned', 'enhances', 'enhanceFails', 'fusions', 'recycles', 'delivered'))
 
 
-@pytest.mark.parametrize('plus,fails', [(3, 0), (6, 0), (9, 0), (12, 2), (15, 0), (15, 15)])
-def test_published_rates(plus, fails):
-    """50.000 lượt đập phải lệch không quá 1 điểm phần trăm so với tỷ lệ công bố; đầy Lửa lò thì chắc chắn được."""
-    p, rng, wins, n = rules.new_player(), random.Random(plus * 10 + fails), 0, 50_000
+@pytest.mark.parametrize('plus,safe', [(3, False), (6, True), (9, False), (12, True), (15, False), (15, True)])
+def test_published_rates(plus, safe):
+    """50.000 lượt đập phải lệch không quá 1 điểm phần trăm so với tỷ lệ công bố; có bảo vệ thì trượt giữ nguyên cấp."""
+    p, rng, wins, n, lows = rules.new_player(), random.Random(plus * 10 + safe), 0, 50_000, set()
     pot = p.pots[0]
     pot.id = 1
     p.gold = p.dust = 10**12
-    rate = 1 if fails >= rules.B['fire'] else rules.B['enhance'][plus]['rate']
-    keep = max((k for k in rules.B['keeps'] if plus >= k), default=0)
     for _ in range(n):
-        pot.plus, pot.fails = plus, fails
-        got = rules.enhance(p, {'pot': 1}, 0, rng.random, 1)
+        pot.plus = plus
+        got = rules.enhance(p, {'pot': 1, 'safe': safe}, 0, rng.random, 1)
         wins += got['success']
-        assert got['plus'] == plus + 1 if got['success'] else keep <= got['plus'] <= max(keep, plus - 1)
-    assert abs(wins / n - rate) < 0.01
+        if not got['success']:
+            lows.add(got['plus'])
+    assert lows == ({plus} if safe else set(range(plus)))
+    assert p.gold == 10**12 - n * rules.B['enhance'][plus]['gold'] * (1 + rules.B['protect'] * safe)
+    assert abs(wins / n - rules.B['enhance'][plus]['rate']) < 0.01
 
 
 @pytest.mark.parametrize('plus,fodder,rate', [(0, 1, 1), (1, 1, 150 / 163), (3, 2, 300 / 480), (6, 3, 450 / 2550)])
 def test_published_forge_rates(plus, fodder, rate):
     p, rng, wins, n = rules.new_player(), random.Random(plus), 0, 20_000
     for _ in range(n):
-        p.pots = [Pot(id=i, definition='clay', plus=0, fails=0, locked=False) for i in range(1, fodder + 2)]
+        p.pots = [Pot(id=i, definition='clay', plus=0, locked=False) for i in range(1, fodder + 2)]
         p.pots[0].plus = plus
         wins += rules.forge(p, {'pot': 1, 'fodder': list(range(2, fodder + 2))}, 0, rng.random, 1)['success']
         assert len(rules.live(p)) == 1

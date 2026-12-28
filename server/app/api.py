@@ -20,7 +20,7 @@ def now_ms() -> int:
 
 
 def pot_json(p: Pot) -> dict:
-    return {'id': p.id, 'def': p.definition, 'plus': p.plus, 'fails': p.fails, 'locked': p.locked, **({'trait': p.trait} if p.trait else {})}
+    return {'id': p.id, 'def': p.definition, 'plus': p.plus, 'locked': p.locked, **({'trait': p.trait} if p.trait else {})}
 
 
 def extra_json(p: Player, at) -> dict:
@@ -274,7 +274,7 @@ def garden():
     blank['helpers']['jobs'] = [{**j, 'got': {}, 'seeds': 0} for j in x['helpers']['jobs'] if not j['done']]
     placed = {v['pot'] for v in s['slots']} | set(x['shop']['stands'])
     s |= {'gold': 0, 'dust': 0, 'gems': 0, 'xp': 0, 'produce': {}, 'orders': [], 'discovered': [], 'extra': blank,
-          'pots': [{**x, 'fails': 0, 'locked': False} for x in s['pots'] if x['id'] in placed]}
+          'pots': [{**x, 'locked': False} for x in s['pots'] if x['id'] in placed]}
     return jsonify({'state': s, 'name': p.name or 'Khách', 'value': rules.garden_value(p), **social.shop_json(me, p, now_ms())})
 
 

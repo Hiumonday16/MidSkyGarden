@@ -129,7 +129,7 @@ def amount_of(p: Player, item: str) -> int:
 
 
 def enhance_rate(pot: Pot) -> float:
-    return 1 if pot.fails >= B['fire'] else B['enhance'][pot.plus]['rate']
+    return B['enhance'][pot.plus]['rate']
 
 
 def xp_to_next(level: int) -> int:
@@ -569,40 +569,42 @@ def lock(p, a, now, rng, speed):
     return {}
 
 
+def protect_fee(pot, a) -> int:
+    """Phí bảo vệ của lần đập này. Chậu +0 không có gì để mất."""
+    return B['enhance'][pot.plus]['gold'] * B['protect'] if a.get('safe') and pot.plus else 0
+
+
 def enhance(p, a, now, rng, speed):
     pot = find_pot(p, a['pot'])
     if pot.plus >= MAX_PLUS:
         raise Refused('Chậu đã đạt cấp tối đa')
     cost = B['enhance'][pot.plus]
-    if p.gold < cost['gold']:
+    gold = cost['gold'] + protect_fee(pot, a)
+    if p.gold < gold:
         raise Refused('Không đủ Gold')
     if p.dust < cost['dust']:
         raise Refused('Không đủ Bụi Mây')
     success = rng() < enhance_rate(pot)
-    p.gold -= cost['gold']
+    p.gold -= gold
     p.dust -= cost['dust']
-    return strike(p, pot, success, True, rng)
+    return strike(p, pot, success, a.get('safe'), rng)
 
 
-def strike(p, pot, success, fire, rng) -> dict:
-    """Ghi kết quả một lần đập. Trượt thì rớt về một cấp ngẫu nhiên từ mốc giữ cấp tới dưới cấp hiện tại."""
+def strike(p, pot, success, safe, rng) -> dict:
+    """Ghi kết quả một lần đập. Trượt thì rớt về một cấp ngẫu nhiên từ 0 tới dưới cấp hiện tại, trừ khi có bảo vệ."""
     start = pot.plus
-    keep = max((k for k in B['keeps'] if start >= k), default=0)
+    saved = bool(not success and safe and start)
     p.enhances += 1
     p.daily_enhance += 1
     if success:
         pot.plus += 1
-        if fire:
-            pot.fails = 0
         if pot.plus == MAX_PLUS:
             p.extra['feat'] = {'def': pot.definition, 'day': p.daily_day}
     else:
         p.enhance_fails += 1
-        if fire:
-            pot.fails = min(B['fire'], pot.fails + 1)
-        if start > keep:
-            pot.plus = keep + math.floor(rng() * (start - keep))
-    return {'success': success, 'from': start, 'plus': pot.plus}
+        if start and not saved:
+            pot.plus = math.floor(rng() * start)
+    return {'success': success, 'from': start, 'plus': pot.plus, 'saved': saved}
 
 
 def set_trait(p, a, now, rng, speed):
@@ -645,12 +647,14 @@ def forge(p, a, now, rng, speed):
         if not is_free(p, x):
             raise Refused('Phôi đang đặt trong vườn hoặc đã khóa')
         fodder.append(x)
-    rate = forge_rate(pot, fodder)
-    fire = rate >= B['enhance'][pot.plus]['rate']  # phôi đủ tốt mới tính vạch Lửa lò
-    success = rng() < (1 if fire and pot.fails >= B['fire'] else rate)
+    fee = protect_fee(pot, a)
+    if p.gold < fee:
+        raise Refused('Không đủ Gold')
+    success = rng() < forge_rate(pot, fodder)
+    p.gold -= fee
     for x in fodder:
         consume(x)
-    return strike(p, pot, success, fire, rng)
+    return strike(p, pot, success, a.get('safe'), rng)
 
 
 def fuse_pool(p, level, exclude=()):
@@ -1155,9 +1159,10 @@ def wish(p, a, now, rng, speed):
         raise Refused('Số lượt không hợp lệ')
     w = B['wheels'][wheel]
     if a.get('ticket'):
-        if p.extra['bag'][f'{wheel}Ticket'] < n:
+        need = w['ten'] // w['cost'] if n == 10 else 1  # quay 10 chỉ tính 9 vé
+        if p.extra['bag'][f'{wheel}Ticket'] < need:
             raise Refused('Không đủ vé ước')
-        p.extra['bag'][f'{wheel}Ticket'] -= n
+        p.extra['bag'][f'{wheel}Ticket'] -= need
     else:
         (pay_gems if wheel == 'gem' else pay)(p, w['ten'] if n == 10 else w['cost'])
     stars_now = featured(wheel, p.daily_day)
@@ -1552,8 +1557,8 @@ ACTIONS = {
     'buy': (buy, {'def': _one_of(POTS), 'n': _int}),
     'fill': (fill, {}),
     'lock': (lock, {'pot': _int}),
-    'enhance': (enhance, {'pot': _int}),
-    'forge': (forge, {'pot': _int, 'fodder': _pots}),
+    'enhance': (enhance, {'pot': _int, 'safe': lambda v: v is None or type(v) is bool}),
+    'forge': (forge, {'pot': _int, 'fodder': _pots, 'safe': lambda v: v is None or type(v) is bool}),
     'fuse': (fuse, {'a': _int, 'b': _int}),
     'recycle': (recycle, {'pots': _many_pots}),
     'decor': (buy_decor, {'def': _one_of(DECOR)}),
