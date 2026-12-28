@@ -69,9 +69,33 @@ SPRITES['shelf'] = (WORLD, (760, 960))
 # Nền trời lấy theo khung, bỏ góc bo tròn
 SKIES = {'sky-0': (30, 703, 384, 877), 'sky-1': (410, 703, 763, 877), 'sky-2': (789, 703, 1143, 877), 'sky-3': (1172, 705, 1510, 875)}
 
+# Hình gốc nhỏ hơn cỡ hiện trên màn hình nét cao thì phóng sẵn ở đây. Số thứ năm trong atlas.json là độ nét,
+# nhờ đó game vẫn tính theo cỡ cũ.
+SKY_UP, SHELF_UP, SMALL_UP = 2.88, 1.46, 1.7
 
-def cut_grid(file, cols, rows, names, scale, out):
-    """Tấm hình chia ô đều: mỗi ô một hình, bỏ các đốm lẻ rồi thu nhỏ về cỡ chung của bộ hình."""
+
+def enlarge(im, k):
+    """Phóng to mà không nhòe: phóng bậc ba, kéo điểm ảnh dồn về hai bên viền cho nét mảnh lại, rồi tăng nét nhẹ."""
+    w, h = round(im.width * k), round(im.height * k)
+    a = np.array(im.convert('RGBA')).astype(np.float32) / 255
+    a[..., :3] *= a[..., 3:]  # nhân sẵn độ trong để mép không bị viền lạ màu
+    up = np.dstack([np.array(Image.fromarray(a[..., i]).resize((w, h), Image.BICUBIC)) for i in range(4)]).clip(0, 1)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    for _ in range(2):
+        lum = up[..., :3] @ np.array([.3, .59, .11], np.float32) + up[..., 3] * .5
+        edge = np.minimum(np.hypot(nd.sobel(lum, 0), nd.sobel(lum, 1)) / .6, 1)
+        edge = nd.gaussian_filter(edge, k * .45)
+        at = [yy - nd.sobel(edge, 0) * k * .5, xx - nd.sobel(edge, 1) * k * .5]
+        up = np.dstack([nd.map_coordinates(up[..., i], at, order=1, mode='nearest') for i in range(4)])
+    soft = np.dstack([nd.gaussian_filter(up[..., i], k * .5) for i in range(4)])
+    up = (up + .35 * (up - soft)).clip(0, 1)
+    alpha = up[..., 3:]
+    rgb = np.where(alpha > .004, up[..., :3] / np.maximum(alpha, .004), 0)
+    return Image.fromarray((np.dstack([rgb, alpha]).clip(0, 1) * 255).round().astype('uint8'))
+
+
+def cut_grid(file, cols, rows, names, scale, out, dense):
+    """Tấm hình chia ô đều: mỗi ô một hình, bỏ các đốm lẻ. Giữ nguyên cỡ gốc, chỉ ghi lại tỷ lệ so với cỡ chung của bộ hình."""
     im = np.array(Image.open(ROOT / 'image' / f'{file}.png').convert('RGBA'))
     h, w = im.shape[0] // rows, im.shape[1] // cols
     for i, name in enumerate(names):
@@ -83,7 +107,7 @@ def cut_grid(file, cols, rows, names, scale, out):
         ys, xs = np.where(cell[..., 3] > 0)
         assert xs.min() > 0 and xs.max() < w - 1, f'{name}: hình chạm mép ô'
         cut = Image.fromarray(cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
-        out[name] = cut.resize((round(cut.width * scale), round(cut.height * scale)), Image.LANCZOS)
+        out[name], dense[name] = cut, 1 / scale
 
 
 def cut_levels(name, file, out):
@@ -120,7 +144,7 @@ def main():
         im = np.array(Image.open(ROOT / 'image' / f).convert('RGBA'))
         labels, _ = nd.label(im[..., 3] > 170)
         sheets[f] = im, labels
-    out = {}
+    out, dense = {}, {}
     for name, (f, (x, y)) in SPRITES.items():
         im, labels = sheets[f]
         near = labels[y - 12:y + 13, x - 12:x + 13]
@@ -156,9 +180,9 @@ def main():
         cut_levels(name, file, out)
         out.pop(f'pot-{name}', None)
     for file, names in POT_GRIDS.items():
-        cut_grid(file, 2, 2, [f'pot-{n}' for n in names], 0.75, out)
+        cut_grid(file, 2, 2, [f'pot-{n}' for n in names], 0.75, out, dense)
     for file, names in CROP_GRIDS.items():
-        cut_grid(file, 5, 2, [k for n in names for k in (*(f'{n}-{s}' for s in STAGES), f'icon-{n}')], 0.62, out)
+        cut_grid(file, 5, 2, [k for n in names for k in (*(f'{n}-{s}' for s in STAGES), f'icon-{n}')], 0.62, out, dense)
     im, _ = sheets[VINE]
     cols = np.where((im[..., 3] > 40).any(0))[0]
     vine = Image.fromarray(im[:, cols.min():cols.max() + 1])
@@ -168,13 +192,18 @@ def main():
         im = world.crop(box)
         im.putalpha(255)
         out[name] = im
+    for name, im in out.items():
+        if name in dense or name == 'vine' or name.startswith(('pot-', 'decor-')):
+            continue
+        dense[name] = k = SKY_UP if name in SKIES else SHELF_UP if name == 'shelf' else SMALL_UP
+        out[name] = enlarge(im, k)
 
     # Xếp theo hàng, hình cao trước
     width, pad, x, y, row, frames = 2048, 2, 0, 0, 0, {}
     for name, im in sorted(out.items(), key=lambda kv: -kv[1].height):
         if x + im.width > width:
             x, y, row = 0, y + row + pad, 0
-        frames[name] = [x, y, im.width, im.height]
+        frames[name] = [x, y, im.width, im.height] + ([round(dense[name], 3)] if name in dense else [])
         x, row = x + im.width + pad, max(row, im.height)
     atlas = Image.new('RGBA', (width, y + row))
     for name, im in out.items():

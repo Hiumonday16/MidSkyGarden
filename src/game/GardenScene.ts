@@ -2,9 +2,9 @@ import * as Phaser from 'phaser';
 import { AWNINGS, EVENTS, decorDef, SLOTS_PER_TIER, TIERS } from '../core/config';
 import { canGift, eventAt, findPot, guests, helperRoom, plantProgress, plantStage } from '../core/game';
 import { bus, store, type Events } from '../store';
-import { PHASES, SHOP_H, artSize, drawArt, drawCan, drawDrop, drawHelper, drawItem, drawPot, drawShelf, drawShop, drawSky, plantArt, skyMix } from './art';
+import { PHASES, SHOP_H, artSize, drawArt, drawCan, drawDrop, drawHelper, drawItem, drawPot, drawShelf, drawShop, drawSky, pixelRatio, plantArt, skyMix } from './art';
 
-export const dpr = Math.min(3, window.devicePixelRatio || 1);
+export let dpr = pixelRatio();
 const FONT = '"Nunito Variable", system-ui, sans-serif';
 const EMOJI = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
 const TOP = 130;    // chừa chỗ cho thanh trên
@@ -76,8 +76,6 @@ export class GardenScene extends Phaser.Scene {
   constructor() { super('garden'); }
 
   create() {
-    this.textures.addCanvas('can', drawCan(52 * dpr));
-    this.textures.addCanvas('drop', drawDrop(24 * dpr));
     this.build();
     this.goHome();
     this.scale.on('resize', () => this.rebuild());
@@ -277,6 +275,8 @@ export class GardenScene extends Phaser.Scene {
     this.shop = this.gift = null;
     this.sold = { n: -1, till: 0 };
     this.slots = []; this.clouds = []; this.tierTop = []; this.skies = []; this.shelves = []; this.helpers = []; this.night = -1;
+    this.canvasTexture('can', drawCan(52 * dpr));
+    this.canvasTexture('drop', drawDrop(24 * dpr));
     const s = store.shown;
     this.seen = s;
     this.builtTiers = s.tiers;
@@ -388,7 +388,7 @@ export class GardenScene extends Phaser.Scene {
     x.shelves.forEach((item, i) => {
       const cx = m.x + ((i + 0.5) / x.shelves.length - 0.5) * (m.w - 90);
       if (!item) return void put(this.add.ellipse(cx, m.y + 154, 26, 5, 0x7a4a22, 0.35));
-      const name = `item:${item}`, px = Math.round(40 * dpr);
+      const px = Math.round(40 * dpr), name = `item:${item}@${px}`;
       if (!this.textures.exists(name)) this.textures.addCanvas(name, drawItem(item, px));
       const img = put(this.add.image(cx, m.y + 157, name).setOrigin(0.5, 1).setScale(1 / dpr));
       if (img.displayHeight > 46) img.setScale((46 / img.displayHeight) * (1 / dpr));
@@ -408,8 +408,8 @@ export class GardenScene extends Phaser.Scene {
     // giỏ hàng xếp trước quầy, khách đứng dạo khi còn hàng
     const baskets = g.goods.slice(0, Math.max(3, Math.floor((m.w - 90) / 58))), step = Math.min(78, (m.w - 90) / Math.max(1, baskets.length));
     baskets.forEach((good, i) => {
-      const cx = m.x + (i - (baskets.length - 1) / 2) * step, y = m.y + SHOP_H + 14, name = `item:${good.item}`;
-      if (!this.textures.exists(name)) this.textures.addCanvas(name, drawItem(good.item, Math.round(40 * dpr)));
+      const cx = m.x + (i - (baskets.length - 1) / 2) * step, y = m.y + SHOP_H + 14, px = Math.round(40 * dpr), name = `item:${good.item}@${px}`;
+      if (!this.textures.exists(name)) this.textures.addCanvas(name, drawItem(good.item, px));
       for (const [dx, dy] of [[-9, -13], [9, -13], [0, -17]]) {
         const img = put(this.add.image(cx + dx, y + dy + 8, name).setOrigin(0.5, 1).setScale(0.62 / dpr));
         if (img.displayHeight > 28) img.setScale((28 / img.displayHeight) * img.scaleX);
@@ -457,7 +457,7 @@ export class GardenScene extends Phaser.Scene {
         v.key = key;
         v.box.removeAll(true);
         if (job) {
-          const t = `helper:${job.who}`;
+          const t = `helper:${job.who}@${dpr}`;
           if (!this.textures.exists(t)) this.textures.addCanvas(t, drawHelper(job.who, 52 * dpr));
           v.box.add([this.art(0, 6, 'cloud-1', 76), this.add.image(0, 4, t).setOrigin(0.5, 1).setScale(1 / dpr)]);
           if (job.done && !store.visiting) v.box.add([this.add.circle(24, -50, 13, 0x2f8455).setStrokeStyle(2.5, 0xffffff), this.text(24, -50, '✓', 15, '#ffffff')]);
@@ -513,7 +513,7 @@ export class GardenScene extends Phaser.Scene {
   private addVine(x: number, bottom: number, top: number, w: number, side: number, alpha: number) {
     const name = 'vine', h = (w * artSize(name).h) / artSize(name).w;
     const n = Math.max(1, Math.ceil((bottom - top) / (h * 0.94)));
-    const key = `vine@${Math.round(w)}x${Math.round(bottom - top)}`;
+    const key = `vine@${Math.round(w)}x${Math.round(bottom - top)}@${dpr}`;
     if (!this.textures.exists(key)) { // ghép các đoạn dây rồi cắt đúng chiều cao, làm mờ hai đầu cho nối vào kệ
       const cv = document.createElement('canvas');
       cv.width = Math.round(w * dpr); cv.height = Math.round((bottom - top) * dpr);
@@ -679,7 +679,7 @@ export class GardenScene extends Phaser.Scene {
     const t = this.text(v.x + (icon ? 14 : 0), v.y - v.h * 0.72, text, 20, '#ffffff').setStroke('#4a3b5c', 5);
     this.tweens.add({ targets: t, y: t.y - 46, ...up, onComplete: () => t.destroy() });
     if (icon) {
-      const key = `fx:${icon}`;
+      const key = `fx:${icon}@${dpr}`;
       if (icon.includes('.') && !this.textures.exists(key)) this.textures.addCanvas(key, drawItem(icon.slice(5), 30 * dpr));
       const img = icon.includes('.') ? this.add.image(v.x - 16, t.y, key).setScale(1 / dpr) : this.art(v.x - 16, t.y, icon, 30);
       this.tweens.add({ targets: img, y: img.y - 46, ...up, onComplete: () => img.destroy() });
@@ -697,11 +697,19 @@ export function startGarden(parent: HTMLElement) {
     type: Phaser.WEBGL,
     parent,
     backgroundColor: '#8fcdf0',
-    scale: { mode: Phaser.Scale.NONE, width: innerWidth * dpr, height: innerHeight * dpr, zoom: 1 / dpr },
+    scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * dpr), height: Math.round(innerHeight * dpr), zoom: 1 / dpr },
+    render: { roundPixels: true }, // hình đứng yên nằm đúng ô điểm ảnh, không bị nhòe nửa điểm
     banner: false,
     audio: { noAudio: true },
     scene: GardenScene,
   });
-  addEventListener('resize', () => game.scale.resize(innerWidth * dpr, innerHeight * dpr));
+  const fit = () => {
+    dpr = pixelRatio(); // phóng to trình duyệt hay đổi màn hình thì vẽ lại theo độ nét mới
+    game.scale.zoom = 1 / dpr; // resize ngay sau đây áp dụng luôn, setZoom sẽ dựng vườn thêm một lần thừa
+    game.scale.resize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr));
+  };
+  const watch = () => matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => { fit(); watch(); }, { once: true });
+  watch();
+  addEventListener('resize', fit);
   return game;
 }

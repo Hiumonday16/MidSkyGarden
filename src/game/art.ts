@@ -2,7 +2,7 @@
 import atlasUrl from '../assets/atlas.webp';
 import frames from '../assets/atlas.json';
 
-type Frame = [x: number, y: number, w: number, h: number];
+type Frame = [x: number, y: number, w: number, h: number, dense?: number];
 const FRAMES = frames as unknown as Record<string, Frame>;
 let sheet: HTMLImageElement;
 
@@ -13,7 +13,10 @@ export async function loadArt() {
   sheet = img;
 }
 
-export const artSize = (name: string) => ({ w: FRAMES[name][2], h: FRAMES[name][3] });
+/** Cỡ chung của bộ hình. Hình được lưu nét hơn thì chia lại cho độ nét. */
+export const artSize = (name: string) => { const [, , w, h, dense = 1] = FRAMES[name]; return { w: w / dense, h: h / dense }; };
+/** Số điểm ảnh thật trên một điểm của trang; đổi khi phóng to trình duyệt hoặc kéo sang màn hình khác. */
+export const pixelRatio = () => Math.min(3, window.devicePixelRatio || 1);
 
 function canvas(w: number, h: number) {
   const cv = document.createElement('canvas');
@@ -27,7 +30,13 @@ function canvas(w: number, h: number) {
 export function drawArt(name: string, width: number) {
   const [x, y, w, h] = FRAMES[name];
   const [cv, c] = canvas(width, (width * h) / w);
-  c.drawImage(sheet, x, y, w, h, 0, 0, cv.width, cv.height);
+  let src: CanvasImageSource = sheet, sx = x, sy = y, sw = w, sh = h;
+  while (sw > cv.width * 2 && sh > cv.height * 2) { // thu nhỏ từng nửa một, vì thu một phát nhiều lần dễ bị răng cưa
+    const [half, hc] = canvas(sw / 2, sh / 2);
+    hc.drawImage(src, sx, sy, sw, sh, 0, 0, half.width, half.height);
+    src = half; sx = sy = 0; sw = half.width; sh = half.height;
+  }
+  c.drawImage(src, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
   return cv;
 }
 
@@ -51,21 +60,19 @@ export function drawItem(item: string, width: number) {
 }
 
 const urls = new Map<string, string>();
-/** Hình cho thẻ <img>. */
-export function artUrl(name: string) {
-  if (!urls.has(name)) {
-    const size = Math.min(220, artSize(name.split('.')[0]).w);
-    urls.set(name, (name.includes('.') ? drawItem(name.slice(5), size) : drawArt(name, size)).toDataURL());
-  }
-  return urls.get(name)!;
+/** Hình cho thẻ <img> cạnh `size`, vẽ đúng số điểm ảnh sẽ hiện để trình duyệt không phải co giãn lại. */
+export function artUrl(name: string, size: number) {
+  const { w, h } = artSize(name.split('.')[0]), px = Math.round(size * pixelRatio() * Math.min(1, w / h)), key = `${name}@${px}`;
+  if (!urls.has(key)) urls.set(key, (name.includes('.') ? drawItem(name.slice(5), px) : drawArt(name, px)).toDataURL());
+  return urls.get(key)!;
 }
 
 /** Kệ mây: giữ nguyên hai đầu, cắt bớt đoạn giữa khi màn hình hẹp. */
 export function drawShelf(width: number, scale: number, dpr: number) {
-  const [x, y, w, h] = FRAMES.shelf;
-  const k = scale * dpr;
+  const [x, y, w, h, dense = 1] = FRAMES.shelf;
+  const k = (scale * dpr) / dense; // từ điểm ảnh của hình sang điểm ảnh màn hình
   const [cv, c] = canvas(width * dpr, h * k);
-  const half = width / scale / 2, fade = Math.min(40, w - half * 2);
+  const half = (width * dpr) / k / 2, fade = Math.min(40 * dense, w - half * 2);
   if (fade < 1) { c.drawImage(sheet, x, y, w, h, 0, 0, cv.width, cv.height); return cv; }
   c.drawImage(sheet, x, y, half + fade / 2, h, 0, 0, (half + fade / 2) * k, h * k);
   const [right, r] = canvas((half + fade / 2) * k, h * k);
@@ -146,8 +153,8 @@ function star(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill
  */
 export function drawPot(def: string, plus: number, width: number) {
   const own = `pot-${def}-${plus}`;
-  if (FRAMES[own]) return drawArt(own, (width * FRAMES[own][2]) / LEVEL_BASE);
-  const name = `pot-${def}`, pot = drawArt(name, (width * FRAMES[name][2]) / POT_BASE);
+  if (FRAMES[own]) return drawArt(own, (width * artSize(own).w) / LEVEL_BASE);
+  const name = `pot-${def}`, pot = drawArt(name, (width * artSize(name).w) / POT_BASE);
   if (!plus) return pot;
   const pad = plus >= 4 ? width * 0.13 : 0;
   const [cv, c] = canvas(pot.width + pad * 2, pot.height + pad);
@@ -198,9 +205,12 @@ export function drawPot(def: string, plus: number, width: number) {
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(plus), x, y + r * 0.06);
   return cv;
 }
-export function potUrl(def: string, plus: number) {
-  const key = `${def}+${plus}`;
-  if (!urls.has(key)) urls.set(key, drawPot(def, plus, 220).toDataURL());
+export function potUrl(def: string, plus: number, size: number) {
+  const px = Math.round(size * pixelRatio()), key = `${def}+${plus}@${px}`;
+  if (!urls.has(key)) {
+    const cv = drawPot(def, plus, px), fit = px / Math.max(cv.width, cv.height); // lá và cánh làm hình rộng hơn thân chậu
+    urls.set(key, drawPot(def, plus, px * fit).toDataURL());
+  }
   return urls.get(key)!;
 }
 

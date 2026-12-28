@@ -71,9 +71,9 @@ export function useBusy() {
 }
 
 export const Art = ({ name, size }: { name: string; size: number }) =>
-  <img src={artUrl(name)} width={size} height={size} alt="" draggable={false} />;
+  <img src={artUrl(name, size)} width={size} height={size} alt="" draggable={false} />;
 export const PotImg = ({ def, plus = 0, size = 56 }: { def: string; plus?: number; size?: number }) =>
-  <img src={potUrl(def, plus)} width={size} height={size} alt="" draggable={false} />;
+  <img src={potUrl(def, plus, size)} width={size} height={size} alt="" draggable={false} />;
 export const CropImg = ({ crop, size = 38 }: { crop: string; size?: number }) => <Art name={`icon-${crop}`} size={size} />;
 
 /** Ảnh đại diện: `pot:clay` hoặc `crop:carrot`. */
