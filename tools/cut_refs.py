@@ -20,14 +20,20 @@ SHEETS = [
     ['Khuê Văn Các', 'Vịnh Hạ Long', 'Rồng Tiên'],
 ]
 
-folder = ROOT / 'image' / 'Hình gốc'
-folder.mkdir(exist_ok=True)
-for n, names in enumerate(SHEETS, 1):
-    out = {}
-    cut_grid(f'chau-viet-{n}', 2, 2, names, 1, out, {})
-    for name, pot in out.items():
-        pot = enlarge(pot, FIT / max(pot.size))
-        page = Image.new('RGB', (SIZE, SIZE), 'white')  # nền trắng để chậu tối màu vẫn rõ
-        page.paste(pot, ((SIZE - pot.width) // 2, (SIZE - pot.height) // 2), pot)
-        page.save(folder / f'{name} gốc.png')
-        print(name)
+
+def main():
+    folder = ROOT / 'image' / 'Hình gốc'
+    folder.mkdir(exist_ok=True)
+    for n, names in enumerate(SHEETS, 1):
+        out = {}
+        cut_grid(f'chau-viet-{n}', 2, 2, names, 1, out, {})
+        for name, pot in out.items():
+            pot = enlarge(pot, FIT / max(pot.size))
+            page = Image.new('RGB', (SIZE, SIZE), 'white')  # nền trắng để chậu tối màu vẫn rõ
+            page.paste(pot, ((SIZE - pot.width) // 2, (SIZE - pot.height) // 2), pot)
+            page.save(folder / f'{name} gốc.png')
+            print(name)
+
+
+if __name__ == '__main__':
+    main()

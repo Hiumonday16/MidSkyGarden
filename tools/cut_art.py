@@ -17,9 +17,18 @@ POTS = 'Chậu gốc - 12 mẫu.png'
 FLOWERS = 'Cute Cartoon Garden Growth Sprite Sheet.png'
 WORLD = 'fa9bfebc-c0a0-435a-8ee8-876e12fe1721.png'
 VINE = 'Dây leo.png'
-# Chậu theo cấp +0…+16, nền đen: đặt tên file là "<Tên chậu> 1-16" thì tự được nhận, tên chậu lấy từ config.ts
+# Chậu theo cấp +0…+16, nền đen, tên chậu lấy từ config.ts. "<Tên chậu> 1-16" xếp hàng 5-3-3-3-3;
+# "<Tên chậu> 0-16" làm từ khung của make_frames.py, 6 cột x 3 hàng, có thì được dùng trước.
 POT_NAMES = {name: id for id, name in re.findall(r"id: '(\w+)', name: '([^']+)', rarity:", (ROOT / 'src/core/config.ts').read_text(encoding='utf8'))}
-LEVELS = dict(sorted((POT_NAMES[unicodedata.normalize('NFC', f.stem).removesuffix(' 1-16')], f.name) for f in (ROOT / 'image').glob('* 1-16.*')))
+LEVELS = {}
+for kind in (' 1-16', ' 0-16'):
+    for f in sorted((ROOT / 'image').glob(f'*{kind}.*')):
+        name = unicodedata.normalize('NFC', f.stem).removesuffix(kind)
+        if name in POT_NAMES:
+            LEVELS[POT_NAMES[name]] = f.name
+        else:
+            print('Chưa có chậu tên', name, 'trong config.ts, bỏ qua', f.name)
+LEVEL_CELL = 208, 277
 # Các tấm chia ô đều nhau, nền trong suốt: tên file -> tên hình theo thứ tự trái sang phải, trên xuống dưới
 POT_GRIDS = {'Chậu gốc - Tre Đan, Bánh Răng, Bể Cá, Băng Giá': ['bamboo', 'gear', 'aquarium', 'frost'],
              'Chậu gốc - Tinh Thể, Rồng Ngọc, Dung Nham, Bánh Kẹo': ['amethyst', 'dragon', 'lava', 'candy'],
@@ -138,6 +147,26 @@ def cut_levels(name, file, out):
     assert n == 17, (name, n)
 
 
+def cut_level_cells(name, file, out):
+    """17 chậu trên khung 6 x 3: gom mọi mảnh sáng theo ô chứa tâm của nó, nên hạt sáng rời vẫn đi cùng chậu."""
+    im = np.array(Image.open(ROOT / 'image' / file).convert('RGB').resize((LEVEL_CELL[0] * 6, 832), Image.LANCZOS))
+    lit = im.max(2) > 38
+    labels, k = nd.label(lit)
+    sizes = nd.sum(lit, labels, range(1, k + 1))
+    parts = [[] for _ in range(18)]
+    for i, (y, x) in enumerate(nd.center_of_mass(lit, labels, range(1, k + 1)), 1):
+        if sizes[i - 1] > 25:
+            parts[min(2, int(y // LEVEL_CELL[1])) * 6 + min(5, int(x // LEVEL_CELL[0]))].append(i)
+    for n in range(17):
+        assert max(sizes[i - 1] for i in parts[n]) < 40000, f'{name} +{n}: dính sang chậu bên cạnh'
+        mask = nd.binary_fill_holes(nd.binary_dilation(np.isin(labels, parts[n]), iterations=1))
+        ys, xs = np.where(mask)
+        box = slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1)
+        alpha = nd.gaussian_filter(np.pad(mask[box], 2).astype(float), 0.8)
+        rgb = np.pad(im[box], ((2, 2), (2, 2), (0, 0)))
+        out[f'pot-{name}-{n}'] = Image.fromarray(np.dstack([rgb, (alpha * 255).astype('uint8')]))
+
+
 def main():
     sheets = {}
     for f in (POTS, FLOWERS, WORLD, VINE):
@@ -177,7 +206,10 @@ def main():
         bud = Image.fromarray(bud.clip(0, 255).astype('uint8'))
         out[f'bush-{name}-budding'] = bud.resize((bud.width * 4 // 5, bud.height * 4 // 5), Image.LANCZOS)
     for name, file in LEVELS.items():
-        cut_levels(name, file, out)
+        (cut_level_cells if ' 0-16' in file else cut_levels)(name, file, out)
+        body = out[f'pot-{name}-0'].width
+        if body < 175:  # chậu vẽ nhỏ hơn các bộ khác thì cho hiện to bằng nhau
+            dense.update({f'pot-{name}-{n}': body / 188 for n in range(17)})
         out.pop(f'pot-{name}', None)
     for file, names in POT_GRIDS.items():
         cut_grid(file, 2, 2, [f'pot-{n}' for n in names], 0.75, out, dense)
