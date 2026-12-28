@@ -1,6 +1,6 @@
 // Luật chơi thuần: không đụng DOM, không tự lấy giờ hay random, để sau này chuyển lên server.
 import {
-  ACHIEVEMENTS, ACH_PRIZES, ALBUM_POT, AWNINGS, BOOSTS, CHECKIN, COMEBACK, COMPOST_WORTH, CUT_CAP, DAY_CHEST, DAY_ENDS, DIG_REST, EGG_EVERY, GREEN, GROUND, KNACKS, PALS, PROTECT, SEASON_PCT, SPOTS, STYLES,
+  ACHIEVEMENTS, ACH_PRIZES, ALBUM_POT, AWNINGS, BOOSTS, CHECKIN, COMEBACK, COMPOST_WORTH, CUT_CAP, DAY_CHEST, DAY_ENDS, DIG_REST, DROP, EGG_EVERY, GREEN, GROUND, KNACKS, PALS, PROTECT, SEASON_PCT, SPOTS, STYLES,
   TRAITS, TRAIT_COST, TRAIT_FROM, WEATHER, WEEK_CHEST, WEEK_TASKS, COMMON_POT_PRICE, CROPS, DAY_OFFSET_HOURS, DECOR, DEFAULT_SPEED, ENHANCE, EVENTS,
   FEATURED, FIRST_TITLE, FORGE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_SURE, FUSE_UP, GEM_CROP, GEM_POT, HELLOS, HELP, HELPERS, JOURNEY, MAX_PLUS, MUTANTS, ORDERS, PLAY, PLUS_BONUS, POTS, POT_VALUES,
   QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, WINGS_PCT, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, START_DUST, START_GEMS, START_GOLD, START_SPARES,
@@ -486,7 +486,9 @@ export function toggleLock(s: GameState, potId: number): Result {
 }
 
 export interface Struck { success: boolean; from: number; plus: number; /** Trượt nhưng có bảo vệ nên giữ nguyên cấp. */ saved: boolean }
-/** Ghi kết quả một lần đập. Trượt thì rớt về một cấp ngẫu nhiên từ 0 tới dưới cấp hiện tại, trừ khi có bảo vệ. */
+/** Cấp thấp nhất có thể rớt về khi trượt. */
+export const dropFloor = (plus: number) => Math.max(0, plus - DROP);
+/** Ghi kết quả một lần đập. Trượt thì về một cấp ngẫu nhiên trong 6 mốc gần nhất (tính cả cấp hiện tại), trừ khi có bảo vệ. */
 function strike(s: GameState, p: Pot, success: boolean, safe: boolean, rng: Rng): Result<Struck> {
   const from = p.plus, saved = !success && safe && from > 0;
   s.stats.enhances++;
@@ -496,7 +498,7 @@ function strike(s: GameState, p: Pot, success: boolean, safe: boolean, rng: Rng)
     if (p.plus === MAX_PLUS) s.extra.feat = { def: p.def, day: s.daily.day };
   } else {
     s.stats.enhanceFails++;
-    if (from > 0 && !saved) p.plus = Math.floor(rng() * from);
+    if (from > 0 && !saved) p.plus = dropFloor(from) + Math.floor(rng() * (from - dropFloor(from) + 1));
   }
   return { ok: true, success, from, plus: p.plus, saved };
 }

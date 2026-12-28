@@ -218,6 +218,8 @@ export const ENHANCE = [
 export const MAX_PLUS = ENHANCE.length;
 /** Phí bảo vệ một lần đập, gấp từng này lần giá Gold của cấp đó. Có bảo vệ thì trượt vẫn giữ nguyên cấp. */
 export const PROTECT = 2;
+/** Đập trượt thì rớt xa nhất chừng này cấp; +6 rớt ngẫu nhiên về +1 đến +6. */
+export const DROP = 5;
 /** Thuộc tính chọn được từ +14. Phần tử là phần trăm ở +14, +15, +16. */
 export type TraitId = 'golden' | 'aroma' | 'spirit';
 export const TRAITS: Record<TraitId, { name: string; icon: string; text: string; pct: number[] }> = {

@@ -1571,6 +1571,7 @@
   }
  ],
  "protect": 2,
+ "drop": 5,
  "traits": {
   "golden": {
    "pct": [

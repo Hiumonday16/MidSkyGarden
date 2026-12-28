@@ -133,10 +133,10 @@ describe('bán hàng', () => {
 });
 
 describe('đập chậu', () => {
-  it('trượt mất nguyên liệu, rớt về một cấp ngẫu nhiên từ 0 tới dưới cấp hiện tại', () => {
+  it('trượt mất nguyên liệu, về một cấp ngẫu nhiên trong 6 mốc gần nhất', () => {
     const { s, ids: [id] } = withPots('clay'), p = G.findPot(s, id)!;
     const drop = (plus: number, roll: number) => { p.plus = plus; return ok(G.enhance(s, id, seq(0.99, roll))).plus; };
-    expect([drop(5, 0), drop(5, 0.99), drop(10, 0), drop(10, 0.5), drop(14, 0), drop(15, 0.99)]).toEqual([0, 4, 0, 5, 0, 14]);
+    expect([drop(5, 0), drop(5, 0.99), drop(10, 0), drop(10, 0.5), drop(14, 0), drop(15, 0.99)]).toEqual([0, 5, 5, 8, 9, 15]);
     s.gold = s.dust = 1e6; p.plus = 15;
     ok(G.enhance(s, id, seq(0.99, 0)));
     expect([1e6 - s.gold, 1e6 - s.dust]).toEqual([ENHANCE[15].gold, ENHANCE[15].dust]);
@@ -217,7 +217,7 @@ describe('đập bằng phôi', () => {
     const { s, ids: [a, b, c, d] } = withPots('clay', 'clay', 'pine', 'mint');
     G.findPot(s, a)!.plus = 5;
     const n = s.pots.length;
-    expect(ok(G.forge(s, a, [b, c, d], seq(0.99, 0.9)))).toMatchObject({ success: false, from: 5, plus: 4 });
+    expect(ok(G.forge(s, a, [b, c, d], seq(0.99, 0.7)))).toMatchObject({ success: false, from: 5, plus: 4 });
     expect([s.pots.length, s.gold, s.dust]).toEqual([n - 3, 1e6, 1e6]);
     bad(G.forge(s, a, [b], seq(0))); // phôi đã mất
   });

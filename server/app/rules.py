@@ -591,7 +591,7 @@ def enhance(p, a, now, rng, speed):
 
 
 def strike(p, pot, success, safe, rng) -> dict:
-    """Ghi kết quả một lần đập. Trượt thì rớt về một cấp ngẫu nhiên từ 0 tới dưới cấp hiện tại, trừ khi có bảo vệ."""
+    """Ghi kết quả một lần đập. Trượt thì về một cấp ngẫu nhiên trong 6 mốc gần nhất (tính cả cấp hiện tại), trừ khi có bảo vệ."""
     start = pot.plus
     saved = bool(not success and safe and start)
     p.enhances += 1
@@ -603,7 +603,8 @@ def strike(p, pot, success, safe, rng) -> dict:
     else:
         p.enhance_fails += 1
         if start and not saved:
-            pot.plus = math.floor(rng() * start)
+            low = max(0, start - B['drop'])
+            pot.plus = low + math.floor(rng() * (start - low + 1))
     return {'success': success, 'from': start, 'plus': pot.plus, 'saved': saved}
 
 

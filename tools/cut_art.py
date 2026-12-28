@@ -57,6 +57,7 @@ THINGS = {
     **{f: (4, 1, [f'helper-{i}-{p}' for p in ('wave', 'water', 'pick', 'sleep')], .6) for i, f in HELPERS.items()},
     **{f'{f}-ao': (4, 1, [f'helper-{i}-w{k}' for k in range(4)], .6) for i, f in HELPERS.items()},
 }
+UNEVEN = {'cay-dau'}  # một hàng, hình không cách đều: cắt ở giữa các khoảng trống
 # Nền trời và biển ước nguyện để riêng từng file, chỉ tải khi cần
 SCENES = {f'nen-{a}': f'bg-{b}' for a, b in {'binh-minh': '0', 'ngay': '1', 'hoang-hon': '2', 'dem': '3', 'ruong-bac-thang': 'terrace', 'vinh-da': 'bay', 'dong-sen': 'lotus', 'pho-den-long': 'town'}.items()}
 SCENES |= {'banner-sang': 'banner-gold', 'banner-dem': 'banner-gem'}
@@ -128,16 +129,23 @@ def cut_grid(file, cols, rows, names, scale, out, dense, shrink=1, loose=False):
     """Tấm hình chia ô đều: mỗi ô một hình, bỏ các đốm lẻ. Giữ nguyên cỡ gốc, chỉ ghi lại tỷ lệ so với cỡ chung của bộ hình."""
     im = np.array(Image.open(ROOT / 'image' / f'{file}.png').convert('RGBA'))
     h, w = im.shape[0] // rows, im.shape[1] // cols
+    edges = [i * w for i in range(cols + 1)]
+    if file in UNEVEN:
+        runs, n = nd.label((im[..., 3] > 40).any(0))
+        spans = [(s[0].start, s[0].stop) for s in nd.find_objects(runs) if s[0].stop - s[0].start > 20]
+        assert len(spans) == cols, f'{file}: đếm được {len(spans)} hình'
+        edges = [0, *((a[1] + b[0]) // 2 for a, b in zip(spans, spans[1:])), im.shape[1]]
     for i, name in enumerate(names):
         if name is None:
             continue
-        cell = im[i // cols * h:(i // cols + 1) * h, i % cols * w:(i % cols + 1) * w].copy()
+        x0, x1 = edges[i % cols], edges[i % cols + 1]
+        cell = im[i // cols * h:(i // cols + 1) * h, x0:x1].copy()
         labels, n = nd.label(cell[..., 3] > 40)
         sizes = nd.sum(cell[..., 3] > 40, labels, range(1, n + 1))
         keep = nd.binary_dilation(np.isin(labels, np.flatnonzero(sizes > 60) + 1), iterations=2)
         cell[..., 3] = np.where(keep, cell[..., 3], 0)
         ys, xs = np.where(cell[..., 3] > 0)
-        if not (xs.min() > 0 and xs.max() < w - 1):
+        if not (xs.min() > 0 and xs.max() < x1 - x0 - 1):
             assert loose, f'{name}: hình chạm mép ô'
             print(name, 'chạm mép ô')
         cut = Image.fromarray(cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1])

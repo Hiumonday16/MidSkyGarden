@@ -76,7 +76,7 @@ def test_published_rates(plus, safe):
         wins += got['success']
         if not got['success']:
             lows.add(got['plus'])
-    assert lows == ({plus} if safe else set(range(plus)))
+    assert lows == ({plus} if safe else set(range(max(0, plus - 5), plus + 1)))
     assert p.gold == 10**12 - n * rules.B['enhance'][plus]['gold'] * (1 + rules.B['protect'] * safe)
     assert abs(wins / n - rules.B['enhance'][plus]['rate']) < 0.01
 

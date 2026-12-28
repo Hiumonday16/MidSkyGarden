@@ -89,7 +89,7 @@ export function Enhance({ initial }: { initial?: number }) {
     if (r) { sfx('coin'); setFodder((f) => [...f, r.pot.id].slice(0, FORGE.maxFodder)); }
   });
 
-  const risk = rate >= 1 ? 'Chắc chắn lên cấp' : !pot.plus ? 'Trượt không rớt cấp' : guard ? `Trượt vẫn giữ +${pot.plus}` : pot.plus === 1 ? 'Trượt rớt về +0' : `Trượt rớt ngẫu nhiên: +0 đến +${pot.plus - 1}`;
+  const risk = rate >= 1 ? 'Chắc chắn lên cấp' : !pot.plus ? 'Trượt không rớt cấp' : guard ? `Trượt vẫn giữ +${pot.plus}` : `Trượt về ngẫu nhiên: +${G.dropFloor(pot.plus)} đến +${pot.plus}`;
   const next = way === 'forge' && !used.length ? { label: 'Chọn phôi tiếp', ok: true } : { label: max ? 'Đã tối đa' : `Đập tiếp lên +${pot.plus + 1}${gold ? ` · 🪙 ${fmt(gold)}` : ''}`, ok: able };
   return (
     <>
@@ -123,7 +123,7 @@ export function Enhance({ initial }: { initial?: number }) {
             </>}
             {way === 'gold' && <div className="stats"><span>Tỷ lệ <b>{pct(rate)}</b></span><span>Thu thêm <b>{pct(G.potBonus(pot))} → {pct(G.potBonus(pot) + PLUS_BONUS)}</b></span></div>}
             <Track plus={pot.plus} />
-            {fee > 0 && <button className="guard" role="switch" aria-checked={safe} disabled={busy} onClick={() => setSafe(!safe)}><span aria-hidden>🛡️</span><span className="grow">Bảo vệ chậu<small>Trượt không rớt cấp</small></span><b>🪙 {fmt(fee)}</b><i aria-hidden /></button>}
+            {fee > 0 && <button className="guard" role="switch" aria-checked={safe} disabled={busy} onClick={() => setSafe(!safe)}><span aria-hidden>🛡️</span><span className="grow">Bảo vệ chậu<small>Giữ nguyên cấp khi trượt</small></span><b>🪙 {fmt(fee)}</b><i aria-hidden /></button>}
             <small>{risk}</small>
             <button className={`primary strike ${way === 'forge' ? 'charge' : ''}`} data-guide="strike" disabled={busy || !able} onClick={strike}>
               {way === 'forge' && !used.length ? 'Chọn phôi để đập' : `Đập lên +${pot.plus + 1}`}{gold > 0 && ` · 🪙 ${fmt(gold)}`}{dust > 0 && ` · ✨ ${dust}`}

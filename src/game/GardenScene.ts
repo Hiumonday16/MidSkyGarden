@@ -63,6 +63,7 @@ export class GardenScene extends Phaser.Scene {
   private skies: Phaser.GameObjects.Image[] = [];
   private shop: { x: number; y: number; w: number; h: number; yard: number; half: number; items: Phaser.GameObjects.Container; key: string; look: string } | null = null;
   private bean: Yard | null = null;
+  private beanH = 60;
   private chest: Yard | null = null;
   private yardY = 0;
   /** Chỗ đặt đồ trang trí của mọi tầng đang dựng, và các chỗ cần dọn hôm nay. */
@@ -236,7 +237,7 @@ export class GardenScene extends Phaser.Scene {
       if (spot >= 0) return { spot };
       const mess = this.messes.find((v) => v.img.active && Math.hypot(x - v.x, y - v.y + 10) < 23);
       if (mess) return { mess: mess.spot };
-      if (this.bean && Math.abs(x - this.bean.x) < 40 && y > this.yardY - 130 && y < this.yardY + 24) return { yard: 'bean' };
+      if (this.bean && Math.abs(x - this.bean.x) < 40 && y > this.yardY - this.beanH - 44 && y < this.yardY + 24) return { yard: 'bean' };
       if (this.chest && Math.abs(x - this.chest.x) < 38 && y > this.yardY - 66 && y < this.yardY + 24) return { yard: 'chest' };
     }
     if (m && Math.abs(x - m.x) < m.w / 2 && y > m.y && y < m.y + m.h + 10) return 'shop';
@@ -466,10 +467,11 @@ export class GardenScene extends Phaser.Scene {
     if (bean.key !== bk) {
       bean.key = bk;
       this.wipe(bean.box);
-      const name = `bean-${step}`, img = this.art(0, 0, name, (artSize(name).w * 116) / 290).setOrigin(0.5, 1);
+      this.beanH = 58 + step * (innerWidth < 640 ? 13 : 20);
+      const name = `bean-${step}`, size = artSize(name), img = this.art(0, 0, name, (size.w * this.beanH) / size.h).setOrigin(0.5, 1);
       bean.box.add([this.add.ellipse(0, 0, 60, 11, 0x1f4d1c, 0.28), img]);
       if (!this.calm) this.tweens.add({ targets: img, angle: { from: -1.4, to: 1.4 }, duration: 2300, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
-      if (due) this.nudge(bean.box, 0, -img.displayHeight - 16, '🎁');
+      if (!store.visiting) this.beanTag(bean.box, -this.beanH - 20, due);
     }
     if (!this.chest) return;
     const quests = questsOf(s.daily.day), ready = !today.chest && quests.every((q) => s.daily.claimed.includes(q.id) || questDone(s, q) >= q.goal), ck = `${today.chest}|${ready}`;
@@ -481,6 +483,13 @@ export class GardenScene extends Phaser.Scene {
     if (ready) this.nudge(this.chest.box, 0, -box.displayHeight - 14, '!');
   }
   private wipe(box: Phaser.GameObjects.Container) { this.tweens.killTweensOf(box.list); box.removeAll(true); }
+  /** Nhãn trên cây đậu: chưa điểm danh thì nhún mời chạm. */
+  private beanTag(box: Phaser.GameObjects.Container, y: number, due: boolean) {
+    const t = this.text(0, y, due ? 'Điểm danh' : 'Cây đậu', 14, due ? '#fff' : '#3f5a2c'), w = t.width + 14;
+    const pill = this.add.graphics({ y }).fillStyle(due ? 0x2f8a55 : 0xfffaf4, due ? 1 : 0.9).fillRoundedRect(-w / 2, -14, w, 28, 14).lineStyle(2, 0xffffff).strokeRoundedRect(-w / 2, -14, w, 28, 14);
+    box.add([pill, t]);
+    if (due && !this.calm) this.tweens.add({ targets: [pill, t], y: y - 5, duration: 620, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
+  }
   /** Dấu nhắc nhún nhẹ trên một vật có thể chạm. */
   private nudge(box: Phaser.GameObjects.Container, x: number, y: number, face: string) {
     const dot = this.add.circle(x, y, 14, 0xffffff).setStrokeStyle(2.5, 0xf2b632), t = this.text(x, y, face, 15, '#b06a00', face === '!' ? FONT : EMOJI);

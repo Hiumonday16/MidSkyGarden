@@ -11,7 +11,7 @@ it('server dùng đúng bảng số trong config.ts', async () => {
     pots: C.POTS.map(({ id, rarity, power = null, group = null, knack = null, season = null }) => ({ id, rarity, power, group, knack, season })),
     rarities: C.RARITIES.map(({ bonus, fast, fit, dust, luck, recycle }) => ({ bonus, fast, fit, dust, luck, recycle })),
     tiers: C.TIERS.map(({ level, gold }) => ({ level, gold })),
-    slotsPerTier: C.SLOTS_PER_TIER, enhance: C.ENHANCE, protect: C.PROTECT, traits: Object.fromEntries(Object.entries(C.TRAITS).map(([k, { pct }]) => [k, { pct }])), traitFrom: C.TRAIT_FROM, traitCost: C.TRAIT_COST, plusBonus: C.PLUS_BONUS, wingsPct: C.WINGS_PCT, forge: C.FORGE, starterPots: C.STARTER_POTS,
+    slotsPerTier: C.SLOTS_PER_TIER, enhance: C.ENHANCE, protect: C.PROTECT, drop: C.DROP, traits: Object.fromEntries(Object.entries(C.TRAITS).map(([k, { pct }]) => [k, { pct }])), traitFrom: C.TRAIT_FROM, traitCost: C.TRAIT_COST, plusBonus: C.PLUS_BONUS, wingsPct: C.WINGS_PCT, forge: C.FORGE, starterPots: C.STARTER_POTS,
     fuseFee: C.FUSE_FEE, fuseUp: C.FUSE_UP, fuseSure: C.FUSE_SURE, fuseDustRefund: C.FUSE_DUST_REFUND,
     waterCut: C.WATER_CUT, commonPotPrice: C.COMMON_POT_PRICE, xpFactor: C.xpToNext(1),
     startGold: C.START_GOLD, startDust: C.START_DUST, startGems: C.START_GEMS, tierGems: C.TIER_GEMS, wheels: C.WHEELS, startSpares: C.START_SPARES,
