@@ -71,30 +71,21 @@ export function WishSheet() {
         </div>
         <small className="until">{until}</small>
       </div>
-      {aiming && gem && <div className="panel"><small>Đổi quà không mất số lượt đã tích và bảo hiểm.</small><div className="grid">{POTS.filter((p) => p.rarity === 3).map((p) => (
+      {aiming && gem && <div className="panel"><div className="grid">{POTS.filter((p) => p.rarity === 3).map((p) => (
         <button key={p.id} className="pot-card" aria-pressed={p.id === aim} disabled={busy} style={{ '--rarity': RARITIES[3].color } as React.CSSProperties} onClick={() => run(async () => { if (p.id === aim || await act({ type: 'aim', def: p.id })) setAiming(false); })}>
           <PotImg def={p.id} size={64} /><span className="pot-name">{p.name}</span><small>{s.discovered.includes(p.id) ? 'Đã có' : 'Chưa có'}</small></button>))}</div></div>}
       <div className="pity">
-        {gem ? <span>{full ? <>Lượt tới <b>chắc chắn nổ vàng</b></> : <>Còn tối đa <b>{left}</b> lượt là <b>chắc chắn nổ vàng</b></>} (Huyền Thoại trở lên)</span>
-          : <span>{full ? <>Lượt tới <b>chắc chắn</b> có</> : <>Còn tối đa <b>{left}</b> lượt là chắc chắn có</>} {RARITIES[w.pity.rarity].name} trở lên</span>}
+        <span>{full ? <b>Lượt tới</b> : <>Tối đa <b>{left}</b> lượt</>} {gem ? 'nổ vàng' : `có ${RARITIES[w.pity.rarity].name}`}{gem && <> · <b>{s.extra.wish.sure ? '100%' : '50%'}</b> ra {hero.name}</>}</span>
         <span className="meter"><i style={{ width: `${(s.extra.wish[wheel] / w.pity.after) * 100}%` }} /></span>
-        {gem && <span className="aim-steps"><i className={s.extra.wish.sure ? 'off' : 'on'}>Nổ vàng: 50% ra {hero.name}</i><span aria-hidden>lệch →</span><i className={s.extra.wish.sure ? 'on' : 'off'}>Lần sau: 100%</i></span>}
-        {gem && s.extra.wish.sure && <span>Lần trước đã lệch, nên lần nổ vàng tới chắc chắn ra <b>{hero.name}</b>.</span>}
       </div>
       <div className="row"><button className="grow" onClick={() => setInfo(true)}>ℹ️ Chi tiết và tỷ lệ</button></div>
       <Foot>
         <div className="pulls">
           {[1, 10].map((n) => <button key={n} className={n === 10 ? 'primary charge' : ''} disabled={!useTicket(s, wheel, n) && !canPay(s, wheel, n)} onClick={() => bus.emit('wish', { wheel, n, ticket: useTicket(s, wheel, n) })}><b>Ước {n} lần</b><Price s={s} wheel={wheel} n={n} /></button>)}
         </div>
-        {tickets > 0 && <small>Bạn còn {tickets} vé. Có đủ vé thì dùng vé trước.</small>}
+        {tickets > 0 && <small>Còn {tickets} vé</small>}
       </Foot>
-      {!canPay(s, wheel, 1) && !tickets && <p className="center-text">Bạn chưa đủ {money} cho một lần ước.</p>}
-      <p className="center-text">Ước 10 lần chỉ tính tiền 9 lần và chắc chắn có ít nhất một chậu {RARITIES[w.sure].name} trở lên.</p>
-      <h3>Tỷ lệ mỗi lần ước</h3>
-      <ul className="chances">{w.odds.map((odd, i) => odd > 0 && (
-        <li key={i}><i className={`dot r${i}`} />{RARITIES[i].name}{picked.map(potDef).filter((p) => p.rarity === i).map((p) => <small key={p.id}>riêng {p.name} {percent(each(p.id))}</small>)}<b>{percent(odd)}</b></li>
-      ))}</ul>
-      <small>Khi trúng độ hiếm của chậu nổi bật hoặc quà đã chọn thì có {FEATURED.share * 100}% ra đúng chậu đó, phần còn lại chia đều cho mọi mẫu cùng độ hiếm. {wheel === 'gem' && 'Kim Cương nhận từ hành trình, điểm danh, nhiệm vụ, hứng sao, đơn đặc biệt, thành tích và mở tầng mới.'}</small>
+      {!canPay(s, wheel, 1) && !tickets && <p className="center-text">Chưa đủ {money}</p>}
     </div>
   );
 }
@@ -113,7 +104,7 @@ function BannerInfo({ wheel, stars, each, until, back }: { wheel: WheelId; stars
         <li>{wheel === 'gem' ? 'Chậu Huyền Thoại do bạn chọn, chậu Cực Hiếm nổi bật' : 'Hai chậu nổi bật'} đổi mỗi thứ Hai. {until}.</li>
         <li>Ước 1 lần {coin} {fmt(w.cost)}, ước 10 lần {coin} {fmt(w.ten)} và chắc chắn có một chậu {RARITIES[w.sure].name} trở lên.</li>
         <li>Tối đa {w.pity.after} lượt là chắc chắn có một chậu {RARITIES[w.pity.rarity].name} trở lên.</li>
-        <li>Trúng độ hiếm của chậu nổi bật thì {FEATURED.share * 100}% ra đúng chậu đó.{wheel === 'gem' && ' Lệch khỏi quà đã chọn thì lần Huyền Thoại sau chắc chắn đúng.'}</li>
+        <li>Trúng độ hiếm của chậu nổi bật thì {FEATURED.share * 100}% ra đúng chậu đó.{wheel === 'gem' && ' Lệch thì lần sau chắc chắn đúng.'}</li>
       </ul>
       {([4, 3, 2, 1, 0] as Rarity[]).filter((r) => w.odds[r] > 0).map((r) => (
         <section key={r} className="tierinfo">

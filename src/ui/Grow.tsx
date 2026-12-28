@@ -127,8 +127,8 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
                   <Art name={`item-${k}`} size={40} /><span className="grow"><b>{ITEMS[k].name} ×{bag[k]}</b><small>{ITEMS[k].text}</small></span></button>
               ))}</div>
               <small>Hôm nay đã dùng {today.boosts}/{BOOSTS.perDay} món.</small>
-            </> : <small>Phân hữu cơ có từ nhiệm vụ hoặc ủ nông sản thừa trong Kho. Nước phù sa có từ đơn hàng và cây đậu.</small>}
-            <div className="row"><Art name="item-shovel" size={36} /><small className="grow">{sure ? 'Cây đã lớn quá nửa, đào đi sẽ mất cây.' : 'Đào bỏ cây để trồng loại khác. Mất hạt, ô nghỉ 1 phút.'}</small>
+            </> : <small>Kiếm thêm từ nhiệm vụ, đơn hàng và cây đậu.</small>}
+            <div className="row"><Art name="item-shovel" size={36} /><small className="grow">{sure ? 'Cây lớn quá nửa, đào sẽ mất cây.' : 'Đào bỏ: mất hạt, ô nghỉ 1 phút'}</small>
               <button className={sure ? 'danger' : ''} disabled={busy} onClick={() => (grown > 0.5 && !sure ? setSure(true) : run(async () => { if (await act({ type: 'dig', slot: ix })) { sfx('plant'); close(); } }))}>{sure ? 'Vẫn đào' : 'Đào cây'}</button></div>
             <Foot><button className="water" disabled={plant.watered} onClick={() => { bus.emit('water', ix); close(); }}>{plant.watered ? '💧 Đã tưới' : '💧 Tưới nước, giảm 10% thời gian còn lại'}</button></Foot>
           </>}
@@ -171,7 +171,7 @@ export function AidSheet({ ix, close }: { ix: number; close: () => void }) {
           <button className="water" disabled={busy || plant.watered || here >= AID.perGarden || all >= AID.perDay} onClick={() => help('water')}>{plant.watered ? '💧 Cây đã được tưới' : `💧 Tưới giúp, +${AID.waterXp} XP`}</button>
           <button className="primary" disabled={busy || !mine.extra.bag.compost || here >= AID.perGarden || all >= AID.perDay} onClick={() => help('feed')}>🌱 Bón phân giúp, +{AID.feedXp} XP</button>
         </Foot>}
-        <small>Bón phân giảm {AID.feed}% giờ của cây và tốn 1 Phân hữu cơ của bạn (đang có {mine.extra.bag.compost}). Hôm nay đã giúp vườn này {here}/{AID.perGarden} lần, tất cả {all}/{AID.perDay} lần.</small>
+        <small>Bón phân tốn 1 Phân hữu cơ (có {mine.extra.bag.compost}) · hôm nay đã giúp {here}/{AID.perGarden}, tất cả {all}/{AID.perDay}</small>
       </>}
     </>
   );

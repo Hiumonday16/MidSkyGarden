@@ -24,7 +24,7 @@ export function StarSheet({ close, start }: { close: () => void; start: () => vo
   const s = useGame(), left = PLAY.perDay - s.extra.today.plays;
   return (
     <>
-      <p>Trong {PLAY.seconds} giây, kéo chậu sang trái phải để hứng sao. Sao nhỏ 1 điểm, sao lớn 3 điểm, mây giông trừ 3 điểm.</p>
+      <p>Kéo chậu hứng sao trong {PLAY.seconds} giây. Sao nhỏ +1, sao lớn +3, mây giông −3.</p>
       <ul className="list">
         {[...PLAY.medals].reverse().map((m, i) => {
           const xp = Math.floor((G.xpNeed(s) * m.xpPct) / 100);
@@ -32,7 +32,7 @@ export function StarSheet({ close, start }: { close: () => void; start: () => vo
         })}
       </ul>
       <button className="primary" onClick={() => { close(); start(); }}>{left > 0 ? `Chơi, còn ${left} lượt có thưởng` : 'Chơi cho vui'}</button>
-      {left <= 0 && <small>Hôm nay bạn đã nhận đủ {PLAY.perDay} lượt thưởng. Chơi thêm không có quà.</small>}
+      {left <= 0 && <small>Hết lượt có thưởng hôm nay.</small>}
     </>
   );
 }

@@ -6,7 +6,7 @@ import { ONLINE, bus, store, useGame } from '../store';
 import { BagSheet, SettingsSheet, ShopSheet, TierSheet, type ShopTab } from './sheets';
 import { SignIn } from './Account';
 import { AidSheet, CropsSheet, SlotSheet, tierOf, whyText } from './Grow';
-import { SpotSheet } from './Decor';
+import { GreenBar, SpotSheet } from './Decor';
 import { Feat } from './Enhance';
 import { Guide, guiding } from './Guide';
 import { HELP_TEXT, SheetFrame } from './frame';
@@ -181,6 +181,7 @@ function Garden() {
       </div>}
       {!sheet && !decorating && !guiding() && <Quests now={now} open={setSheet} quiet={login || !!sky || !!soon || helped.length > 0} />}
       {!sheet && !decorating && <div className="notes">
+        {s.stats.harvests > 0 && !guiding() && <GreenBar open={() => go({ kind: 'shop', tab: 'decor' })} />}
         {login && <button className="login" onClick={() => go({ kind: 'signin' })}><b>Đăng nhập</b> Giữ vườn khi đổi máy</button>}
         {(sky || soon) && <button className={`weather ${(sky ?? soon)!.kind}`} onClick={() => go({ kind: 'today' })}>{WEATHER_INFO[(sky ?? soon)!.kind].icon} {sky ? `${WEATHER_INFO[sky.kind].name}, còn ${duration(sky.to - now)}` : `${WEATHER_INFO[soon!.kind].name} sau ${duration(soon!.from - now)}`}</button>}
         {helped.slice(0, 1).map(([name, x]) => (
@@ -188,7 +189,7 @@ function Garden() {
             <button disabled={busy} onClick={() => run(async () => { if (await social({ type: 'aidSeen' })) toast('Đã gửi lời cảm ơn', 'good'); })}>Cảm ơn</button>
             <button disabled={busy} onClick={() => run(async () => { await social({ type: 'aidSeen' }); await visit({ name }, close); })}>Ghé lại</button></div>))}
       </div>}
-      {decorating && !sheet && <div className="notes"><div className="helped"><span>Chạm chỗ trống để đặt đồ, kéo một món để dời chỗ</span><button className="primary" onClick={() => decorate(false)}>Xong</button></div></div>}
+      {decorating && !sheet && <div className="notes"><GreenBar open={() => go({ kind: 'shop', tab: 'decor' })} /><div className="helped"><span>Chạm chỗ trống để đặt đồ, kéo một món để dời chỗ</span><button className="primary" onClick={() => decorate(false)}>Xong</button></div></div>}
       <FastTag />
 
       {!sheet && !decorating && (

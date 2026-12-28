@@ -68,17 +68,17 @@ function Fuse() {
                   {pv.same.length > 0 && <><b>{pct(1 - pv.upRate)} cùng bậc:</b> {pv.same.map((d) => <PotImg key={d} def={d} size={34} />)}</>}
                 </div>
                 {(fresh(pv.up) || fresh(pv.same)) && <small>Còn mẫu chưa khám phá nên {pv.same.length && !(fresh(pv.up) && fresh(pv.same)) ? (fresh(pv.up) ? 'khi lên bậc ' : 'khi ra cùng bậc ') : ''}chắc chắn nhận mẫu mới.</small>}
-                {(a!.plus > 0 || b!.plus > 0) && <small>Chậu mới bắt đầu ở +0. Bạn được hoàn {pv.refund} Bụi Mây.</small>}
+                {(a!.plus > 0 || b!.plus > 0) && <small>Chậu mới +0, hoàn {pv.refund} Bụi Mây</small>}
                 <button className="primary" disabled={busy || s.gold < pv.fee} onClick={() => { sfx('charge'); suspense(async () => {
                   const r = await act({ type: 'fuse', a: a!.id, b: b!.id });
                   if (r) { setIds([]); setWon(r); sfx(r.upgraded ? 'win' : 'harvest'); }
                 }); }}>{busy ? 'Đang ghép…' : s.gold < pv.fee ? `Cần 🪙 ${fmt(pv.fee)}` : `Ghép chậu · 🪙 ${fmt(pv.fee)}`}</button>
               </>
-            ) : <p>Ghép hai chậu cùng độ hiếm để khám phá chậu mới. Trượt thì nhận lại một chậu cùng bậc.</p>}
+            ) : <p>Chọn hai chậu cùng độ hiếm.</p>}
             {!pv?.ok && <table className="rates"><thead><tr><th>Lên bậc</th><th>Cùng mẫu</th><th>Khác mẫu</th></tr></thead><tbody>
               {FUSE_UP.twin.map((r, i) => <tr key={i}><td>{RARITIES[i + 1].name}</td><td>{pct(r)}</td><td>{pct(FUSE_UP.mixed[i])}</td></tr>)}
             </tbody></table>}
-            {(!a || potDef(a.def).rarity === 3) && <small>Ghép Huyền Thoại: còn tối đa {FUSE_SURE - s.extra.fuseMiss} lần là chắc chắn ra Thần Thoại.</small>}
+            {(!a || potDef(a.def).rarity === 3) && <small>Tối đa {FUSE_SURE - s.extra.fuseMiss} lần ghép Huyền Thoại ra Thần Thoại</small>}
           </>
         )}
       </div>
@@ -91,8 +91,8 @@ function Fuse() {
               disabled={busy || !left.length || ids.length === 2 || (!!a && potDef(a.def).rarity !== potDef(pots[0].def).rarity)} />;
           })}
         </div>
-      ) : <p>Chưa có chậu rảnh. Chậu đang đặt trong vườn hoặc đã khóa không ghép được.</p>}
-      {free.length > 1 && !free.some(twin) && <p className="muted">Mẹo: hai chậu trùng mẫu thì tỷ lệ lên bậc cao hơn nhiều.</p>}
+      ) : <p>Chưa có chậu rảnh.</p>}
+      {free.length > 1 && !free.some(twin) && <p className="muted">Hai chậu trùng mẫu dễ lên bậc hơn.</p>}
     </>
   );
 }
@@ -114,7 +114,7 @@ function Swap() {
         </div>
         {got
           ? <div role="status"><b>{potDef(got.pot.def).name}</b> <RarityTag def={got.pot.def} />{got.isNew && <div>Mẫu mới cho bộ sưu tập.</div>}</div>
-          : <p>Bỏ một chậu +0 vào hộp, nhận một chậu khác mẫu cùng độ hiếm mà người khác để lại.</p>}
+          : <p>Đổi một chậu +0 lấy chậu khác cùng độ hiếm.</p>}
         <button className="primary" disabled={busy || !pot || !left} onClick={() => { sfx('charge'); suspense(async () => {
           const r = await social({ type: 'swap', pot: pot!.id });
           if (r) { setGot(r); setId(undefined); sfx('win'); }
@@ -137,7 +137,7 @@ function Album() {
   if (open) return <PotDetail id={open} back={() => setOpen(null)} />;
   return (
     <>
-      <p>Đã tìm thấy {s.discovered.length} trên {POTS.length} mẫu chậu. Bấm vào một mẫu để xem kỹ.</p>
+      <p>Đã có {s.discovered.length}/{POTS.length} mẫu</p>
       {RARITIES.map((r, rarity) => {
         const all = POTS.filter((p) => p.rarity === rarity);
         return (

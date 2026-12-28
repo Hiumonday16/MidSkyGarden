@@ -20,7 +20,7 @@ export function OrdersSheet() {
       <div className="panel">
         <div className="row"><b className="grow">{cur.name}</b><span>Giá trị vườn <b>{fmt(value)}</b></span></div>
         {next && <div className="meter"><i style={{ width: `${((value - cur.value) / (next.value - cur.value)) * 100}%` }} /></div>}
-        <small>Khách trả cao hơn giá gốc {cur.pct}%.{next ? ` Đạt ${fmt(next.value)} thì trả cao hơn ${next.pct}% và đặt đơn lớn hơn.` : ''}</small>
+        <small>Khách trả cao hơn giá gốc {cur.pct}%.{next ? ` Vườn đạt ${fmt(next.value)}: ${next.pct}%.` : ''}</small>
       </div>
 
       <ul className="list">
@@ -56,7 +56,7 @@ export function OrdersSheet() {
         })}
       </ul>
 
-      <small>{s.orders.some((o) => o.place === G.SPECIAL) ? '' : `Đơn đặc biệt kế tiếp tới sau ${duration(Math.max(0, G.specialDue(s) - now))}, vườn càng xanh mát thì càng tới sớm. `}Cứ giao {ORDERS.siltEvery} đơn thì được một Nước phù sa.</small>
+      <small>{s.orders.some((o) => o.place === G.SPECIAL) ? '' : `Đơn đặc biệt sau ${duration(Math.max(0, G.specialDue(s) - now))} · `}{ORDERS.siltEvery} đơn tặng 1 Nước phù sa</small>
     </>
   );
 }

@@ -87,7 +87,7 @@ function Market() {
     <>
       {!data ? <Wait error={error} retry={load} /> : (
         <>
-          <p>Hàng của mọi người. Bạn bày bán ở quầy trong Tiệm Mây của mình.</p>
+          <p>Muốn bán thì mở Tiệm Mây.</p>
           <select aria-label="Lọc theo cây" value={crop} onChange={(e) => setCrop(e.target.value)}>
             <option value="">Mọi loại, mới bày trước</option>
             {known.map((c) => <option key={c.id} value={c.id}>{c.name}, rẻ nhất trước</option>)}
@@ -150,7 +150,7 @@ export function Counter({ mine, go, busy }: { mine: Listing[]; go: (job: () => P
           <button disabled={busy} onClick={() => go(() => social({ type: 'list', crop: c.id, amount: n, price: p }))}>
             Bày bán, thu về 🪙 {fmt(Math.floor((n * p * MARKET.keep) / 100))}
           </button>
-          <small>Phí quầy 5%. Bày cho khách mây ở Tiệm thì được khoảng 🪙 {fmt(n * c.price)}.</small>
+          <small>Phí 5% · bán ở Tiệm được khoảng 🪙 {fmt(n * c.price)}</small>
         </>
       ) : !c && <small>Kho chưa có nông sản để bày.</small>}
     </div>
@@ -190,7 +190,7 @@ function FriendList({ close, show }: { close: () => void; show: (name: string) =
         ))}
       </ul>
       <h3>Bạn bè ({data.friends.length})</h3>
-      {!data.friends.length && <p className="muted">Bạn của bạn cần đăng nhập và đặt tên. Nhập đúng tên đó để gửi lời mời.</p>}
+      {!data.friends.length && <p className="muted">Nhập đúng tên trong game của bạn bè.</p>}
       <ul className="list">
         {data.friends.map((n) => (
           <li key={n.name} className="row wrap-end">{who(n)}

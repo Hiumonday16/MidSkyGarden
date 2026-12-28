@@ -69,7 +69,7 @@ function Brew() {
   const [pick, setPick] = useState(''), [amount, setAmount] = useState(0);
   const need = G.compostNeed(s), least = (c: string) => Math.ceil(need / cropDef(c).price), list = CROPS.filter((c) => (s.produce[c.id] ?? 0) >= least(c.id));
   const c = list.find((x) => x.id === pick) ?? list[0];
-  if (!c) return <small>Có dư nông sản đáng giá từ {fmt(need)} Gold thì ủ được một Phân hữu cơ.</small>;
+  if (!c) return <small>Cần nông sản dư trị giá {fmt(need)} Gold.</small>;
   const n = Math.min(s.produce[c.id], Math.max(least(c.id), amount)), made = Math.floor((n * c.price) / need);
   return (
     <div className="panel">
@@ -101,7 +101,7 @@ export function ShopSheet({ close, decorate, initial = 'pots' }: { close: () => 
   if (tab === 'gems') return (
     <>
       {tabs}
-      <div className="row"><p className="grow">Chọn đúng mẫu chậu bạn thích.</p><b>💎 {fmt(s.gems)}</b></div>
+      <div className="row"><p className="grow">Chọn mẫu bạn thích</p><b>💎 {fmt(s.gems)}</b></div>
       {GEM_POT.map((price, r) => ({ price, r })).reverse().map(({ price, r }) => (
         <div key={r} className="shelfline">
           <h3>{RARITIES[r].name}</h3>
@@ -117,7 +117,6 @@ export function ShopSheet({ close, decorate, initial = 'pots' }: { close: () => 
           </div>
         </div>
       ))}
-      <small>Chậu Thần Thoại chỉ có từ ước nguyện, ghép chậu và thành tích. Muốn mở sớm một loại cây thì chạm vào ô trống rồi chọn cây có nút 💎.</small>
     </>
   );
   const midnight = (G.dayOf(now) + 1) * 86_400_000 - DAY_OFFSET_HOURS * 3_600_000;
@@ -138,7 +137,7 @@ export function ShopSheet({ close, decorate, initial = 'pots' }: { close: () => 
         })}
       </div>
       <h3>Chậu Thường</h3>
-      <p>Mỗi chậu Thường giá {fmt(COMMON_POT_PRICE)} Gold. Hai chậu cùng mẫu ghép chắc chắn lên bậc Hiếm.</p>
+      <p>Mỗi chậu Thường giá {fmt(COMMON_POT_PRICE)} Gold. Ghép hai chậu cùng mẫu ra bậc Hiếm.</p>
       <ul className="list">
         {POTS.filter((p) => p.rarity === 0).map((p) => (
           <li key={p.id} className="row">
@@ -205,7 +204,7 @@ export function SettingsSheet({ close }: { close: () => void }) {
         {([['auto', 'Tự động'], ['real', 'Giờ thật'], ['0', 'Bình minh'], ['1', 'Ban ngày'], ['2', 'Hoàng hôn'], ['3', 'Ban đêm']] as [SkyMode, string][]).map(([k, name]) => (
           <button key={k} aria-pressed={prefs.sky === k} onClick={() => { setPrefs({ sky: k }); bus.emit('scene', undefined); redraw((x) => x + 1); }}>{name}</button>))}
       </div>
-      <small>Tự động thì một ngày trong game dài 12 phút. Cách hiện trời chỉ để ngắm, đặc tính ngày đêm của chậu vẫn theo ngày trong game.</small>
+      <small>Chỉ đổi cảnh, không ảnh hưởng đặc tính ngày đêm.</small>
       <div className="row">
         <button className="grow" role="switch" aria-checked={prefs.lite} onClick={() => { setPrefs({ lite: !prefs.lite }); bus.emit('scene', undefined); redraw((x) => x + 1); }}>🍃 Giảm hiệu ứng cho máy yếu: {prefs.lite ? 'bật' : 'tắt'}</button>
         <button className="grow" onClick={() => { close(); bus.emit('guide', undefined); }}>🧭 Xem lại hướng dẫn</button>

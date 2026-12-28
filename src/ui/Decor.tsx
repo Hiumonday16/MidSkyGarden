@@ -12,14 +12,20 @@ import { toast } from './toast';
 
 export function GreenPanel() {
   const s = useGame(), g = G.greenOf(s), cur = GREEN.levels[g.level], next = GREEN.levels[g.level + 1];
-  const parts: [string, number, number, string][] = [['Trang trí', g.decor, GREEN.decor, 'Đặt đồ và cây cảnh'], ['Sạch sẽ', g.clean, GREEN.clean, 'Quét chỗ bẩn mỗi ngày'], ['Tươi tốt', g.lush, GREEN.kinds + GREEN.watered, 'Trồng nhiều loại, tưới đủ']];
+  const parts: [string, number, number, string][] = [['Trang trí', g.decor, GREEN.decor, 'Đặt đồ'], ['Sạch sẽ', g.clean, GREEN.clean, 'Quét chỗ bẩn'], ['Tươi tốt', g.lush, GREEN.kinds + GREEN.watered, 'Trồng và tưới']];
   return (
     <div className="panel green">
       <div className="row"><b className="grow">🍃 Xanh mát: {cur.name}</b><b>{g.total}/100</b></div>
       <div className="parts">{parts.map(([name, have, max, how]) => <div key={name}><small><b>{name}</b> {have}/{max}</small><div className="meter"><i style={{ width: `${(have / max) * 100}%` }} /></div><small>{how}</small></div>)}</div>
-      <small>{cur.fast ? `Cây chín nhanh hơn ${cur.fast}%, khách tới đông hơn ${cur.guests}%, đơn đặc biệt cách nhau ${cur.hours} giờ. ` : ''}{next ? `Đạt ${next.at} điểm: cây chín nhanh hơn ${next.fast}%, khách đông hơn ${next.guests}%, đơn đặc biệt sau ${next.hours} giờ.` : 'Vườn đã ở mức cao nhất.'}</small>
+      <small>{cur.fast ? `Cây chín nhanh ${cur.fast}% · khách đông ${cur.guests}%` : 'Trang trí để cây chín nhanh hơn'}{next && ` · ${next.at} điểm: ${next.name}`}</small>
     </div>
   );
+}
+
+/** Thanh điểm trang trí hiện ngay ngoài vườn. */
+export function GreenBar({ open }: { open: () => void }) {
+  const g = G.greenOf(useGame());
+  return <button className="greenbar" aria-label={`Trang trí ${g.total} trên 100 điểm, mở phần trang trí`} onClick={open}><span aria-hidden>🍃</span>{GREEN.levels[g.level].name}<span className="meter"><i style={{ width: `${g.total}%` }} /></span>{g.total}/100</button>;
 }
 
 export function DecorShop({ close, decorate }: { close: () => void; decorate: () => void }) {
@@ -33,7 +39,7 @@ export function DecorShop({ close, decorate }: { close: () => void; decorate: ()
         const list = GROUND.filter((x) => x.set === set), have = list.filter((x) => Object.values(placed).includes(x.id)).length;
         return (
           <section key={set} className="shelfline">
-            <div className="row"><h3 className="grow">Bộ {SETS[set]}</h3><small>{have}/{list.length} món đang bày{have === list.length ? `, đã cộng ${GREEN.set} điểm` : `, đủ bộ thêm ${GREEN.set} điểm`}</small></div>
+            <div className="row"><h3 className="grow">Bộ {SETS[set]}</h3><small>{have}/{list.length} · đủ bộ +{GREEN.set} điểm</small></div>
             <div className="goods">{list.map((x) => {
               const own = s.extra.ground.owned[x.id] ?? 0, left = G.groundLeft(s, x.id), open = s.tiers >= x.tier;
               return (
@@ -96,12 +102,11 @@ export function StyleRow({ slot, plain, preview }: { slot: string; plain: string
 export function StyleShop() {
   return (
     <>
-      <p>Chỉ để đẹp, không tăng sức mạnh. Khách ghé thăm cũng thấy.</p>
+      <p>Chỉ để đẹp.</p>
       <h3>Nền trời</h3>
       <StyleRow slot="scene" plain="Trời mây" preview={(id) => <span className="scene" style={{ backgroundImage: `url(${sceneUrl(id ? `bg-${id}` : 'bg-1')})` }} />} />
       <h3>Mặt tiệm</h3>
       <StyleRow slot="front" plain="Mái che" preview={(id) => (id ? <Art name={`front-${id}`} size={104} /> : <span className="big" aria-hidden>🏮</span>)} />
-      <small>Màu mái che và tên tiệm đổi ở Tiệm Mây, phần Bảng hiệu. Trang phục người làm vườn ở bảng Người làm vườn.</small>
     </>
   );
 }

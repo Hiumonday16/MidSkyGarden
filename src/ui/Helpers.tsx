@@ -140,9 +140,9 @@ export function HelperSheet({ tier, go }: { tier: number; go: (tier: number) => 
             <div className="faces">{list.map((c) => <button key={c.id} aria-label={c.name} aria-pressed={c.id === pick} onClick={() => { setCrop(c.id); setBag(null); }}><CropImg crop={c.id} /></button>)}</div>
             <label className="slide"><span>Túi hạt: {fmt(seeds)} hạt {cropDef(pick).name}</span><b>🪙 {fmt(seeds * cropDef(pick).seed)}</b>
               <input type="range" min={0} max={need} value={seeds} onChange={(e) => setBag(+e.target.value)} /></label>
-            <small>{h.name} chỉ dùng hạt trong túi, không lấy thêm Gold của bạn. Hạt thừa được trả lại tiền khi hết ca.</small>
+            <small>Hạt thừa được trả lại tiền.</small>
           </>}
-          {!h.plant && h.pick && <small>{h.name} không trồng lại, chậu đã hái sẽ để trống tới khi bạn về.</small>}
+          {!h.plant && h.pick && <small>Hái xong để trống chậu.</small>}
           <Foot><button className="primary" disabled={busy || !placed || working >= room || s.gold < cost} onClick={() => run(async () => {
             if (await act({ type: 'hire', who: h.id, tier, crop: h.plant && seeds > 0 ? pick : null, seeds: h.plant ? seeds : 0 })) { sfx('plant'); toast(`${h.name} bắt đầu làm ở tầng ${tier + 1}`, 'good'); setWho(null); }
           })}>{working >= room ? 'Đã đủ người làm' : `Giao ca ${hours(h.hours)}`}{cost ? ` · 🪙 ${fmt(cost)}` : ''}</button></Foot>
@@ -152,7 +152,7 @@ export function HelperSheet({ tier, go }: { tier: number; go: (tier: number) => 
       {h && <Friend id={h.id} />}
       </section>
       </div>
-      <small>Người làm đi một vòng mỗi {duration(HELP.round * 60_000)}. Cây họ hái cho {HELP.xpPct}% XP, không ra Bụi Mây hay đột biến và không tính vào nhiệm vụ.</small>
+      <small>Cây họ hái cho {HELP.xpPct}% XP, không có Bụi Mây, đột biến và không tính nhiệm vụ.</small>
     </>
   );
 }

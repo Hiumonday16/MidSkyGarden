@@ -64,7 +64,7 @@ export function TodaySheet({ openProfile, openCode }: { openProfile: () => void;
           </div>
         ))}
       </div>
-      <small>Mỗi ngày cây đậu cạnh Tiệm Mây lớn một nấc. Nghỉ vài hôm thì cây chỉ ngủ, không héo.</small>
+      <small>Mỗi ngày cây lớn một nấc, nghỉ không mất.</small>
       {!done && <Foot><button className="primary" disabled={busy} onClick={() => run(checkIn)}>Điểm danh hôm nay</button></Foot>}
 
       <div className="cols"><section>
@@ -89,7 +89,7 @@ export function TodaySheet({ openProfile, openCode }: { openProfile: () => void;
         <span className="grow"><b>Rương ngày</b><small>Xong cả ba nhiệm vụ: {prizeText({ ...DAY_CHEST, gold: DAY_CHEST.gold * s.tiers })}</small></span>
         <button className={chestReady(s) ? 'primary' : ''} disabled={busy || !chestReady(s)} onClick={() => run(openChest)}>{s.extra.today.chest ? 'Đã mở' : 'Mở'}</button>
       </div>
-      <small>Điểm danh, nhiệm vụ và quầy chậu đổi mới sau {duration(midnight - now)}.</small>
+      <small>Ngày mới sau {duration(midnight - now)}</small>
 
       <h3>Nhiệm vụ tuần</h3>
       <ul className="list">{WEEK_TASKS.map(([id, goal], i) => { const have = Math.min(goal, s.extra.week.done ? goal : G.weekDone(s, i)); return (
@@ -102,7 +102,7 @@ export function TodaySheet({ openProfile, openCode }: { openProfile: () => void;
       </section><section>
       <h3>Trời hôm nay</h3>
       <div className="panel">
-        <div className="row"><span className="big" aria-hidden>{SEASONS[season].icon}</span><span className="grow"><b>Mùa {SEASONS[season].name}</b><small>Cây đúng vụ bán đắt hơn {SEASON_PCT}%. Mùa mới sau {duration(monday - now)}.</small></span></div>
+        <div className="row"><span className="big" aria-hidden>{SEASONS[season].icon}</span><span className="grow"><b>Mùa {SEASONS[season].name}</b><small>Bán đắt hơn {SEASON_PCT}% · đổi sau {duration(monday - now)}</small></span></div>
         <div className="row"><span className="big" aria-hidden>{WEATHER_INFO[(sky ?? ahead).kind].icon}</span><span className="grow"><b>{sky ? `Đang ${WEATHER_INFO[sky.kind].name.toLowerCase()}, còn ${duration(sky.to - now)}` : `${WEATHER_INFO[ahead.kind].name} sau ${duration(ahead.from - now)}`}</b><small>{WEATHER_INFO[(sky ?? ahead).kind].text}</small></span></div>
       </div>
       <GreenPanel />

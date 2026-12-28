@@ -89,7 +89,7 @@ export function GoodsPicker() {
       {items.length > 0 && <>
         <label className="row"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /><span className="grow">Chừa lại hàng cho đơn đang mở (📜)</span></label>
         <button className="primary" disabled={busy || !all} onClick={() => run(async () => { const r = await act({ type: 'stockAll', keep }); if (r) done(r.stocked); })}>{all ? `Bày hết ${fmt(all)} món` : 'Hàng đang để dành cho đơn'}</button>
-        {items.some((x) => x.item.includes('.')) && <small>Bản đột biến không nằm trong nút bày hết. Chạm vào để bán, hoặc trưng trên kệ hoa cho tiệm đẹp hơn.</small>}
+        {items.some((x) => x.item.includes('.')) && <small>Bản đột biến: chạm để bán, hoặc trưng trên kệ.</small>}
       </>}
     </>
   );
@@ -105,7 +105,7 @@ function Goods() {
     <>
       <div className="panel">
         <button className="primary till" disabled={busy || !g.till} onClick={() => run(collectTill)}>{g.till ? `Thu 🪙 ${fmt(g.till)} từ ${fmt(g.waiting)} khách` : 'Chưa có tiền để thu'}</button>
-        <small>{g.goods.length ? `Khách kế tiếp sau ${duration(g.next - now)}, mỗi khách mua tối đa ${take} món. Bán hết sau khoảng ${duration(g.next - now + (visits - 1) * SHOP.every * 1000)}.` : 'Quầy đang trống. Bày hàng lên thì cứ mỗi phút có một khách ghé mua, cả lúc bạn không mở game.'}
+        <small>{g.goods.length ? `Khách sau ${duration(g.next - now)}, mua tối đa ${take} món · hết hàng sau ${duration(g.next - now + (visits - 1) * SHOP.every * 1000)}` : 'Quầy trống. Mỗi phút có một khách, cả lúc bạn vắng.'}
           {more > 0 && ` Tiệm đẹp nên khách trả thêm ${more}%.`}</small>
       </div>
       <h3>Trên quầy</h3>
@@ -133,7 +133,7 @@ function Showroom() {
       <div className="panel">
         <div className="row"><b className="grow">Độ đẹp {fmt(look)}</b><span>Khách trả thêm <b>{G.charm(s)}%</b></span></div>
         <div className="meter"><i style={{ width: `${(G.charm(s) / SHOP.charm) * 100}%` }} /></div>
-        <small>Trưng chậu hiếm, chậu cấp cao và nông sản đột biến để tiệm đẹp hơn. Khách trả thêm nhiều nhất gần {SHOP.charm}%.</small>
+        <small>Trưng đồ hiếm, khách trả thêm tới {SHOP.charm}%.</small>
       </div>
 
       <h3>Bệ trưng bày</h3>
@@ -149,8 +149,8 @@ function Showroom() {
         <div className="panel">
           {stands[spot.ix] !== null && <button disabled={busy} onClick={() => put(() => act({ type: 'stand', ix: spot.ix, pot: null }))}>Cất chậu này về kho</button>}
           {free.length ? <div className="grid">{free.slice(0, 40).map((p) => <PotCard key={p.id} pot={p} note={`Đẹp ${G.potBeauty(p)}`} disabled={busy} onClick={() => put(() => act({ type: 'stand', ix: spot.ix, pot: p.id }))} />)}</div>
-            : <p>Không có chậu rảnh. Chậu đang ở trong vườn cần cất về kho trước.</p>}
-          <small>Chậu trưng bày không trồng cây được, và cũng hiện ở trang cá nhân.</small>
+            : <p>Không có chậu rảnh.</p>}
+          <small>Chậu trưng bày không trồng cây được.</small>
         </div>
       )}
 
@@ -167,7 +167,7 @@ function Showroom() {
           {items.length ? <div className="grid">{items.map((i) => (
             <button key={i} className="pot-card" disabled={busy} onClick={() => put(() => act({ type: 'shelf', ix: spot.ix, item: i }))}><CropImg crop={i} size={48} /><span className="pot-name">{itemName(i)}</span><small>Đẹp {G.itemBeauty(i)}</small></button>
           ))}</div> : <p>Kho chưa có nông sản nào.</p>}
-          <small>Bản Vàng và Cầu Vồng thỉnh thoảng mọc ra khi thu hoạch, trưng lên thì tiệm đẹp hơn hẳn.</small>
+          <small>Bản Vàng và Cầu Vồng đôi khi có khi thu hoạch.</small>
         </div>
       )}
     </>

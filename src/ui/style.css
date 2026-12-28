@@ -542,8 +542,11 @@ button.coin { border: 0; min-height: 34px; background: #e3e6fb; }
 /* Ước nguyện: quà đã chọn và giá bằng vé */
 .price { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 26px; }
 .again { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.aim-steps { justify-content: center; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; } .aim-steps i { font-style: normal; font-weight: 800; padding: 1px 10px; border-radius: 10px; border: 1.5px solid #ffffff55; } .aim-steps .on { background: #ffc53d; border-color: #ffc53d; color: #3a2600; } .aim-steps .off { opacity: .65; }
 @media (max-width: 520px) { .top { width: calc(100% - 112px); gap: 3px; padding: 7px 5px 7px 9px; } .top .coin { padding: 5px 3px; font-size: 13px; } .top .level { min-width: 50px; } .top .level b { font-size: 14px; } .corner { width: 44px; height: 44px; min-height: 44px; } }
 .sheet.dark .panel { background: #ffffff14; } .sheet.dark .pot-card small { color: var(--soft); } .sheet.dark .pot-card[aria-pressed=true] { background: #ffc53d2e; }
 .banner-text .choose { min-height: 38px; padding: 3px 14px; margin: 3px 0 5px; background: #ffc53d; border-color: #ffc53d; color: #3a2600; } .banner-text .choose:hover:not(:disabled) { background: #ffd56c; }
 .lit-pot { position: relative; width: max-content; } .lit-pot > img { position: relative; }
+.notes > .greenbar { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 2px 13px; font-size: 14px; background: #fffaf4f2; } .greenbar .meter { width: 110px; height: 9px; border-radius: 5px; background: #dfe9d8; overflow: hidden; } .greenbar .meter i { display: block; height: 100%; background: #4caf6a; border-radius: 5px; transition: width .5s; }
+.notes ~ .hint, .quest-tab + .hint { margin-top: 42px; }
+.notes > .greenbar { white-space: nowrap; }
+@media (max-width: 520px) { .greenbar .meter { width: 64px; } .notes ~ .hint, .quest-tab + .hint { max-width: calc(100% - 132px); font-size: 14px; } }

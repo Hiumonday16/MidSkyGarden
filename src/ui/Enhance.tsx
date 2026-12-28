@@ -49,14 +49,14 @@ export function Enhance({ initial }: { initial?: number }) {
     l.done = true;
     if (!r) return setGo(null);
     setFodder([]);
-    setGo((g) => g && { ...g, result: r, plus: r.success ? r.plus : r.from, phase: 'end' });
+    setGo((g) => g && { ...g, result: r, plus: r.plus, phase: 'end' });
     sfx(r.success ? (r.plus >= 12 ? 'flash' : 'win') : r.saved ? 'rise' : 'fizzle');
     navigator.vibrate?.(r.success ? [40, 40, 120] : 180);
     if (r.success) {
       const mine = store.state.pots.find((p) => p.id === pot.id)!, slot = store.state.slots.findIndex((x) => x.pot === mine.id);
       if (r.plus === 15 && slot >= 0) bus.emit('shine', slot);
       if (r.plus === MAX_PLUS || (r.plus === TRAIT_FROM && !mine.trait)) l.feat = mine.id; // màn chúc mừng chờ đóng màn đập
-    } else for (let n = r.from - 1; n >= r.plus; n--) l.timers.push(window.setTimeout(() => { setGo((g) => g && { ...g, plus: n }); sfx('tap'); }, 450 + (r.from - n) * 110)); // số cấp chạy lùi rồi dừng
+    }
   };
   const strike = () => {
     const list = used.map((p) => ({ ...p })), l = live.current;
@@ -89,7 +89,7 @@ export function Enhance({ initial }: { initial?: number }) {
     if (r) { sfx('coin'); setFodder((f) => [...f, r.pot.id].slice(0, FORGE.maxFodder)); }
   });
 
-  const risk = rate >= 1 ? 'Lần này chắc chắn lên cấp.' : !pot.plus ? 'Trượt thì chậu vẫn +0.' : guard ? `Trượt thì chậu vẫn giữ +${pot.plus}.` : pot.plus === 1 ? 'Trượt thì về +0.' : `Trượt thì rớt ngẫu nhiên về +0 tới +${pot.plus - 1}.`;
+  const risk = rate >= 1 ? 'Chắc chắn lên cấp' : !pot.plus ? 'Trượt không rớt cấp' : guard ? `Trượt vẫn giữ +${pot.plus}` : pot.plus === 1 ? 'Trượt rớt về +0' : `Trượt rớt ngẫu nhiên: +0 đến +${pot.plus - 1}`;
   const next = way === 'forge' && !used.length ? { label: 'Chọn phôi tiếp', ok: true } : { label: max ? 'Đã tối đa' : `Đập tiếp lên +${pot.plus + 1}${gold ? ` · 🪙 ${fmt(gold)}` : ''}`, ok: able };
   return (
     <>
@@ -123,12 +123,12 @@ export function Enhance({ initial }: { initial?: number }) {
             </>}
             {way === 'gold' && <div className="stats"><span>Tỷ lệ <b>{pct(rate)}</b></span><span>Thu thêm <b>{pct(G.potBonus(pot))} → {pct(G.potBonus(pot) + PLUS_BONUS)}</b></span></div>}
             <Track plus={pot.plus} />
-            {fee > 0 && <button className="guard" role="switch" aria-checked={safe} disabled={busy} onClick={() => setSafe(!safe)}><span aria-hidden>🛡️</span><span className="grow">Bảo vệ chậu<small>Trượt vẫn giữ cấp, phí trả mỗi lần đập</small></span><b>🪙 {fmt(fee)}</b><i aria-hidden /></button>}
+            {fee > 0 && <button className="guard" role="switch" aria-checked={safe} disabled={busy} onClick={() => setSafe(!safe)}><span aria-hidden>🛡️</span><span className="grow">Bảo vệ chậu<small>Trượt không rớt cấp</small></span><b>🪙 {fmt(fee)}</b><i aria-hidden /></button>}
             <small>{risk}</small>
             <button className={`primary strike ${way === 'forge' ? 'charge' : ''}`} data-guide="strike" disabled={busy || !able} onClick={strike}>
               {way === 'forge' && !used.length ? 'Chọn phôi để đập' : `Đập lên +${pot.plus + 1}`}{gold > 0 && ` · 🪙 ${fmt(gold)}`}{dust > 0 && ` · ✨ ${dust}`}
             </button>
-            {poor && !busy && <small>{s.gold < gold ? `Thiếu ${fmt(gold - s.gold)} Gold. ` : ''}{s.dust < dust ? `Thiếu ${dust - s.dust} Bụi Mây, thử đập bằng phôi.` : ''}</small>}
+            {poor && !busy && <small>{s.gold < gold ? `Thiếu ${fmt(gold - s.gold)} Gold. ` : ''}{s.dust < dust ? `Thiếu ${dust - s.dust} Bụi Mây.` : ''}</small>}
           </>}
         </div>
       </div>
@@ -154,8 +154,8 @@ export function Enhance({ initial }: { initial?: number }) {
               note={`Thêm ${pct(Math.min(1, (G.fodderWorth(pot, pots[0]) * 100) / G.forgeNeed(pot)))}${low ? ' ↓' : ''}`} onClick={() => { setFodder([...used.map((p) => p.id), left[0].id]); }} />;
           })}
         </div>
-        {free.length ? <small>Phôi có dấu ↓ kém bậc hơn chậu chính nên chỉ tính một phần giá trị. Dùng xong thì phôi mất.</small>
-          : <p className="muted">Chưa có chậu rảnh. Chậu đang ở trong vườn hoặc đã khóa không làm phôi được.</p>}
+        {free.length ? <small>Phôi dùng xong sẽ mất. Dấu ↓: kém bậc, tăng ít hơn.</small>
+          : <p className="muted">Chưa có chậu rảnh.</p>}
       </> : <Chooser pick={pick} id={id} busy={busy} />}
       <Nature def={pot.def} /><Power def={pot.def} />
     </>
