@@ -170,7 +170,7 @@ def test_ledger_after_long_play(app, client):
               {'type': 'plant', 'slots': list(range(24)), 'crop': 'moonflower'}, {'type': 'water', 'slots': [0]}] + [{'type': 'enhance', 'pot': s['pots'][0]['id']}] * 15:
         act(client, **a)
     now = client.get('/api/state').json['state']
-    assert now['tiers'] == 3 and len(now['slots']) == 24 and now['pots'][0]['plus'] >= 3
+    assert now['tiers'] == 3 and len(now['slots']) == 24 and now['stats']['enhances'] == 15
     assert_ledger(app, pid)
 
 

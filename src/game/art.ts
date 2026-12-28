@@ -282,7 +282,8 @@ export function drawDrop(px: number) {
 
 // ---- Tiệm Mây ----
 /** Mọi mặt tiền dùng chung một khung vẽ, nên hàng trên kệ và chậu trên quầy luôn đứng đúng chỗ. Tọa độ tính theo khung này. */
-export const FRONT = { w: 424, h: 324, shelf: 196, desk: 262, left: 106, right: 318 };
+const TALLER = 96; // phần tường cao thêm so với hình gốc, đủ chỗ cho hai kệ hàng
+export const FRONT = { w: 424, h: 324 + TALLER, shelf: 180, racks: [234, 289], desk: 262 + TALLER, left: 94, right: 330 };
 /** Mặt tiền: có hình nếu đã mua kiểu mái, không thì vẽ bằng code theo màu mái vải. */
 export function drawFront(style: string | undefined, width: number, colors: readonly [string, string], sign: string, dpr: number) {
   const k = (width * dpr) / FRONT.w, [cv, c] = canvas(width * dpr, FRONT.h * k);
@@ -290,22 +291,31 @@ export function drawFront(style: string | undefined, width: number, colors: read
   const LINE = '#5a3a24', W = FRONT.w;
   if (style && styleDef(style)) {
     const art = drawArt(`front-${style}`, width * dpr);
-    c.drawImage(art, 0, 0, W, (W * art.height) / art.width);
+    const a = art.width / W, end = art.height / a;
+    const part = (x: number, y: number, w: number, h: number, dx: number, dy: number, dh: number) => c.drawImage(art, x * a, y * a, w * a, h * a, dx, dy, w, dh);
+    // Kéo dài tường ở dải trơn ngay trên mặt quầy, rồi dùng chính dải đó phủ các kệ thấp trong hình và đặt lại kệ.
+    part(0, 0, W, 237, 0, 0, 237); part(0, 240, W, end - 240, 0, 240 + TALLER, end - 240); part(0, 237, W, 3, 0, 236, TALLER + 5);
+    part(92, 237, 242, 3, 92, 142, 98 + TALLER);
+    const dim = c.createLinearGradient(0, 142, 0, 190); dim.addColorStop(0, '#0000003d'); dim.addColorStop(1, '#00000000');
+    c.fillStyle = dim; c.fillRect(92, 142, 242, 48);
+    for (const y of [FRONT.shelf, ...FRONT.racks]) part(94, 215, 238, 17, 94, y - 3, 17);
   } else {
     const box = (x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient, lw = 3) => {
       c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); c.strokeStyle = LINE; c.lineWidth = lw; c.stroke();
     };
     const shade = (y0: number, y1: number, a: string, b: string) => { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
-    box(56, 110, W - 112, 150, 5, shade(110, 260, '#f3d6a8', '#e0b077')); // tường sau và ván gỗ
+    box(56, 110, W - 112, 150 + TALLER, 5, shade(110, 260 + TALLER, '#f3d6a8', '#e0b077')); // tường sau và ván gỗ
     c.strokeStyle = '#c9945a66'; c.lineWidth = 1.5;
-    for (let x = 84; x < W - 60; x += 28) { c.beginPath(); c.moveTo(x, 130); c.lineTo(x, 250); c.stroke(); }
-    box(84, FRONT.shelf - 1, W - 168, 9, 3, shade(195, 205, '#c98a4e', '#a2662f'), 2.5);
-    for (const x of [34, W - 56]) box(x, 100, 22, 220, 5, shade(100, 320, '#b8773f', '#8f5628'));
+    for (let x = 84; x < W - 60; x += 28) { c.beginPath(); c.moveTo(x, 130); c.lineTo(x, 250 + TALLER); c.stroke(); }
+    for (const y of [FRONT.shelf, ...FRONT.racks]) box(76, y - 1, W - 152, 10, 3, shade(y - 1, y + 9, '#c98a4e', '#a2662f'), 2.5);
+    for (const x of [34, W - 56]) box(x, 100, 22, 220 + TALLER, 5, shade(100, 320 + TALLER, '#b8773f', '#8f5628'));
+    c.save(); c.translate(0, TALLER);
     c.beginPath(); c.moveTo(62, 244); c.lineTo(W - 62, 244); c.lineTo(W - 46, 266); c.lineTo(46, 266); c.closePath(); // mặt quầy có chiều sâu
     c.fillStyle = shade(244, 266, '#e2ab6c', '#cf9156'); c.fill(); c.strokeStyle = LINE; c.lineWidth = 3; c.stroke();
     box(56, 268, W - 112, 48, 4, shade(268, 316, '#b9793f', '#925826'));
     c.strokeStyle = '#7a4a2288'; c.lineWidth = 2;
     for (let x = 84; x < W - 60; x += 28) { c.beginPath(); c.moveTo(x, 272); c.lineTo(x, 312); c.stroke(); }
+    c.restore();
     const n = 9, step = (W - 8) / n;
     for (let i = 0; i < n; i++) { // mái che sọc, mép lượn sóng
       const x = 4 + i * step, inset = (u: number) => W / 2 + (u - W / 2) * 0.86;

@@ -362,7 +362,7 @@ export class GardenScene extends Phaser.Scene {
     const rowH = cell * 1.5;
     const shelfK = Math.max(blockW / artSize('shelf').w, 0.52);
     const shelfH = artSize('shelf').h * shelfK, hang = shelfH * 0.72 - 20; // phần kệ tầng trên thõng xuống
-    const narrow = cols === 4, front = Math.min(W - 32, narrow ? 430 : 480), shopH = (front * FRONT.h) / FRONT.w;
+    const narrow = cols === 4, front = Math.min(W - 32, narrow ? 430 : 530, Math.max(400, ((H - 355) * FRONT.w) / FRONT.h)), shopH = (front * FRONT.h) / FRONT.w;
     this.yardY = 0;
     const shown = Math.min(TIERS.length, s.tiers + (store.visiting ? 0 : 2)); // chỉ dựng tầng đã mở và hai tầng kế
     this.worldH = Math.max(H, 0);
@@ -567,21 +567,24 @@ export class GardenScene extends Phaser.Scene {
         if (!store.visiting) put(this.text(cx, deskY - 12 * k, '+', 22 * k, '#7a4a22'));
       }
     });
-    // giỏ hàng xếp trên sân, khách đứng dạo khi còn hàng
-    const room = (m.half - 60) * 2, baskets = g.goods.slice(0, Math.max(2, Math.floor((room - 96) / 58))), step = Math.min(66, (room - 96) / Math.max(1, baskets.length));
-    baskets.forEach((good, i) => {
-      const cx = m.x + (i - (baskets.length - 1) / 2) * step, y = m.yard + 2, px = Math.round(40 * dpr), name = `item:${good.item}@${px}`;
+    // Hàng đang bán xếp đều lên hai kệ, thẻ số lượng gắn ở mép kệ; khách đứng trước quầy khi còn hàng.
+    const cols = Math.max(4, Math.min(7, Math.ceil(g.goods.length / 2))), wide = Math.min(42, ((FRONT.right - FRONT.left) / cols) * 0.98) * k;
+    const room = cols * 2, rest = g.goods.length > room ? g.goods.length - room + 1 : 0; // nhiều loại quá thì ô cuối ghi số loại còn lại
+    if (rest) put(this.text(column(cols - 1, cols), m.y + (FRONT.racks[1] - 16) * k, `+${rest}`, 16 * k, '#ffffff').setStroke('#5a3a24', 5));
+    g.goods.slice(0, rest ? room - 1 : room).forEach((good, i) => {
+      const cx = column(i % cols, cols), y = m.y + FRONT.racks[Math.floor(i / cols)] * k, px = Math.round(wide * dpr), name = `item:${good.item}@${px}`;
       if (!this.textures.exists(name)) this.textures.addCanvas(name, drawItem(good.item, px));
-      for (const [dx, dy] of [[-9, -13], [9, -13], [0, -17]]) {
-        const img = put(this.add.image(cx + dx, y + dy + 8, name).setOrigin(0.5, 1).setScale(0.62 / dpr));
-        if (img.displayHeight > 28) img.setScale((28 / img.displayHeight) * img.scaleX);
+      put(this.add.ellipse(cx, y - 1, wide, 5 * k, 0x4a2c18, 0.3));
+      const pile = good.n > 2 ? [[-0.24, 3], [0.24, 3], [0, 0]] : good.n > 1 ? [[-0.2, 1], [0.2, 0]] : [[0, 0]];
+      for (const [dx, dy] of pile) {
+        const img = put(this.add.image(cx + dx * wide, y + 1 - dy * k, name).setOrigin(0.5, 1).setScale((pile.length > 1 ? 0.8 : 1) / dpr));
+        if (img.displayHeight > 38 * k) img.setScale(((38 * k) / img.displayHeight) * img.scaleX);
       }
-      put(this.add.graphics()).fillStyle(0xb8773f).lineStyle(2, 0x5a3a24).fillRoundedRect(cx - 24, y - 7, 48, 20, 6).strokeRoundedRect(cx - 24, y - 7, 48, 20, 6);
-      put(this.text(cx, y + 3, `×${good.n > 999 ? '999+' : good.n}`, 12, '#ffffff'));
+      const tag = put(this.text(cx, y + 5 * k, `×${good.n > 999 ? '999+' : good.n}`, Math.max(10, 11 * k), '#5a3a24')), w = tag.width + 4, h = Math.max(13, 13 * k);
+      m.items.addAt(this.add.graphics().fillStyle(0xfff3d6).lineStyle(1.5, 0x5a3a24).fillRoundedRect(cx - w / 2, y + 5 * k - h / 2, w, h, 4).strokeRoundedRect(cx - w / 2, y + 5 * k - h / 2, w, h, 4), m.items.getIndex(tag));
     });
     if (g.goods.length) for (const at of [-1, 1]) {
-      const reach = Math.min(room / 2 - 22, (baskets.length * step) / 2 + 34);
-      const face = put(this.art(m.x + at * reach, m.yard + 10, `guest-${(n + at + 1) % GUESTS.length}`, 44).setOrigin(0.5, 1));
+      const face = put(this.art(m.x + at * m.w * (m.yard - m.y - m.h > 40 ? 0.15 : 0.3), m.yard + 10, `guest-${(n + at + 1) % GUESTS.length}`, 50).setOrigin(0.5, 1));
       if (!this.calm) this.tweens.add({ targets: face, y: face.y - 5, duration: 520 + at * 70, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     }
     const note = store.visiting ? '' : g.till ? `Khách trả ${g.till.toLocaleString('vi-VN')} Gold, chạm để thu` : g.goods.length ? 'Đang chờ khách' : 'Chạm vào tiệm để bày hàng';
