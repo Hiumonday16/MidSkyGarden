@@ -78,7 +78,9 @@ export const CROPS: CropDef[] = [
   { id: 'artichoke', name: 'Atiso', icon: '🥬', minutes: 150, seed: 170, price: 650, xp: 415, dust: 0.76, level: 65, tier: 23, group: 'D', season: 3 },
   { id: 'pomelo', name: 'Bưởi', icon: '🍈', minutes: 360, seed: 260, price: 1020, xp: 645, dust: 1, level: 68, tier: 24, group: 'Q', season: 2 },
   { id: 'bush-cosmos', name: 'Bụi cánh bướm', icon: '🌸', minutes: 90, seed: 225, price: 605, xp: 350, dust: 0.7, level: 71, tier: 25, group: 'H', season: 2 },
+  { id: 'flamboyant', name: 'Hoa phượng', icon: '🌺', minutes: 120, seed: 155, price: 555, xp: 355, dust: 0.63, level: 74, tier: 26, group: 'H', season: 1 },
   { id: 'pineapple', name: 'Dứa', icon: '🍍', minutes: 210, seed: 310, price: 1080, xp: 660, dust: 1, level: 80, tier: 28, group: 'Q', season: 1 },
+  { id: 'jackfruit', name: 'Mít', icon: '🍈', minutes: 480, seed: 370, price: 1540, xp: 970, dust: 1, level: 83, tier: 29, group: 'Q', season: 1 },
   { id: 'bush-hydrangea', name: 'Bụi tú cầu', icon: '🔵', minutes: 360, seed: 510, price: 1740, xp: 1050, dust: 1, level: 86, tier: 30, group: 'H' },
   { id: 'bauhinia', name: 'Hoa ban', icon: '🌸', minutes: 90, seed: 145, price: 545, xp: 355, dust: 0.49, level: 92, tier: 32, group: 'H', season: 0 },
   { id: 'chrysanthemum', name: 'Cúc mâm xôi', icon: '🏵️', minutes: 120, seed: 300, price: 910, xp: 530, dust: 0.78, level: 101, tier: 35, group: 'H', season: 2 },
@@ -89,9 +91,6 @@ export const CROPS: CropDef[] = [
   { id: 'crystal', name: 'Hoa pha lê', icon: '💎', minutes: 480, seed: 710, price: 2960, xp: 1850, dust: 1, level: 146, tier: 50, group: 'H' },
   { id: 'ginseng', name: 'Sâm Ngọc Linh', icon: '🌿', minutes: 720, seed: 900, price: 3760, xp: 2305, dust: 1, level: 161, tier: 55, group: 'D', season: 3 },
   { id: 'starflower', name: 'Hoa sao băng', icon: '🌠', minutes: 720, seed: 1000, price: 5200, xp: 3300, dust: 1, level: 176, tier: 60, group: 'H' },
-  // Chờ hình cay-viet-10, có hình thì chuyển lên đúng thứ tự tầng:
-  // { id: 'flamboyant', name: 'Hoa phượng', icon: '🌺', minutes: 120, seed: 155, price: 555, xp: 355, dust: 0.63, level: 74, tier: 26, group: 'H', season: 1 },
-  // { id: 'jackfruit', name: 'Mít', icon: '🍈', minutes: 480, seed: 370, price: 1540, xp: 970, dust: 1, level: 83, tier: 29, group: 'Q', season: 1 },
 ];
 
 export const POTS: PotDef[] = [

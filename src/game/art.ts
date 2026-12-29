@@ -1,9 +1,8 @@
-// Hình nằm chung trong bốn tấm (tools/cut_art.py tạo ra), cắt ra lúc vào game. Nền trời để riêng từng file.
+// Hình nằm chung trong ba tấm (tools/cut_art.py tạo ra), cắt ra lúc vào game. Nền trời, và cấp +1…+16 của từng chậu, để riêng từng file và chỉ tải khi cần.
 import atlasUrl from '../assets/atlas.webp';
 import atlas from '../assets/atlas.json';
 import pottedUrl from '../assets/potted.webp';
 import potted from '../assets/potted.json';
-import levelsUrl from '../assets/levels.webp';
 import levels from '../assets/levels.json';
 import thingsUrl from '../assets/things.webp';
 import things from '../assets/things.json';
@@ -12,8 +11,9 @@ import { DAY_ENDS, styleDef } from '../core/config';
 import { prefs } from '../prefs';
 
 type Frame = [x: number, y: number, w: number, h: number, dense?: number];
-const SHEETS = [[atlasUrl, atlas], [pottedUrl, potted], [levelsUrl, levels], [thingsUrl, things]] as unknown as [string, Record<string, Frame>][];
-const FRAMES: Record<string, Frame> = Object.assign({}, ...SHEETS.map(([, f]) => f));
+const SHEETS = [[atlasUrl, atlas], [pottedUrl, potted], [thingsUrl, things]] as unknown as [string, Record<string, Frame>][];
+const LEVELS = levels as unknown as Record<string, Record<string, Frame>>;
+const FRAMES: Record<string, Frame> = Object.assign({}, ...SHEETS.map(([, f]) => f), ...Object.values(LEVELS));
 const from: Record<string, HTMLImageElement> = {};
 const SCENES = import.meta.glob<string>('../assets/b*.webp', { eager: true, query: '?url', import: 'default' });
 const scenes = new Map<string, HTMLImageElement>();
@@ -38,6 +38,20 @@ export async function loadScene(name: string) {
   return true;
 }
 export const hasScene = (name: string) => scenes.has(name);
+
+const POT_SHEETS = import.meta.glob<string>('../assets/levels/*.webp', { eager: true, query: '?url', import: 'default' });
+const asked = new Map<string, Promise<void>>(), waiting = new Set<() => void>();
+/** Tải bộ hình +1…+16 của một chậu. Trong lúc chờ, hoặc khi mạng lỗi, chậu vẫn hiện bằng hình +0 kèm lá game tự vẽ. */
+export function needPot(def: string) {
+  if (!LEVELS[def] || asked.has(def)) return asked.get(def) ?? Promise.resolve();
+  const job = open(POT_SHEETS[`../assets/levels/${def}.webp`])
+    .then((img) => { for (const n in LEVELS[def]) from[n] = img; waiting.forEach((l) => l()); })
+    .catch(() => { setTimeout(() => asked.delete(def), 5000); });
+  asked.set(def, job);
+  return job;
+}
+/** Báo khi có thêm bộ hình chậu, để vẽ lại chỗ đang dùng hình tạm. */
+export const onPotArt = (l: () => void) => { waiting.add(l); return () => { waiting.delete(l); }; };
 
 /** Cỡ chung của bộ hình. Hình được lưu nét hơn thì chia lại cho độ nét. */
 export const artSize = (name: string) => { const [, , w, h, dense = 1] = FRAMES[name]; return { w: w / dense, h: h / dense }; };
@@ -177,11 +191,18 @@ function star(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill
   for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, k = i % 2 ? r * 0.26 : r; c.lineTo(x + Math.sin(a) * k, y - Math.cos(a) * k); }
   c.closePath(); c.fillStyle = fill; c.fill();
 }
-/** Mẫu có hình riêng từng cấp thì dùng hình đó. */
-export const ownLook = (def: string, plus: number) => !!FRAMES[`pot-${def}-${plus}`];
+/** Cấp này có hình riêng và đã tải xong; chưa tải thì bắt đầu tải. */
+export function ownLook(def: string, plus: number) {
+  const name = `pot-${def}-${plus}`;
+  if (!FRAMES[name] || from[name]) return !!FRAMES[name];
+  void needPot(def);
+  return false;
+}
+/** Hình gốc của chậu: mẫu có bộ 0–16 thì là bản +0. */
+const plain = (def: string) => (FRAMES[`pot-${def}`] ? `pot-${def}` : `pot-${def}-0`);
 /** Chỗ đứng của chậu khi vẽ rộng `width`: điểm neo của hình (giữa thân, chân chậu), tâm và bề rộng mặt đất tính từ điểm neo. */
 export function potSpot(def: string, plus: number, width: number) {
-  const name = ownLook(def, plus) ? `pot-${def}-${plus}` : `pot-${def}`, m = SPOTS[name], [, , w, h] = FRAMES[name], k = width / m.body;
+  const name = ownLook(def, plus) ? `pot-${def}-${plus}` : plain(def), m = SPOTS[name], [, , w, h] = FRAMES[name], k = width / m.body;
   const pad = ownLook(def, plus) || !plus ? 0 : width * 0.17, foot = ownLook(def, plus) || !plus ? 0 : width * 0.1;
   const cw = w * k + pad * 2, ch = h * k + pad + foot;
   return { name, k, pad, foot, cw, ch, ox: (pad + m.mid * k) / cw, oy: (pad + m.foot * k) / ch, x: (m.soil[0] - m.mid) * k, y: (m.soil[1] - m.foot) * k, w: m.soil[2] * k };
@@ -243,7 +264,7 @@ export function drawPot(def: string, plus: number, width: number) {
   return cv;
 }
 export function potUrl(def: string, plus: number, size: number) {
-  const px = Math.round(size * pixelRatio()), key = `${def}+${plus}@${px}`;
+  const px = Math.round(size * pixelRatio()), key = `${def}+${plus}@${px}${ownLook(def, plus) ? '' : '~'}`;
   if (!urls.has(key)) {
     const { cw, ch } = potSpot(def, plus, px); // lá và cánh làm hình rộng hơn thân chậu
     urls.set(key, drawPot(def, plus, (px * px) / Math.max(cw, ch)).toDataURL());

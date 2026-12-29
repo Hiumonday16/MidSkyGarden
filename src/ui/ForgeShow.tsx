@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { PLUS_BONUS, potDef } from '../core/config';
 import * as G from '../core/game';
+import { needPot } from '../game/art';
 import { PotImg, RarityTag, pct } from './bits';
 
 /** Lên bục, bốc cháy, kết quả (mili giây). Cấp cao thì cháy lâu hơn một chút. */
@@ -18,6 +19,7 @@ export function ForgeShow({ show, again, onAgain, onSkip, onClose }: { show: Sho
   const { pot, fodder, phase, result: r, plus } = show, name = potDef(pot.def).name;
   const main = useRef<HTMLButtonElement>(null);
   useEffect(() => { main.current?.focus(); }, [phase]);
+  useEffect(() => { void needPot(pot.def); }, [pot.def]); // tải trước hình của cấp kế tiếp trong lúc chậu đang cháy
   const end = phase === 'end' && r, mood = end ? (r.success ? 'won' : r.saved ? 'saved' : 'lost') : phase;
   const title = !end ? '' : r.success ? 'Nâng cấp thành công' : r.saved ? 'Đã bảo vệ chậu' : 'Nâng cấp thất bại';
   return createPortal(

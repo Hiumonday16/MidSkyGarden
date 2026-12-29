@@ -538,7 +538,7 @@ export class GardenScene extends Phaser.Scene {
       front.setTexture('shopfront').setScale(1 / dpr);
     }
     const pots = x.stands.map((id) => findPot(s, id));
-    const key = JSON.stringify([pots.map((p) => p && [p.def, p.plus]), x.shelves, g.goods, g.till]);
+    const key = JSON.stringify([pots.map((p) => p && [p.def, p.plus, ownLook(p.def, p.plus)]), x.shelves, g.goods, g.till]);
     if (key === m.key) return;
     m.key = key;
     this.wipe(m.items);
@@ -559,7 +559,7 @@ export class GardenScene extends Phaser.Scene {
       const cx = column(i, pots.length);
       put(this.add.ellipse(cx, deskY - 1, size * 0.95, 9 * k, 0x4a2c18, 0.35));
       if (p) {
-        const px = Math.round(size * dpr), t = `show:${p.def}+${p.plus}@${px}`, at = potSpot(p.def, p.plus, px);
+        const px = Math.round(size * dpr), t = `show:${p.def}+${p.plus}@${px}${ownLook(p.def, p.plus) ? '' : '~'}`, at = potSpot(p.def, p.plus, px);
         if (!this.textures.exists(t)) this.textures.addCanvas(t, drawPot(p.def, p.plus, px));
         put(this.add.image(cx, deskY, t).setOrigin(at.ox, at.oy).setScale(1 / dpr));
       } else {
@@ -787,7 +787,7 @@ export class GardenScene extends Phaser.Scene {
   }
 
   private potTex(def: string, plus: number) {
-    const px = Math.round(this.cell * 0.8 * dpr), key = `pot:${def}+${plus}@${px}`;
+    const px = Math.round(this.cell * 0.8 * dpr), key = `pot:${def}+${plus}@${px}${ownLook(def, plus) ? '' : '~'}`;
     if (!this.textures.exists(key)) this.textures.addCanvas(key, drawPot(def, plus, px));
     return key;
   }
@@ -893,7 +893,7 @@ export class GardenScene extends Phaser.Scene {
       const stage = plantStage(slot.plant, now);
       const knack = pot && potDef(pot.def).knack && potDef(pot.def).knack !== 'near' && knackOn(pot.def, slot.plant?.crop ?? null, now) ? KNACKS[potDef(pot.def).knack!].icon : '';
       if (v.knack.text !== knack) v.knack.setText(knack);
-      const key = `${pot?.def}|${pot?.plus}|${slot.plant?.crop}|${stage}|${slot.plant?.watered}`;
+      const key = `${pot?.def}|${pot?.plus}|${!!pot && ownLook(pot.def, pot.plus)}|${slot.plant?.crop}|${stage}|${slot.plant?.watered}`;
       if (key !== v.key) {
         const look = `${slot.plant?.crop}|${stage}`; // tưới hay đập chậu thì cây không mọc lại từ đầu
         const grew = v.key !== '' && stage !== 'empty' && !v.key.includes(look);

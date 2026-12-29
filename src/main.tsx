@@ -3,7 +3,7 @@ import '@fontsource-variable/nunito';
 import './ui/style.css';
 import { App } from './ui/App';
 import { Loading } from './ui/Loading';
-import { loadArt } from './game/art';
+import { loadArt, needPot } from './game/art';
 import { startGarden } from './game/GardenScene';
 import { trackAway } from './prefs';
 import { ONLINE, store } from './store';
@@ -17,6 +17,9 @@ for (;;) {
     await new Promise<void>((retry) => root.render(<Loading error={(e as Error).message} retry={retry} home={!!code} />));
   }
 }
+// Tải trước hình cấp của các chậu đang bày; mạng chậm thì vào vườn trước, hình tới sau.
+const placed = store.shown, seen = new Set(placed.pots.filter((p) => p.plus > 0).map((p) => p.def));
+await Promise.race([Promise.all([...seen].slice(0, 12).map(needPot)), new Promise((r) => setTimeout(r, 4000))]);
 trackAway();
 root.render(<App />);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !store.visiting) void store.refresh(); });

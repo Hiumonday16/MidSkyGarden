@@ -6,6 +6,7 @@ Hình gốc khá nặng nên không nằm trong git.
 import json
 import re
 import unicodedata
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +20,11 @@ VINE = 'Dây leo.png'
 # Chậu theo cấp +0…+16, nền đen, tên chậu lấy từ config.ts. Bản dùng thật là "Final 0-16/<Tên chậu> Final", 6 cột x 3 hàng;
 # chậu chưa có bản final thì dùng "<Tên chậu> 1-16" xếp hàng 5-3-3-3-3.
 POT_NAMES = {name: id for id, name in re.findall(r"id: '(\w+)', name: '([^']+)', rarity:", (ROOT / 'src/core/config.ts').read_text(encoding='utf8'))}
+def source(name):
+    """Hình gốc theo tên file, nằm ở thư mục con nào của image/ cũng được (trừ old)."""
+    return next((f for f in (ROOT / 'image').rglob(name) if 'old' not in f.parts), None)
+
+
 LEVELS = {}
 for pattern, kind in (('* 1-16.*', ' 1-16'), ('Final 0-16/* Final.*', ' Final')):
     for f in sorted((ROOT / 'image').glob(pattern)):
@@ -58,7 +64,7 @@ THINGS = {
     **{f: (4, 1, [f'helper-{i}-{p}' for p in ('wave', 'water', 'pick', 'sleep')], .6) for i, f in HELPERS.items()},
     **{f'{f}-ao': (4, 1, [f'helper-{i}-w{k}' for k in range(4)], .6) for i, f in HELPERS.items()},
 }
-UNEVEN = {'cay-dau'}  # một hàng, hình không cách đều: cắt ở giữa các khoảng trống
+UNEVEN = {'cay-dau', 'cay-viet-10'}  # các cột không cách đều: cắt ở giữa các khoảng trống
 # Nền trời và biển ước nguyện để riêng từng file, chỉ tải khi cần
 SCENES = {f'nen-{a}': f'bg-{b}' for a, b in {'binh-minh': '0', 'ngay': '1', 'hoang-hon': '2', 'dem': '3', 'ruong-bac-thang': 'terrace', 'vinh-da': 'bay', 'dong-sen': 'lotus', 'pho-den-long': 'town'}.items()}
 SCENES |= {'banner-sang': 'banner-gold', 'banner-dem': 'banner-gem'}
@@ -128,7 +134,7 @@ def enlarge(im, k):
 
 def cut_grid(file, cols, rows, names, scale, out, dense, shrink=1, loose=False):
     """Tấm hình chia ô đều: mỗi ô một hình, bỏ các đốm lẻ. Giữ nguyên cỡ gốc, chỉ ghi lại tỷ lệ so với cỡ chung của bộ hình."""
-    im = np.array(Image.open(ROOT / 'image' / f'{file}.png').convert('RGBA'))
+    im = np.array(Image.open(source(f'{file}.png')).convert('RGBA'))
     h, w = im.shape[0] // rows, im.shape[1] // cols
     edges = [i * w for i in range(cols + 1)]
     if file in UNEVEN:
@@ -300,10 +306,24 @@ def sky(im, base, dx, dy):
     return Image.fromarray(px)
 
 
+def level_set(name, file):
+    """Cắt đủ 17 cấp của một chậu; chạy song song mỗi chậu một tiến trình."""
+    out, spots = {}, {}
+    if ' Final' not in file:
+        cut_levels(name, file, out)
+        return out, spots
+    cut_level_cells(name, file, out, spots)
+    foot, mid = spots[f'pot-{name}-0']
+    for n in SKY:
+        key = f'pot-{name}-{n}'
+        out[key] = sky(out[key], out[f'pot-{name}-0'], round(spots[key][1] - mid), round(spots[key][0] - foot))
+    return out, spots
+
+
 def main():
     sheets = {}
     for f in (OLD_POTS, FLOWERS, WORLD, VINE):
-        im = np.array(Image.open(ROOT / 'image' / f).convert('RGBA'))
+        im = np.array(Image.open(source(f)).convert('RGBA'))
         labels, _ = nd.label(im[..., 3] > 170)
         sheets[f] = im, labels
     out, dense, spots = {}, {}, {}
@@ -338,15 +358,10 @@ def main():
             bud[..., i] = np.where(flower, v * (0.35 + 0.75 * glow), bud[..., i])
         bud = Image.fromarray(bud.clip(0, 255).astype('uint8'))
         out[f'bush-{name}-budding'] = bud.resize((bud.width * 4 // 5, bud.height * 4 // 5), Image.LANCZOS)
-    for name, file in LEVELS.items():
-        if ' Final' in file:
-            cut_level_cells(name, file, out, spots)
-            foot, mid = spots[f'pot-{name}-0']
-            for n in SKY:
-                key = f'pot-{name}-{n}'
-                out[key] = sky(out[key], out[f'pot-{name}-0'], round(spots[key][1] - mid), round(spots[key][0] - foot))
-        else:
-            cut_levels(name, file, out)
+    with ProcessPoolExecutor(6) as pool:
+        for cut, spot in pool.map(level_set, LEVELS, LEVELS.values()):
+            out |= cut
+            spots |= spot
     for file, names in POT_GRIDS.items():
         cut_grid(file, 2, 2, [f'pot-{n}' for n in names], 0.75, out, dense, .8)
     for file, names in OLD_GRIDS.items():
@@ -362,9 +377,10 @@ def main():
     for name in LEVELS:  # các cấp của một mẫu dùng chung bề rộng thân, để lên cấp chậu không to nhỏ thất thường
         for n in range(17):
             pots[f'pot-{name}-{n}']['body'] = pots[f'pot-{name}-0']['body']
-            pots[f'pot-{name}-{n}'].pop('side')
+            if n:
+                pots[f'pot-{name}-{n}'].pop('side')
     for file, names in CROP_GRIDS.items():
-        if not (ROOT / 'image' / f'{file}.png').exists():
+        if not source(f'{file}.png'):
             print('Chưa có', file)
             continue
         cut_grid(file, 5, 2, [k for n in names for k in (*(f'{n}-{s}' for s in STAGES), f'icon-{n}')], 0.62, out, dense, .8)
@@ -382,14 +398,19 @@ def main():
     for file, (cols, rows, names, shrink) in THINGS.items():
         cut_grid(file, cols, rows, names, 1, things, thick, shrink, True)
     dst = ROOT / 'src' / 'assets'
-    levels = {k: out.pop(k) for k in [*out] if re.fullmatch(r'pot-\w+-\d+', k)}
+    # bản +0 nằm chung một tấm luôn có sẵn; +1…+16 mỗi chậu một tấm, game chỉ tải khi cần
+    folder = dst / 'levels'
+    folder.mkdir(exist_ok=True)
+    for old in folder.glob('*.webp'):
+        old.unlink()
+    frames = {name: pack({k: out.pop(k) for n in range(1, 17) for k in [f'pot-{name}-{n}']}, dense, folder / name, 1024) for name in LEVELS}
+    write_json(dst / 'levels.json', frames)
     pack({k: out.pop(k) for k in [*out] if k.startswith('pot-')}, dense, dst / 'potted')
     pack(out, dense, dst / 'atlas')
-    pack(levels, dense, dst / 'levels')
     pack(things, {}, dst / 'things')
     write_json(dst / 'pots.json', pots)
     for file, name in SCENES.items():
-        im = Image.open(ROOT / 'image' / f'{file}.jpeg').convert('RGB')
+        im = Image.open(source(f'{file}.jpeg')).convert('RGB')
         im.save(dst / f'{name}.webp', quality=80, method=6)
 
 
@@ -398,9 +419,9 @@ def write_json(path, data):
     path.write_text(f'{{\n{lines}\n}}\n', encoding='utf8', newline='\n')
 
 
-def pack(out, dense, path):
+def pack(out, dense, path, width=2048):
     """Xếp hình vào một tấm theo hàng, hình cao trước."""
-    width, pad, x, y, row, frames = 2048, 2, 0, 0, 0, {}
+    pad, x, y, row, frames = 2, 0, 0, 0, {}
     for name, im in sorted(out.items(), key=lambda kv: -kv[1].height):
         if x + im.width > width:
             x, y, row = 0, y + row + pad, 0
@@ -410,8 +431,10 @@ def pack(out, dense, path):
     for name, im in out.items():
         atlas.paste(im, tuple(frames[name][:2]))
     atlas.save(path.with_suffix('.webp'), quality=80, method=5)
-    write_json(path.with_suffix('.json'), frames)
+    if width == 2048:
+        write_json(path.with_suffix('.json'), frames)
     print(path.name, atlas.size, len(frames), 'hình,', path.with_suffix('.webp').stat().st_size // 1024, 'KB')
+    return frames
 
 
 if __name__ == '__main__':

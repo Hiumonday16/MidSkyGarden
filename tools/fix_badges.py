@@ -1,7 +1,7 @@
 """Thay vòng số của các tấm 0-16 bằng vòng số kiểu bản Final (lấy từ Tre Đan Final).
 
 Bỏ hình vào image/Cần sửa số, đặt tên là <Tên chậu>, rồi chạy:  python tools/fix_badges.py
-Kết quả nằm ở image/Đã sửa số/<Tên chậu> Final.png. Hình gốc không bị đụng tới.
+Bản đã sửa vào thẳng image/Final 0-16, hình gốc dời sang image/old/Bản gốc trước khi sửa số.
 """
 import numpy as np
 from PIL import Image
@@ -12,7 +12,7 @@ from cut_art import LEVEL_CELL, ROOT
 CW, CH = LEVEL_CELL
 MODEL = 'image/Final 0-16/Tre Đan Final.jpeg'
 MODEL_R = 29  # bán kính vòng số trong tấm mẫu
-RIM = 23 / 16  # bề rộng cả vòng so với mặt số, theo khung 0-16
+GROW = 1.62  # vòng mới to so với mặt số cũ bao nhiêu, đủ để che hết vòng cũ
 
 
 def sheet(path):
@@ -37,6 +37,19 @@ def face(im, n, bright):
     return best and best[1:]
 
 
+def place(im):
+    """Tâm và bán kính mặt số chung của cả tấm, tính trong một ô: số luôn nằm cùng chỗ nên lấy trung vị là chắc nhất."""
+    seen = []
+    for n in range(1, 17):
+        for bright in (200, 185, 170, 155, 140):
+            s = face(im, n, bright)
+            if s and abs(s[0] - n % 6 * CW - CW / 2) < 8:
+                seen.append((s[0] - n % 6 * CW, s[1] - n // 6 * CH, s[2]))
+                break
+    assert len(seen) >= 8, 'không thấy đủ vòng số'
+    return np.median(seen, axis=0), np.ptp(seen, axis=0)
+
+
 def models():
     """Vòng số mẫu của +1…+16, nền trong suốt, đã cắt tròn."""
     im = sheet(ROOT / MODEL)
@@ -56,23 +69,24 @@ def models():
 
 
 def main():
-    src, dst = ROOT / 'image' / 'Cần sửa số', ROOT / 'image' / 'Đã sửa số'
-    dst.mkdir(exist_ok=True)
+    src, dst, old = (ROOT / 'image' / n for n in ('Cần sửa số', 'Final 0-16', 'old/Bản gốc trước khi sửa số'))
+    old.mkdir(parents=True, exist_ok=True)
     badges = models()
     for f in sorted(p for p in src.iterdir() if p.is_file()):
+        name = f.stem.removesuffix(' Final')
+        if [*dst.glob(f'{name} Final.*')] or (old / f.name).exists():
+            print(name, '- đã có bản Final, dời bản cũ sang old trước')
+            continue
         im = sheet(f)
-        missed = []
-        for n, badge in badges.items():
-            spot = face(im, n, 190)
-            if not spot:
-                missed.append(n)
-                continue
-            x, y, r = spot
-            r = round(r * RIM + 2)
+        (x, y, r), spread = place(im)
+        good = r > 17  # số đã to và rõ như bản Final thì giữ nguyên
+        r = round(r * GROW)
+        for n, badge in ({} if good else badges).items():
             small = badge.resize((r * 2, r * 2), Image.LANCZOS)
-            im.paste(small, (round(x + .5) - r, round(y + .5) - r), small)
-        im.save(dst / f'{f.stem.removesuffix(" Final")} Final.png')
-        print(f.stem, '- không thấy số:' if missed else '- xong', *missed)
+            im.paste(small, (round(n % 6 * CW + x + .5) - r, round(n // 6 * CH + y + .5) - r), small)
+        im.save(dst / f'{name} Final.png')
+        f.rename(old / f.name)
+        print(f.stem, '- giữ số cũ' if good else f'- xong, vòng {r}', '' if max(spread[:2]) < 5 else f'(xem lại, số lệch nhau {max(spread[:2]):.0f})')
 
 
 if __name__ == '__main__':

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Action } from '../core/actions';
 import { GROUPS, KNACKS, POWERS, RARITIES, SEASONS, TRAITS, cropDef, potDef, type Bag, type BagId, type Rarity } from '../core/config';
 import { isPlaced, itemCrop, knackOn, mutantOf, traitPct, type Pot } from '../core/game';
 import type { SocialAction, SocialResult } from '../core/social';
-import { artUrl, potUrl } from '../game/art';
+import { artUrl, onPotArt, ownLook, potUrl } from '../game/art';
 import { bus, store } from '../store';
 import { toast } from './toast';
 
@@ -83,8 +83,10 @@ export function useBusy() {
 
 export const Art = ({ name, size }: { name: string; size: number }) =>
   <img src={artUrl(name, size)} width={size} height={size} alt="" draggable={false} />;
-export const PotImg = ({ def, plus = 0, size = 56 }: { def: string; plus?: number; size?: number }) =>
-  <img src={potUrl(def, plus, size)} width={size} height={size} alt="" draggable={false} />;
+export function PotImg({ def, plus = 0, size = 56 }: { def: string; plus?: number; size?: number }) {
+  useSyncExternalStore(onPotArt, () => ownLook(def, plus)); // bộ hình của chậu tải xong thì vẽ lại
+  return <img src={potUrl(def, plus, size)} width={size} height={size} alt="" draggable={false} />;
+}
 export const CropImg = ({ crop, size = 38 }: { crop: string; size?: number }) => <Art name={`icon-${crop}`} size={size} />;
 
 /** Ảnh đại diện: `pot:clay` hoặc `crop:carrot`. */
