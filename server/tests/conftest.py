@@ -13,8 +13,7 @@ def app():
     pg = localdb.start('test')
     name = f't{uuid.uuid4().hex}'
     pg.psql(f'CREATE DATABASE {name};')
-    base = pg.get_uri().rsplit('/', 1)[0]
-    app = create_app(DATABASE_URL=f'{base}/{name}', SECURE_COOKIE=False, GAME_SPEED=1, TESTING=True, NO_LIMITS=True)
+    app = create_app(DATABASE_URL=localdb.uri(pg, name), SECURE_COOKIE=False, GAME_SPEED=1, TESTING=True, NO_LIMITS=True)
     with app.app_context():
         upgrade()  # test chạy trên đúng migration sẽ dùng khi lên mạng
     yield app

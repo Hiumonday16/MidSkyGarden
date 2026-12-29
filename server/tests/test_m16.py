@@ -193,7 +193,7 @@ def empty(app):
     """Một database trống khác, để thử khôi phục."""
     pg, name = localdb.start('test'), f't{uuid.uuid4().hex}'
     pg.psql(f'CREATE DATABASE {name};')
-    other = create_app(DATABASE_URL=f"{pg.get_uri().rsplit('/', 1)[0]}/{name}", SECURE_COOKIE=False, TESTING=True, NO_LIMITS=True)
+    other = create_app(DATABASE_URL=localdb.uri(pg, name), SECURE_COOKIE=False, TESTING=True, NO_LIMITS=True)
     with other.app_context():
         upgrade()
     yield other
