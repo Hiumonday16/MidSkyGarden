@@ -1,7 +1,8 @@
 // Nói chuyện với server Flask. Mỗi hành động có một mã riêng, nên mất mạng giữa chừng vẫn gửi lại được mà không bị tính hai lần.
+import { trServer } from './i18n';
 import type { Action } from './core/actions';
 import type { GameState } from './core/game';
-import type { Account, Board, BoardKind, Brief, Friends, Listing, News, Profile, SocialAction } from './core/social';
+import type { Account, Board, BoardKind, Brief, Friends, Listing, News, PotMarketData, Profile, SocialAction, Street } from './core/social';
 
 export interface Reply { state: GameState; player: string; account: Account; google: string; news?: News; result?: unknown }
 export type Way = { code: string } | { name: string };
@@ -26,7 +27,7 @@ async function call<T = Reply>(path: string, body?: object, key?: string, tries 
     } catch { r = null; }
     if (r && r.status < 500) {
       const why = await r.json().then((x: { error?: string }) => x.error, () => undefined);
-      throw new Offline(r.status === 401 ? 'Phiên chơi đã hết, hãy tải lại trang' : why ?? 'Yêu cầu không hợp lệ, hãy tải lại trang');
+      throw new Offline(r.status === 401 ? 'Phiên chơi đã hết, hãy tải lại trang' : why ? trServer(why) : 'Yêu cầu không hợp lệ, hãy tải lại trang');
     }
     if (i >= tries - 1) throw new Offline('Mất kết nối. Kiểm tra mạng rồi thử lại');
     await wait(600 * 2 ** i);
@@ -43,6 +44,8 @@ export const google = (credential: string, swap: boolean) =>
 export const logout = () => call('/auth/logout', {});
 export const board = () => call<Record<BoardKind, Board>>('/board');
 export const market = (crop: string) => call<{ offers: Listing[]; mine: Listing[] }>(`/market?crop=${crop}`);
+export const potMarket = (rarity: string) => call<PotMarketData>(`/market/pots?rarity=${rarity}`);
+export const street = () => call<Street>('/street');
 export const friends = () => call<Friends>('/friends');
 export const profile = (name: string) => call<Profile>(`/profile?${new URLSearchParams({ name })}`);
 export const erase = () => call<{ ok: true }>('/account/delete', { confirm: true }, undefined, 1);

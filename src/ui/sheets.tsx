@@ -8,6 +8,8 @@ import { Art, CropImg, ITEMS, PotImg, act, duration, fmt, useBusy, useNow, Perks
 import { DecorShop, StyleShop } from './Decor';
 import { Foot } from './frame';
 import { prefs, setPrefs, type SkyMode } from '../prefs';
+import { lang, type Lang } from '../i18n';
+import { keepLang } from '../lang';
 import { GoodsPicker } from './Stall';
 import { toast } from './toast';
 
@@ -161,7 +163,7 @@ export function SettingsSheet({ close }: { close: () => void }) {
   const copy = async () => {
     const st = s.stats;
     const text = [
-      `MidSkyGarden · báo cáo chơi thử M15 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
+      `MidSkyGarden · báo cáo chơi thử M16 (${ONLINE ? `online, mã vườn ${store.player}` : 'offline'})`,
       `Thời gian từ lúc bắt đầu: ${Math.round((Date.now() - st.startedAt) / 60000)} phút (tốc độ hiện tại x${s.clock.speed})`,
       `Cấp ${s.level}, ${s.tiers} tầng, ${s.gold} Gold, ${s.dust} Bụi Mây`,
       `Thu hoạch ${st.harvests}, bán ${st.sold}, kiếm ${st.goldEarned} Gold`,
@@ -191,6 +193,8 @@ export function SettingsSheet({ close }: { close: () => void }) {
       </div>
       <p className="muted">Chỉ có trong bản offline. Tiến trình được lưu trong trình duyệt này.</p>
       </>}
+      <h3>Ngôn ngữ · Language</h3>
+      <div className="seg">{([['vi', 'Tiếng Việt'], ['en', 'English']] as [Lang, string][]).map(([l, name]) => <button key={l} lang={l} aria-pressed={lang === l} onClick={() => { if (l !== lang) { keepLang(l); location.reload(); } }}>{name}</button>)}</div>
       <h3>Âm thanh</h3>
       <div className="row">
         {([['fx', 'Hiệu ứng'], ['music', 'Nhạc nền']] as const).map(([k, name]) => (

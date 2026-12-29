@@ -8,6 +8,7 @@ import { ONLINE, store, useGame } from '../store';
 import { MembersOnly, NameForm, ShareLink } from './Account';
 import type { Sheet } from './App';
 import { Avatar, PotImg, act, fmt, prizeText, social, useBusy } from './bits';
+import { tr } from '../i18n';
 import { toast } from './toast';
 import { thank } from './Today';
 import { visit } from './Village';
@@ -22,7 +23,7 @@ function Card({ avatar, name, title, level, tiers, onAvatar }: { avatar: string;
   return (
     <div className="who">
       {onAvatar ? <button className="face" aria-label="Đổi ảnh đại diện" onClick={onAvatar}><Avatar look={avatar} size={76} /></button> : <span className="face"><Avatar look={avatar} size={76} /></span>}
-      <div className="grow"><h3>{name}</h3><span className="title">{title}</span><small>Cấp {level} · {tiers} tầng mây</small></div>
+      <div className="grow"><h3>{name}</h3><span className="title">{tr(title)}</span><small>Cấp {level} · {tiers} tầng mây</small></div>
     </div>
   );
 }
@@ -61,7 +62,7 @@ export function ProfileSheet({ open, initial = 'me' }: { open: (s: Sheet) => voi
           {naming && <NameForm done={() => setNaming(false)} />}
           <label className="row">Danh hiệu
             <select className="grow" value={look.title} disabled={busy} onChange={(e) => { const title = e.target.value; void run(() => changeLook({ title })); }}>
-              {G.titlesOf(s).map((t) => <option key={t}>{t}</option>)}
+              {G.titlesOf(s).map((t) => <option key={t} value={t}>{tr(t)}</option>)}
             </select>
           </label>
           <h3>Chậu tủ</h3>
@@ -94,7 +95,7 @@ function Achievements() {
               <span className="big" aria-hidden>{a.icon}</span>
               <span className="grow">
                 <b>{a.name}</b> <span className="pips" aria-label={`${step} trên ${a.goals.length} mốc`}>{a.goals.map((_, i) => <i key={i} className={i < step ? 'on' : ''} />)}</span>
-                <small>{goal === undefined ? `${fmt(have)} ${a.unit}, đã xong hết` : `${fmt(Math.min(have, goal))}/${fmt(goal)} ${a.unit} · ${gift}`}{step === 1 && ` · danh hiệu ${a.title}`}</small>
+                <small>{goal === undefined ? `${fmt(have)} ${a.unit}, đã xong hết` : `${fmt(Math.min(have, goal))}/${fmt(goal)} ${a.unit} · ${gift}`}{step === 1 && ` · danh hiệu ${tr(a.title)}`}</small>
                 {goal !== undefined && <span className="meter"><i style={{ width: `${Math.min(1, have / goal) * 100}%` }} /></span>}
               </span>
               {goal !== undefined && have >= goal && <button className="primary" disabled={busy} onClick={() => run(async () => { const r = await act({ type: 'achieve', id: a.id }); if (r) thank(r); })}>Nhận</button>}

@@ -377,12 +377,24 @@ export const SHOP = {
   charm: 15, charmHalf: 400,
   /** Độ đẹp của chậu trưng bày theo độ hiếm, tăng 10% mỗi cấp; và của một món nông sản thường trên kệ. */
   potBeauty: [5, 12, 30, 70, 150], cropBeauty: 3,
+  /** Tám khách quen lần lượt ghé. Có món thuộc nhóm mình thích thì họ mua món đó và trả thêm `tip` phần trăm. */
+  tastes: ['R', 'Q', 'H', 'C', 'H', 'L', 'D', 'Q'] as CropGroup[], tip: 5,
+  /** Danh tiếng = khách đã phục vụ + tim × `heart`. Mỗi mốc là một cấp tiệm; `rankShelves` là số kệ thêm ở cấp đó. */
+  heart: 10, ranks: [0, 200, 1500, 6000, 20000, 50000], rankShelves: [0, 0, 1, 1, 2, 2],
 };
-export const AWNINGS = [
+export const RANK_NAMES = ['Gánh hàng rong', 'Sạp nhỏ', 'Tiệm quen', 'Tiệm đông khách', 'Tiệm nổi tiếng', 'Huyền thoại Phố Mây'];
+/** Khách mây, cùng thứ tự với `SHOP.tastes` và hình guest-0 đến guest-7. */
+export const GUESTS = ['Thỏ Mây', 'Gấu Nâu', 'Cáo Nhỏ', 'Mèo Lười', 'Ếch Xanh', 'Trâu Con', 'Cú Đêm', 'Sóc Nâu'];
+/** `rank`: cần cấp tiệm này (tính từ 0). `crown`: chỉ dành cho tiệm từng vào top 3 tuần của Phố Mây. */
+export const AWNINGS: { id: string; name: string; colors: [string, string]; rank?: number; crown?: true }[] = [
   { id: 'berry', name: 'Dâu', colors: ['#e8657a', '#fff3ec'] }, { id: 'sky', name: 'Trời', colors: ['#4c9be0', '#f1f8ff'] },
   { id: 'leaf', name: 'Lá', colors: ['#4fa565', '#f3faec'] }, { id: 'sun', name: 'Nắng', colors: ['#eda52f', '#fff8e2'] },
   { id: 'grape', name: 'Nho', colors: ['#8a63c9', '#f7f0ff'] }, { id: 'night', name: 'Đêm', colors: ['#3b4377', '#dfe3ff'] },
-] as const;
+  { id: 'lotus', name: 'Sen', colors: ['#e58bb6', '#eaf7e4'], rank: 1 }, { id: 'jade', name: 'Ngọc', colors: ['#2f9c94', '#fdf3d8'], rank: 2 },
+  { id: 'dusk', name: 'Hoàng hôn', colors: ['#d9603b', '#ffd08a'], rank: 3 }, { id: 'silk', name: 'Lụa tím', colors: ['#6b3fa0', '#f3c9e6'], rank: 4 },
+  { id: 'gold', name: 'Dát vàng', colors: ['#c8922a', '#5a2f1c'], rank: 5 }, { id: 'star', name: 'Sao Phố Mây', colors: ['#2b3a8c', '#ffd85e'], crown: true },
+];
+export const STREET_TITLE = 'Ngôi sao Phố Mây';
 export const SIGNS = ['Tiệm Mây', 'Góc Nắng', 'Vườn Nhỏ', 'Tiệm Hoa', 'Nhà Của Gió', 'Trạm Sao', 'Quán Mầm Non', 'Hiên Chậu Quý'];
 export const HELLOS = ['Mời bạn ghé chơi!', 'Hoa mới hái sáng nay.', 'Chậu đẹp chờ người ngắm.', 'Ngồi nghỉ chân chút nhé!', 'Hôm nay trời đẹp ghê.', 'Tặng mình một tim nha!'];
 
@@ -551,6 +563,21 @@ export const ACHIEVEMENTS: AchDef[] = [
 export const ACH_PRIZES: Prize[] = [{ gold: 100, dust: 5, gems: 5 }, { gold: 0, dust: 15, gems: 15, pot: 1 }, { gold: 0, dust: 40, gems: 30, pot: 2 }, { gold: 0, dust: 100, gems: 60, pot: 3 }, { gold: 0, dust: 200, gems: 120, pot: 3 }];
 /** Mốc cuối của bộ sưu tập tặng riêng chậu này. */
 export const ALBUM_POT = 'angel';
+// ---- Bộ sưu tầm theo chủ đề ----
+export interface AlbumDef { id: string; icon: string; name: string; pots: string[]; prize: Prize }
+/** Mỗi mẫu chậu thuộc đúng một bộ. Đủ bộ thì nhận quà một lần; bán hay ghép mất chậu rồi vẫn tính là đã có. */
+export const ALBUMS: AlbumDef[] = [
+  { id: 'yard', icon: '🏡', name: 'Góc sân nhà', pots: ['clay', 'pine', 'pebble', 'jar', 'coconut', 'terrazzo'], prize: { gold: 0, dust: 5, gems: 5, bag: { goldTicket: 3 } } },
+  { id: 'country', icon: '🌾', name: 'Đồng quê', pots: ['bamboo', 'waterwheel', 'koi', 'leafhat', 'coracle'], prize: { gold: 0, dust: 10, gems: 10, bag: { goldTicket: 5, silt: 2 } } },
+  { id: 'kiln', icon: '🏺', name: 'Làng gốm', pots: ['porcelain', 'slate', 'indigo', 'celadon', 'crackle', 'chudau', 'flambe'], prize: { gold: 0, dust: 15, gems: 10, bag: { goldTicket: 5, gemTicket: 1 } } },
+  { id: 'forest', icon: '⛰️', name: 'Núi rừng', pots: ['brocade', 'sapa', 'mint', 'coral', 'amethyst'], prize: { gold: 0, dust: 15, gems: 10, bag: { gemTicket: 2, compost: 3 } } },
+  { id: 'wonder', icon: '⚙️', name: 'Xưởng kỳ lạ', pots: ['gear', 'aquarium', 'frost', 'dewglass', 'lava'], prize: { gold: 0, dust: 15, gems: 10, bag: { gemTicket: 2, sundial: 1 } } },
+  { id: 'craft', icon: '🎨', name: 'Bàn tay nghệ nhân', pots: ['nacre', 'lacquer', 'woodblock', 'puppet', 'bronze'], prize: { gold: 0, dust: 20, gems: 20, bag: { gemTicket: 3 } } },
+  { id: 'feast', icon: '🏮', name: 'Bốn mùa lễ hội', pots: ['peach', 'mooncake', 'candy', 'starlamp'], prize: { gold: 0, dust: 20, gems: 20, bag: { gemTicket: 4, sundial: 1 } } },
+  { id: 'land', icon: '🗺️', name: 'Non sông gấm vóc', pots: ['tripods', 'hoian', 'pavilion', 'halong', 'stump'], prize: { gold: 0, dust: 40, gems: 50, bag: { gemTicket: 9 } } },
+  { id: 'legend', icon: '🐉', name: 'Truyền thuyết', pots: ['drum', 'dragon', 'giong', 'lacbird', 'dragonfairy'], prize: { gold: 0, dust: 80, gems: 100, bag: { gemTicket: 18 } } },
+  { id: 'dream', icon: '🌙', name: 'Trời đêm huyền ảo', pots: ['crescent', 'cauldron', 'neon', 'rainbow', 'angel'], prize: { gold: 0, dust: 80, gems: 100, bag: { gemTicket: 18 } } },
+];
 export const FIRST_TITLE = 'Người mới lên mây';
 /** Ngày mới bắt đầu lúc 0 giờ Việt Nam. */
 export const DAY_OFFSET_HOURS = 7;
@@ -560,5 +587,6 @@ export const cropDef = (id: string) => CROPS.find((c) => c.id === id)!;
 export const helperDef = (id: string) => HELPERS.find((h) => h.id === id)!;
 export const styleDef = (id: string) => STYLES.find((x) => x.id === id)!;
 export const groundDef = (id: string) => GROUND.find((x) => x.id === id)!;
+export const albumDef = (id: string) => ALBUMS.find((x) => x.id === id)!;
 export const potDef = (id: string) => POTS.find((p) => p.id === id)!;
 export const decorDef = (id: string) => DECOR.find((d) => d.id === id)!;

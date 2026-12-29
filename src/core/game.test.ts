@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACHIEVEMENTS, ACH_PRIZES, CHECKIN, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, EVENTS, FORGE, FUSE_FEE, MAX_PLUS, MUTANTS, ORDERS, POTS, POT_VALUES, QUESTS, RACK_PRICE, SHOP, STARS, START_GOLD, TIERS, VALUE_TIERS, WHEELS, cropDef, potDef } from './config';
+import { ACHIEVEMENTS, ACH_PRIZES, CHECKIN, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, EVENTS, FORGE, FUSE_FEE, GUESTS, RANK_NAMES, STREET_TITLE, MAX_PLUS, MUTANTS, ORDERS, POTS, POT_VALUES, QUESTS, RACK_PRICE, SHOP, STARS, START_GOLD, TIERS, VALUE_TIERS, WHEELS, cropDef, potDef } from './config';
 import { applyAction } from './actions';
 import * as C from './config';
 import * as G from './game';
@@ -482,7 +482,7 @@ describe('phần thêm từ M7 đến M9', () => {
     ok(applyAction(s, { type: 'stockAll', keep: false }, NOON, half));
     expect(s.produce).toMatchObject({ carrot: 0, 'carrot.gold': 1 });
     ok(G.stock(s, 'carrot', -3, NOON)); ok(G.stock(s, 'carrot.gold', 1, NOON));
-    expect(ok(G.greet(s, NOON + HOUR)).gold).toBe(4 * MUTANTS[1].times);
+    expect(ok(G.greet(s, NOON + HOUR)).gold).toBe(Math.floor((4 * MUTANTS[1].times * (100 + SHOP.tip)) / 100)); // khách đầu là Thỏ Mây, thích rau củ
     expect(['carrot', 'carrot.gold', 'carrot.', 'carrot.x', 'x.gold', 'carrot.gold.gold'].map(G.isItem)).toEqual([true, true, false, false, false, false]);
   });
   it('trồng nhiều thì lên sao và chín nhanh hơn', () => {
@@ -574,7 +574,46 @@ describe('phần thêm từ M7 đến M9', () => {
     expect(G.charm(s)).toBe(0);
     ok(G.setStand(s, 0, a, NOON + 2 * every));
     expect(G.charm(s)).toBeGreaterThan(0); expect(G.charm(s)).toBeLessThan(SHOP.charm);
-    expect(G.guests(s, NOON + 3 * every).till).toBe(2 * one(0) + one(G.charm(s)));
+    expect(G.guests(s, NOON + 3 * every).till).toBe(2 * one(0) + one(G.charm(s) + SHOP.tip)); // khách thứ ba là Cáo Nhỏ, thích hoa
+  });
+  it('khách quen mua món mình thích và trả thêm, không có thì mua xoay vòng', () => {
+    const s = G.newGame(NOON), every = SHOP.every * 1000;
+    s.produce = { rice: 20, lotus: 20 };
+    ok(G.stock(s, 'rice', 20, NOON)); ok(G.stock(s, 'lotus', 20, NOON));
+    const left = (n: number) => G.guests(s, NOON + n * every).goods.map((x) => x.n);
+    expect([1, 2, 3, 4, 5, 6].map(left)).toEqual([[18, 20], [18, 18], [18, 16], [18, 14], [18, 12], [16, 12]]); // khách 3 và 5 thích hoa, khách 6 thích lương thực
+  });
+  it('tự bày sau khi hái, chừa đủ cho đơn; tắt thì thôi', () => {
+    const s = fresh();
+    s.orders = [0, 1, 2].map((place) => ({ id: place + 1, place, items: place ? [] : [{ crop: 'carrot', n: 1 }], gold: 1, xp: 1, dust: 0, at: NOON }));
+    s.produce = { carrot: 3, 'carrot.gold': 1 };
+    ok(applyAction(s, { type: 'auto', on: true }, NOON, half));
+    expect([s.extra.shop.goods, s.produce]).toEqual([[{ item: 'carrot', n: 2 }], { carrot: 1, 'carrot.gold': 1 }]);
+    ok(applyAction(s, { type: 'plant', slots: [0], crop: 'carrot' }, NOON, half));
+    ok(applyAction(s, { type: 'harvest', slots: [0] }, NOON + 40_000, half));
+    expect(s.extra.shop.goods[0].n).toBe(3);
+    ok(applyAction(s, { type: 'auto', on: false }, NOON + 41_000, half));
+    ok(applyAction(s, { type: 'plant', slots: [0], crop: 'carrot' }, NOON + 41_000, half));
+    ok(applyAction(s, { type: 'harvest', slots: [0] }, NOON + 59_000 + 30_000, half));
+    expect(s.produce.carrot).toBe(2);
+  });
+  it('danh tiếng mở cấp tiệm, thêm kệ và mái che; mái Sao Phố Mây chỉ dành cho top tuần', () => {
+    const s = fresh(), look = { avatar: 'crop:carrot', title: s.extra.look.title, awning: 'jade', sign: 'Góc Nắng', hello: 'Mời bạn ghé chơi!' };
+    expect(G.shopRank(s)).toBe(0); bad(G.setLook(s, look));
+    s.extra.shop.served = 1000; s.stats.hearts = 50;
+    expect(G.shopRank(s)).toBe(2); ok(G.setLook(s, look)); bad(G.setLook(s, { ...look, awning: 'star' }));
+    G.tick(s, NOON, half); G.tick(s, NOON, half);
+    expect(s.extra.shop.shelves.length).toBe(SHOP.shelves + 1);
+    s.extra.crown = { week: 1, place: 2, n: 1 };
+    ok(G.setLook(s, { ...look, awning: 'star', title: STREET_TITLE }));
+    for (const x of [SHOP.ranks, SHOP.rankShelves, RANK_NAMES]) expect(x.length).toBe(SHOP.ranks.length);
+    expect(GUESTS.length).toBe(SHOP.tastes.length);
+  });
+  it('chậu quà không bán được, ghép từ chậu quà cũng vậy', () => {
+    const { s, ids: [a, b] } = withPots('clay', 'clay');
+    G.findPot(s, a)!.bound = true; s.gold = 1e6;
+    expect(ok(G.fuse(s, a, b, half)).pot.bound).toBe(true);
+    expect(ok(G.fuse(s, 5, 6, half)).pot.bound).toBeUndefined();
   });
   it('chậu trưng bày không trồng, không ghép, không làm phôi được', () => {
     const { s, ids: [a, b] } = withPots('mint', 'mint');

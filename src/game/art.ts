@@ -263,11 +263,14 @@ export function drawPot(def: string, plus: number, width: number) {
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(plus), x, y + r * 0.06);
   return cv;
 }
+/** Hình chậu cho thẻ <img>: khung vẽ rộng gấp `POT_ROOM` lần ô, nhờ vậy thân chậu nào cũng to bằng nhau còn hoa lá thì được tràn ra ngoài ô. */
+export const POT_ROOM = 1.5;
 export function potUrl(def: string, plus: number, size: number) {
   const px = Math.round(size * pixelRatio()), key = `${def}+${plus}@${px}${ownLook(def, plus) ? '' : '~'}`;
   if (!urls.has(key)) {
-    const { cw, ch } = potSpot(def, plus, px); // lá và cánh làm hình rộng hơn thân chậu
-    urls.set(key, drawPot(def, plus, (px * px) / Math.max(cw, ch)).toDataURL());
+    const body = px * 0.72, at = potSpot(def, plus, body), [cv, c] = canvas(px * POT_ROOM, px * POT_ROOM), edge = (px * (POT_ROOM - 1)) / 2;
+    c.drawImage(drawPot(def, plus, body), Math.round(edge + px / 2 - at.ox * at.cw), Math.round(edge + px * 0.93 - at.oy * at.ch));
+    urls.set(key, cv.toDataURL());
   }
   return urls.get(key)!;
 }

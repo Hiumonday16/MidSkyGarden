@@ -356,16 +356,18 @@ def act_code(c, code):
 @pytest.fixture
 def gift(monkeypatch):
     """Mã riêng cho test; mã thật không nằm trong repo."""
-    monkeypatch.setattr(codes, 'CODES', {codes.digest('THU MOT'): {'gold': 1000, 'gems': 100, 'pots': 5}, codes.digest('THUHAI'): {'gold': 5, 'gems': 5, 'pots': 0, 'limit': 1, 'login': True}})
+    monkeypatch.setattr(codes, 'CODES', {codes.digest('THU MOT'): {'gold': 1000, 'dust': 7, 'gems': 100, 'bag': {'goldTicket': 5, 'silt': 1}, 'pots': [0, 0, 1]},
+                                         codes.digest('THUHAI'): {'gold': 5, 'dust': 0, 'gems': 5, 'bag': {}, 'pots': [], 'limit': 1, 'login': True}})
 
 
 def test_gift_code_once_per_garden(app, client, gift):
     s = start(client)
     pid = give(app, s, gold=50)
     r = act_code(client, ' thumot ')
-    assert r['result']['ok'] and len(r['result']['pots']) == 5
-    assert all(rules.POTS[x['def']]['rarity'] == 0 and x['id'] for x in r['result']['pots'])
-    assert (r['state']['gold'], r['state']['gems'], len(r['state']['pots'])) == (1050, s['gems'] + 100, len(s['pots']) + 5)
+    assert r['result']['ok'] and [rules.POTS[x['def']]['rarity'] for x in r['result']['pots']] == [0, 0, 1]
+    assert all(x['id'] and x['bound'] and x['def'] not in s['discovered'] for x in r['result']['pots'])
+    assert (r['state']['dust'], r['state']['extra']['bag']['goldTicket'], r['state']['extra']['bag']['silt']) == (s['dust'] + 7, 5, 1)
+    assert (r['state']['gold'], r['state']['gems'], len(r['state']['pots'])) == (1050, s['gems'] + 100, len(s['pots']) + 3)
     assert act_code(client, 'THUMOT')['result']['error'] == 'Vườn này đã nhận quà từ mã này'
     assert_ledger(app, pid)
     other = app.test_client()
@@ -392,6 +394,29 @@ def test_limited_gift_code_needs_login_and_stops_at_limit(app, client, gift):
     assert sorted(got) == [False, False, True]
     for pid in pids:
         assert_ledger(app, pid)
+    codes.CODES[codes.digest('THUHAI')]['round'] = 2  # mở lại: cả người đã nhận cũng nhận tiếp được, vẫn chỉ một lượt
+    again = clients[got.index(True)]
+    assert act_code(again, 'THUHAI')['result']['ok']
+    assert [act_code(c, 'THUHAI')['result']['ok'] for c in clients] == [False] * 3
+
+
+def test_gift_code_many_times_per_garden(app, client, gift):
+    codes.CODES[codes.digest('THUHAI')] |= {'limit': 4, 'per': 3, 'round': 3}
+    other = app.test_client()
+    for c in (client, other):
+        give(app, start(c), google_sub=f'ma-{uuid.uuid4().hex}')
+    key = uuid.uuid4().hex
+    first = act(client, key, type='redeem', code='THUHAI').json
+    assert first['result']['ok'] and act(client, key, type='redeem', code='THUHAI').json['state']['gold'] == first['state']['gold']  # gửi lại không tính thêm lượt
+    assert [act_code(client, 'THUHAI')['result']['ok'] for _ in range(2)] == [True, True]
+    assert 'đủ 3 lần' in act_code(client, 'THUHAI')['result']['error']
+    assert act_code(other, 'THUHAI')['result']['ok']
+    assert act_code(other, 'THUHAI')['result']['error'] == codes.WRONG  # hết 4 lượt của cả server
+
+
+def test_real_gift_codes_are_well_formed(app):
+    for x in codes.CODES.values():
+        assert set(x['bag']) <= set(rules.B['newExtra']['bag']) and set(x['pots']) <= set(range(5)) and min(x['gold'], x['dust'], x['gems']) >= 0
 
 
 def test_helper_shift(app, client, monkeypatch):

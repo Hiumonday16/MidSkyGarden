@@ -2,13 +2,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CROPS, cropDef, potDef } from '../core/config';
 import { cropUnlocked } from '../core/game';
-import { MARKET, priceRange, type Board, type BoardKind, type Friends, type Listing, type Neighbor } from '../core/social';
+import { MARKET, POT_MARKET, priceRange, type Board, type BoardKind, type Friends, type Listing, type Neighbor } from '../core/social';
 import * as remote from '../remote';
 import { sfx } from '../sound';
-import { store, useGame } from '../store';
+import { bus, store, useGame } from '../store';
 import { MembersOnly } from './Account';
 import { Avatar, CropImg, PotImg, fmt, social, useBusy } from './bits';
+import { HowTo } from './HowTo';
+import { PotMarket } from './PotMarket';
 import { OtherProfile } from './Profile';
+import { Street } from './Street';
 import { toast } from './toast';
 
 /** Tải một trang từ server; gọi lại `load` sau mỗi thay đổi. */
@@ -23,25 +26,27 @@ export function useRemote<T>(get: () => Promise<T>, key = '') {
 export const Wait = ({ error, retry }: { error: string; retry: () => void }) =>
   error ? <div className="row"><span className="grow">{error}</span><button onClick={retry}>Thử lại</button></div> : <p className="muted">Đang tải…</p>;
 
-export async function visit(by: { code: string } | { name: string }, close: () => void) {
-  try { await store.visit(by); close(); } catch (e) { toast((e as Error).message, 'bad'); }
+/** `shop`: mở luôn quầy của tiệm vừa ghé. */
+export async function visit(by: { code: string } | { name: string }, close: () => void, shop = false) {
+  try { await store.visit(by); close(); if (shop) setTimeout(() => { bus.emit('toShop', undefined); bus.emit('shop', undefined); }, 300); } catch (e) { toast((e as Error).message, 'bad'); }
 }
 
-type Tab = 'board' | 'market' | 'friends';
+type Tab = 'street' | 'board' | 'market' | 'friends';
 export function Village({ close }: { close: () => void }) {
   useGame();
-  const [tab, setTab] = useState<Tab>('board');
+  const [tab, setTab] = useState<Tab>('street');
   const { requests } = store.news;
   const [who, setWho] = useState('');
   if (who) return <OtherProfile name={who} back={() => setWho('')} close={close} />;
   return (
     <>
       <div className="seg">
+        <button aria-pressed={tab === 'street'} onClick={() => setTab('street')}>Phố Mây</button>
         <button aria-pressed={tab === 'board'} onClick={() => setTab('board')}>Xếp hạng</button>
         <button aria-pressed={tab === 'market'} onClick={() => setTab('market')}>Chợ Mây</button>
         <button aria-pressed={tab === 'friends'} onClick={() => setTab('friends')}>Bạn bè{requests > 0 && ' •'}</button>
       </div>
-      {tab === 'board' ? <Boards close={close} show={setWho} /> : <MembersOnly>{tab === 'market' ? <Market /> : <FriendList close={close} show={setWho} />}</MembersOnly>}
+      {tab === 'street' ? <Street close={close} /> : tab === 'board' ? <Boards close={close} show={setWho} /> : <MembersOnly>{tab === 'market' ? <Markets /> : <FriendList close={close} show={setWho} />}</MembersOnly>}
     </>
   );
 }
@@ -76,6 +81,21 @@ function Boards({ close, show }: { close: () => void; show: (name: string) => vo
   );
 }
 
+function Markets() {
+  const [pots, setPots] = useState(false);
+  return (
+    <>
+      <div className="seg small"><button aria-pressed={!pots} onClick={() => setPots(false)}>🧺 Nông sản</button><button aria-pressed={pots} onClick={() => setPots(true)}>🪴 Chậu</button></div>
+      {pots && <HowTo id="potmarket" steps={[
+        `Từ cấp ${POT_MARKET.level}, mỗi ngày bán ${POT_MARKET.perDay} chậu và mua ${POT_MARKET.perDay} chậu.`,
+        'Mua: bấm vào giá, rồi bấm lần nữa để chắc chắn.',
+        `Bán: chọn chậu ở cuối bảng, kéo giá rồi bày. Bán được thì nhận ${POT_MARKET.keep}% giá.`,
+        'Chậu mới nhận phải giữ 24 giờ. Chậu quà tặng và Thần Thoại không bán được.',
+      ]} />}
+      {pots ? <PotMarket /> : <Market />}
+    </>
+  );
+}
 function Market() {
   const s = useGame();
   const [crop, setCrop] = useState('');

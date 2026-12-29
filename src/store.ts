@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { applyAction, type Action, type ResultOf } from './core/actions';
 import { gameNow, newGame, newExtra, SAVE_VERSION, setSpeed, tick, type Extra, type GameState } from './core/game';
-import type { WheelId } from './core/config';
+import type { BoostId, WheelId } from './core/config';
 import type { Account, Brief, News, SocialAction, SocialResult } from './core/social';
+import { trServer } from './i18n';
 import * as remote from './remote';
 
 /** Bản online: server giữ vườn và quyết định kết quả. Bản offline: chạy luật ngay trong trình duyệt. */
@@ -111,7 +112,8 @@ export const store = {
       return await enqueue(async () => {
         const r = await remote.act(action);
         accept(r);
-        return r.result as ResultOf<A>;
+        const result = r.result as ResultOf<A> & { error?: string };
+        return result.error ? { ...result, error: trServer(result.error) } : result;
       });
     } catch (e) {
       return { ok: false, error: e instanceof remote.Offline ? e.message : 'Có lỗi, hãy tải lại trang' };
@@ -152,6 +154,7 @@ export interface Events {
   spot: number;                                   // chạm vào một chỗ đặt đồ
   shift: { from: number; to: number };            // kéo một món sang chỗ khác
   scene: undefined;                               // đổi cách hiện trời
+  boost: { item: BoostId | 'dig'; slots: number[] }; // vừa dùng một món lên các ô này
   shine: number;                                  // cả tầng của ô này sáng lên
   feat: number;                                   // chậu (id) vừa lên +14 hoặc +16
   guide: undefined;                               // xem lại hướng dẫn

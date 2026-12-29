@@ -20,8 +20,8 @@ it('server dùng đúng bảng số trong config.ts', async () => {
     quests: C.QUESTS.map((pool) => pool.map(({ id, kind, goal, ...x }) => ({ id, kind, goal, ...prize(x) }))), dayOffsetHours: C.DAY_OFFSET_HOURS,
     rackPrice: C.RACK_PRICE, rack: C.RACK, checkin: C.CHECKIN.map(prize), stars: C.STARS, starCut: C.STAR_CUT,
     mutants: C.MUTANTS.map(({ id, rate, times, beauty }) => ({ id, rate, times, beauty })), events: C.EVENTS,
-    shop: C.SHOP, awnings: C.AWNINGS.map((x) => x.id), signs: C.SIGNS, hellos: C.HELLOS,
-    achievements: C.ACHIEVEMENTS.map(({ id, goals, title }) => ({ id, goals, title })), achPrizes: C.ACH_PRIZES.map(prize), albumPot: C.ALBUM_POT,
+    shop: C.SHOP, awnings: C.AWNINGS.map(({ id, rank = 0, crown = false }) => ({ id, rank, crown })), streetTitle: C.STREET_TITLE, signs: C.SIGNS, hellos: C.HELLOS,
+    achievements: C.ACHIEVEMENTS.map(({ id, goals, title }) => ({ id, goals, title })), achPrizes: C.ACH_PRIZES.map(prize), albumPot: C.ALBUM_POT, albums: C.ALBUMS.map(({ id, pots, prize: p }) => ({ id, pots, prize: prize(p) })),
     featured: C.FEATURED, gemPot: C.GEM_POT, gemCrop: C.GEM_CROP, play: C.PLAY, journey: C.JOURNEY.map((c) => ({ tasks: c.tasks, prize: prize(c.prize), xpPct: c.xpPct })),
     helpers: C.HELPERS, help: C.HELP,
     cutCap: C.CUT_CAP, seasonPct: C.SEASON_PCT, knacks: Object.fromEntries(Object.entries(C.KNACKS).map(([k, { pct }]) => [k, { pct }])), eggEvery: C.EGG_EVERY,
@@ -66,9 +66,9 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
       () => ({ type: 'fuse', a: pot(), b: pot() }), () => ({ type: 'fuse', a: pot(), b: pot() }), () => ({ type: 'recycle', pots: pick() < 0.5 ? [pot()] : [pot(), pot()] }), () => ({ type: 'wish', wheel: one(['gold', 'gem'] as const), n: one([1, 1, 10, 10, 3]) }),
       () => ({ type: 'decor', def: one(C.DECOR).id }), () => ({ type: 'claim', quest: one(one(C.QUESTS)).id }), () => ({ type: 'claim', quest: one(G.questsOf(s.daily.day)).id }), () => ({ type: 'discard', order: order() }),
       () => ({ type: 'deliver', order: order() }), () => ({ type: 'deliver', order: order() }), () => ({ type: 'deliver', order: order() }),
-      () => ({ type: 'rack', ix: Math.floor(pick() * 4) }), () => ({ type: 'checkin' }), () => ({ type: 'achieve', id: one(C.ACHIEVEMENTS).id }), () => ({ type: 'gift' }),
+      () => ({ type: 'rack', ix: Math.floor(pick() * 4) }), () => ({ type: 'checkin' }), () => ({ type: 'achieve', id: one(C.ACHIEVEMENTS).id }), () => ({ type: 'gift' }), () => ({ type: 'album', id: one(C.ALBUMS).id }), () => ({ type: 'album', id: (C.ALBUMS.find((x) => G.albumReady(s, x.id)) ?? one(C.ALBUMS)).id }),
       () => ({ type: 'stand', ix: Math.floor(pick() * 5), pot: pick() < 0.3 ? null : pot() }), () => ({ type: 'shelf', ix: Math.floor(pick() * 5), item: pick() < 0.3 ? null : item() }),
-      () => ({ type: 'addStand' }), () => ({ type: 'greet' }), () => ({ type: 'greet' }), () => ({ type: 'stock', item: item(), amount: 1 }),
+      () => ({ type: 'addStand' }), () => ({ type: 'auto', on: pick() < 0.6 }), () => ({ type: 'greet' }), () => ({ type: 'greet' }), () => ({ type: 'stock', item: item(), amount: 1 }),
       () => ({ type: 'gemPot', def: one(C.POTS).id }), () => ({ type: 'gemPot', def: one(C.POTS.filter((p) => p.rarity === 3)).id }),
       ...Array(3).fill(() => { const top = s.pots.filter((p) => C.potDef(p.def).rarity === 3 && G.isFree(s, p)); return top.length > 1 ? { type: 'fuse', a: top[0].id, b: top[1].id } : { type: 'gemPot', def: 'stump' }; }) as (() => Action)[],
       // Chậu Thần Thoại được đưa ra vườn, để so khớp cả phép riêng
@@ -96,7 +96,7 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
       ...Array(2).fill(() => ({ type: 'lay', spot: Math.floor(pick() * (s.tiers * C.SPOTS + 1)), id: pick() < 0.2 ? null : one([...Object.keys(s.extra.ground.owned), 'hat']) })) as (() => Action)[],
       () => ({ type: 'shift', from: Number(Object.keys(s.extra.ground.placed)[0] ?? 0), to: Math.floor(pick() * (s.tiers * C.SPOTS + 1)) }),
       () => ({ type: 'style', id: one(C.STYLES).id }), () => { const x = one(C.STYLES); return { type: 'wear', slot: x.slot, id: pick() < 0.2 ? null : x.id }; },
-      () => ({ type: 'treat', who: one(C.HELPERS).id, crop: one(C.CROPS).id }), () => ({ type: 'aim', def: one(C.POTS.filter((p) => p.rarity > 1)).id }), () => ({ type: 'wish', wheel: one(['gold', 'gem'] as const), n: 1, ticket: true }),
+      () => ({ type: 'treat', who: one(C.HELPERS).id, crop: (C.CROPS.filter((c) => (s.produce[c.id] ?? 0) >= C.PALS.n)[0] ?? one(C.CROPS)).id }), () => ({ type: 'aim', def: one(C.POTS.filter((p) => p.rarity > 1)).id }), () => ({ type: 'wish', wheel: one(['gold', 'gem'] as const), n: 1, ticket: true }),
       () => { const hot = s.pots.find((p) => p.plus > 9 && p.plus < 16); return { type: 'enhance', pot: hot?.id ?? pot(), safe: pick() < 0.5 }; },
       () => ({ type: 'look', avatar: pick() < 0.5 ? `crop:${one(C.CROPS).id}` : `pot:${one(C.POTS).id}`, title: pick() < 0.7 ? one(G.titlesOf(s)) : one(C.ACHIEVEMENTS).title,
         awning: one(C.AWNINGS).id, sign: one(C.SIGNS), hello: pick() < 0.9 ? one(C.HELLOS) : 'Xin chào' }),
@@ -113,8 +113,8 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
 
 /** Mọi loại hành động; thêm loại mới mà quên ghi ở đây thì TypeScript báo lỗi. */
 const KINDS: Record<Action['type'], 1> = {
-  plant: 1, harvest: 1, water: 1, place: 1, take: 1, move: 1, tier: 1, stock: 1, stockAll: 1, wish: 1, fill: 1, buy: 1, lock: 1, enhance: 1, forge: 1, fuse: 1, recycle: 1, decor: 1, deliver: 1,
-  discard: 1, claim: 1, rack: 1, checkin: 1, achieve: 1, gift: 1, stand: 1, shelf: 1, addStand: 1, greet: 1, gemPot: 1, gemCrop: 1, play: 1, chapter: 1, hire: 1, dismiss: 1, buyHelper: 1, look: 1,
+  plant: 1, harvest: 1, water: 1, place: 1, take: 1, move: 1, tier: 1, stock: 1, stockAll: 1, auto: 1, wish: 1, fill: 1, buy: 1, lock: 1, enhance: 1, forge: 1, fuse: 1, recycle: 1, decor: 1, deliver: 1,
+  discard: 1, claim: 1, rack: 1, checkin: 1, achieve: 1, album: 1, gift: 1, stand: 1, shelf: 1, addStand: 1, greet: 1, gemPot: 1, gemCrop: 1, play: 1, chapter: 1, hire: 1, dismiss: 1, buyHelper: 1, look: 1,
   dig: 1, boost: 1, brew: 1, trait: 1, aim: 1, chest: 1, weekly: 1, comeback: 1, tidy: 1, ground: 1, lay: 1, shift: 1, style: 1, wear: 1, treat: 1,
 };
 
@@ -123,7 +123,7 @@ it('ván mẫu cho server chơi lại', async () => {
     trace(1, 700, { gold: 100, dust: 3, gems: 30, level: 1 }, 0),
     trace(2, 1200, { gold: 4_000_000, dust: 9000, gems: 90000, level: 60 }, 80),
     trace(3, 1200, { gold: 90_000, dust: 400, gems: 400, level: 6 }, 40),
-    trace(24, 600, { gold: 900_000, dust: 900, gems: 9000, level: 60 }, 20, ['rainbow', 'angel', 'rainbow', 'angel', 'stump', 'stump', 'neon', 'neon', 'lava', 'lava', 'frost', 'dragonfairy', 'pavilion', 'candy']),
+    trace(6, 600, { gold: 900_000, dust: 900, gems: 9000, level: 60 }, 20, ['rainbow', 'angel', 'rainbow', 'angel', 'stump', 'stump', 'neon', 'neon', 'lava', 'lava', 'frost', 'dragonfairy', 'pavilion', 'candy']),
     trace(5, 1500, { gold: 9_000_000, dust: 90_000, gems: 9000, level: 60 }, 60, ['dragonfairy', 'neon', 'aquarium', 'candy', 'bronze', 'woodblock', 'coracle', 'indigo', 'angel'], 14, { id: 0, start: [-150, -12, -250, -10, -6], done: false }, 1.5),
   ];
   const seen = new Set(traces.flatMap((t) => t.log.filter((l) => l.result.ok).map((l) => l.action.type)));

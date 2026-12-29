@@ -8,6 +8,7 @@ import { bus, store, useGame, type Events } from '../store';
 import { Art, Perks, PotImg, Power, RarityTag, act, duration, fmt, useBusy, useNow } from './bits';
 import { Foot } from './frame';
 import { sceneUrl } from '../game/art';
+import { locale } from '../i18n';
 import { toast } from './toast';
 
 const INFO = {
@@ -24,9 +25,9 @@ const useTicket = (s: G.GameState, w: WheelId, n: number) => s.extra.bag[ticketO
 const Price = ({ s, wheel, n }: { s: G.GameState; wheel: WheelId; n: number }) => useTicket(s, wheel, n)
   ? <span className="price"><Art name={`item-${ticketOf(wheel)}`} size={26} /> {G.ticketsFor(wheel, n)} vé</span>
   : <span className="price">{INFO[wheel].coin} {fmt(n === 10 ? WHEELS[wheel].ten : WHEELS[wheel].cost)}</span>;
-export const percent = (odd: number) => `${(odd / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`;
+export const percent = (odd: number) => `${(odd / 100).toLocaleString(locale, { maximumFractionDigits: 2 })}%`;
 /** Tỷ lệ từng chậu, giữ đủ chữ số cho chậu rất hiếm. */
-const tiny = (odd: number) => `${(odd / 100).toLocaleString('vi-VN', { maximumSignificantDigits: 3 })}%`;
+const tiny = (odd: number) => `${(odd / 100).toLocaleString(locale, { maximumSignificantDigits: 3 })}%`;
 export const wishReady = () => canPay(store.state, 'gem', 1) || store.state.extra.bag.gemTicket > 0 || store.state.extra.bag.goldTicket > 0;
 
 const Star = ({ color, size }: { color: string; size?: number }) => (

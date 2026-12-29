@@ -1,6 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/nunito';
-import './ui/style.css';
+
 import { App } from './ui/App';
 import { Loading } from './ui/Loading';
 import { loadArt, needPot } from './game/art';

@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Action } from '../core/actions';
-import { GROUPS, KNACKS, POWERS, RARITIES, SEASONS, TRAITS, cropDef, potDef, type Bag, type BagId, type Rarity } from '../core/config';
+import { GROUPS, GUESTS, KNACKS, POWERS, RARITIES, SEASONS, TRAITS, cropDef, potDef, type Bag, type BagId, type Rarity } from '../core/config';
 import { isPlaced, itemCrop, knackOn, mutantOf, traitPct, type Pot } from '../core/game';
 import type { SocialAction, SocialResult } from '../core/social';
-import { artUrl, onPotArt, ownLook, potUrl } from '../game/art';
+import { POT_ROOM, artUrl, onPotArt, ownLook, potUrl } from '../game/art';
 import { bus, store } from '../store';
+import { lang, locale } from '../i18n';
 import { toast } from './toast';
 
-export const fmt = (n: number) => n.toLocaleString('vi-VN');
+export const fmt = (n: number) => n.toLocaleString(locale);
 /** Số dư trên thanh trên: từ 100 nghìn thì viết gọn. */
-export const short = (n: number) => (n < 1e5 ? fmt(n) : n < 1e6 ? `${fmt(Math.floor(n / 1e3))}K` : `${fmt(Math.floor(n / 1e4) / 100)}tr`);
-export const pct = (n: number) => (n > 0 && n < 0.01 ? `${(Math.ceil(n * 1000) / 10).toLocaleString('vi-VN')}%` : `${Math.round(n * 100)}%`);
+export const short = (n: number) => (n < 1e5 ? fmt(n) : n < 1e6 ? `${fmt(Math.floor(n / 1e3))}K` : `${fmt(Math.floor(n / 1e4) / 100)}${lang === 'vi' ? 'tr' : 'M'}`);
+export const pct = (n: number) => (n > 0 && n < 0.01 ? `${(Math.ceil(n * 1000) / 10).toLocaleString(locale)}%` : `${Math.round(n * 100)}%`);
 
 /** Cơ hội thu thêm của một chậu. Trên 100% thì chắc chắn gấp đôi, phần dư là cơ hội gấp ba. */
 export const bonusText = (b: number) => (b >= 1 ? `Luôn thu gấp đôi${b > 1 ? `, ${pct(b - 1)} gấp ba` : ''}` : `${pct(b)} cơ hội thu gấp đôi`);
@@ -41,8 +42,7 @@ export const ITEMS: Record<BagId, { name: string; text: string }> = {
 export const bagText = (bag: Bag = {}) => (Object.keys(bag) as BagId[]).filter((k) => bag[k]).map((k) => `${bag[k]} ${ITEMS[k].name}`).join(' · ');
 export const prizeText = ({ gold = 0, dust = 0, gems = 0, xp = 0, bag }: { gold?: number; dust?: number; gems?: number; xp?: number; bag?: Bag }) => [gold && `🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, gems && `💎 ${gems}`, xp && `${fmt(xp)} XP`, bagText(bag)].filter(Boolean).join(' · ');
 /** Khách mây của một đơn hàng. */
-const GUEST_NAMES = ['Thỏ Mây', 'Gấu Nâu', 'Cáo Nhỏ', 'Mèo Lười', 'Ếch Xanh', 'Trâu Con', 'Cú Đêm', 'Sóc Nâu'];
-export const guestOf = (o: { id: number }) => { const i = (o.id * 5) % GUEST_NAMES.length; return { art: `guest-${i}`, name: GUEST_NAMES[i] }; };
+export const guestOf = (o: { id: number }) => { const i = (o.id * 5) % GUESTS.length; return { art: `guest-${i}`, name: GUESTS[i] }; };
 
 /** Lần đầu có một mẫu Huyền Thoại trở lên thì mở màn riêng. */
 function celebrate(r: object, known: string[]) {
@@ -85,7 +85,7 @@ export const Art = ({ name, size }: { name: string; size: number }) =>
   <img src={artUrl(name, size)} width={size} height={size} alt="" draggable={false} />;
 export function PotImg({ def, plus = 0, size = 56 }: { def: string; plus?: number; size?: number }) {
   useSyncExternalStore(onPotArt, () => ownLook(def, plus)); // bộ hình của chậu tải xong thì vẽ lại
-  return <img src={potUrl(def, plus, size)} width={size} height={size} alt="" draggable={false} />;
+  return <img className="pot-img" src={potUrl(def, plus, size)} width={size} height={size} style={{ scale: POT_ROOM }} alt="" draggable={false} />;
 }
 export const CropImg = ({ crop, size = 38 }: { crop: string; size?: number }) => <Art name={`icon-${crop}`} size={size} />;
 
@@ -103,7 +103,7 @@ export function rarityPerks(rarity: Rarity) {
   const r = RARITIES[rarity];
   return [
     r.bonus > 0 && `🌾 ${pct(r.bonus)} cơ hội thu gấp đôi`, r.fast > 0 && `⏱️ Cây chín nhanh hơn ${r.fast}%`,
-    r.fit > 0 && `🪴 Trồng đúng nhóm cây thì nhanh thêm ${r.fit}%`, r.dust > 0 && `✨ Cơ hội Bụi Mây tăng ${r.dust}%`, r.luck > 100 && `🌈 Dễ ra đột biến gấp ${(r.luck / 100).toLocaleString('vi-VN')} lần`,
+    r.fit > 0 && `🪴 Trồng đúng nhóm cây thì nhanh thêm ${r.fit}%`, r.dust > 0 && `✨ Cơ hội Bụi Mây tăng ${r.dust}%`, r.luck > 100 && `🌈 Dễ ra đột biến gấp ${(r.luck / 100).toLocaleString(locale)} lần`,
   ].filter((x) => x !== false);
 }
 export const Perks = ({ rarity }: { rarity: Rarity }) => {

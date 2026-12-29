@@ -5,6 +5,7 @@ import * as G from '../core/game';
 import { bus, store, useGame } from '../store';
 import { sfx } from '../sound';
 import type { Sheet } from './App';
+import { locale } from '../i18n';
 import { Art, CropImg, ITEMS, Nature, PotCard, PotImg, Power, RarityTag, act, bonusText, duration, fmt, guestOf, rarityPerks, social, traitText, useBusy, useNow } from './bits';
 import { Foot } from './frame';
 import { GemBuy } from './sheets';
@@ -42,7 +43,7 @@ function CropList({ ix, busy, plant }: { ix: number; busy: boolean; plant: (crop
             <button className="crop" data-guide="crop" disabled={busy || s.gold < cost} onClick={() => plant(c.id)}>
               <CropImg crop={c.id} size={44} />
               <span className="grow"><b>{c.name}</b>{stars > 0 && <span className="stars" aria-label={`${stars} sao thành thạo`}>{'★'.repeat(stars)}</span>}
-                <small>{`${time} · bán ${fmt(c.price)} · ${c.xp} XP · ✨ ${(c.dust * 100).toLocaleString('vi-VN')}%`}</small>
+                <small>{`${time} · bán ${fmt(c.price)} · ${c.xp} XP · ✨ ${(c.dust * 100).toLocaleString(locale)}%`}</small>
                 {(need[c.id] || c.id === quick || fits(c) || season) && <span className="tags">
                   {need[c.id] > 0 && <i className="want">Đơn cần {need[c.id]}</i>}{c.id === quick && <i className="want">Nhiệm vụ</i>}
                   {fits(c) && <i className="fit">{GROUPS[c.group].icon} Hợp chậu</i>}{season && <i className="ripe">{SEASONS[c.season!].icon} Đúng vụ +{SEASON_PCT}%</i>}
@@ -123,13 +124,13 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
             <h3>Tăng tốc</h3>
             {plant.boosted ? <small>Cây này đã dùng một món tăng tốc.</small> : items.length ? <>
               <div className="boosts">{items.map((k) => (
-                <button key={k} disabled={busy || today.boosts >= BOOSTS.perDay} onClick={() => run(async () => { const r = await act({ type: 'boost', item: k, slot: ix }); if (r) { sfx('water'); toast(`Đã dùng ${ITEMS[k].name}${r.slots.length > 1 ? ` cho ${r.slots.length} cây` : ''}`, 'good'); } })}>
+                <button key={k} disabled={busy || today.boosts >= BOOSTS.perDay} onClick={() => run(async () => { const r = await act({ type: 'boost', item: k, slot: ix }); if (r) { close(); bus.emit('boost', { item: k, slots: r.slots }); sfx('water'); toast(`Đã dùng ${ITEMS[k].name}${r.slots.length > 1 ? ` cho ${r.slots.length} cây` : ''}`, 'good'); } })}>
                   <Art name={`item-${k}`} size={40} /><span className="grow"><b>{ITEMS[k].name} ×{bag[k]}</b><small>{ITEMS[k].text}</small></span></button>
               ))}</div>
               <small>Hôm nay đã dùng {today.boosts}/{BOOSTS.perDay} món.</small>
             </> : <small>Kiếm thêm từ nhiệm vụ, đơn hàng và cây đậu.</small>}
             <div className="row"><Art name="item-shovel" size={36} /><small className="grow">{sure ? 'Cây lớn quá nửa, đào sẽ mất cây.' : 'Đào bỏ: mất hạt, ô nghỉ 1 phút'}</small>
-              <button className={sure ? 'danger' : ''} disabled={busy} onClick={() => (grown > 0.5 && !sure ? setSure(true) : run(async () => { if (await act({ type: 'dig', slot: ix })) { sfx('plant'); close(); } }))}>{sure ? 'Vẫn đào' : 'Đào cây'}</button></div>
+              <button className={sure ? 'danger' : ''} disabled={busy} onClick={() => (grown > 0.5 && !sure ? setSure(true) : run(async () => { if (await act({ type: 'dig', slot: ix })) { sfx('plant'); close(); bus.emit('boost', { item: 'dig', slots: [ix] }); } }))}>{sure ? 'Vẫn đào' : 'Đào cây'}</button></div>
             <Foot><button className="water" disabled={plant.watered} onClick={() => { bus.emit('water', ix); close(); }}>{plant.watered ? '💧 Đã tưới' : '💧 Tưới nước, giảm 10% thời gian còn lại'}</button></Foot>
           </>}
         </> : resting > 0 ? <div className="panel"><p>Ô vừa đào đang nghỉ, còn {duration(resting)} nữa thì trồng lại được.</p></div>
@@ -154,7 +155,7 @@ export function AidSheet({ ix, close }: { ix: number; close: () => void }) {
   const { helps } = mine.extra.today, here = helps[g.name] ?? 0, all = Object.values(helps).reduce((a, n) => a + n, 0);
   const help = (how: 'water' | 'feed') => run(async () => {
     const r = await social({ type: 'aid', name: g.name, slot: ix, how });
-    if (r) { sfx('water'); if (how === 'water') bus.emit('watering', [ix]); toast(`Đã giúp ${g.name}, +${r.xp} XP`, 'good'); close(); }
+    if (r) { sfx('water'); if (how === 'water') bus.emit('watering', [ix]); else bus.emit('boost', { item: 'compost', slots: [ix] }); toast(`Đã giúp ${g.name}, +${r.xp} XP`, 'good'); close(); }
     await store.revisit();
   });
   const growing = !!plant && now < plant.readyAt;

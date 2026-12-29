@@ -1,13 +1,15 @@
 import os
+import time
 from pathlib import Path
 
 import click
-from flask import Flask, send_from_directory
+from flask import Flask, g, request, send_from_directory
 from flask_migrate import Migrate
 from sqlalchemy import select
 
 from .models import Player, Report, db
 
+SLOW_MS = 1500  # yêu cầu chậm hơn mức này thì ghi vào nhật ký
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -53,8 +55,19 @@ def create_app(**config) -> Flask:
     def assets(name):  # tên file có mã băm nên trình duyệt giữ được lâu
         return send_from_directory(app.config['DIST'], f'assets/{name}', max_age=365 * 86400)
 
+    @app.get('/<any("manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"):name>')
+    def install(name):  # để cài game ra màn hình chính
+        return send_from_directory(app.config['DIST'], name, max_age=86400)
+
+    @app.before_request
+    def begin():
+        g.began = time.perf_counter()
+
     @app.after_request
     def headers(r):
+        took = (time.perf_counter() - g.get('began', time.perf_counter())) * 1000
+        if took > SLOW_MS or r.status_code >= 500:
+            app.logger.warning('%s %s trả %s sau %d ms', request.method, request.path, r.status_code, took)
         r.headers.setdefault('X-Content-Type-Options', 'nosniff')
         r.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')  # nút Google cần biết tên miền
         r.headers.setdefault('X-Frame-Options', 'DENY')
@@ -74,6 +87,9 @@ def create_app(**config) -> Flask:
         """Các tên bị người chơi báo cáo."""
         for r in db.session.scalars(select(Report).order_by(Report.at.desc())):
             click.echo(f'{r.at:%d/%m %H:%M}  {str(r.other_id)[:6]}  {r.name}')
+
+    from .ops import add_commands
+    add_commands(app)
 
     @app.cli.command('code-hash')
     @click.argument('code')

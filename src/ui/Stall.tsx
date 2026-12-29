@@ -1,13 +1,14 @@
 // Tiệm Mây ở tầng 0: trưng bày, đón khách, quầy hàng và bảng hiệu.
 import { useState } from 'react';
-import { AWNINGS, CROPS, HELLOS, RARITIES, SHOP, SIGNS, cropDef, potDef } from '../core/config';
+import { ACHIEVEMENTS, AWNINGS, CROPS, GROUPS, GUESTS, HELLOS, RANK_NAMES, RARITIES, SHOP, SIGNS, cropDef, potDef } from '../core/config';
 import * as G from '../core/game';
 import * as remote from '../remote';
 import { sfx } from '../sound';
 import { ONLINE, store, useGame } from '../store';
 import { MembersOnly } from './Account';
-import { Avatar, CropImg, PotCard, PotImg, act, duration, fmt, itemName, social, useBusy, useNow } from './bits';
+import { Art, Avatar, CropImg, PotCard, PotImg, act, duration, fmt, itemName, social, useBusy, useNow } from './bits';
 import { changeLook } from './Profile';
+import { tr } from '../i18n';
 import { toast } from './toast';
 import { Counter, Wait, useRemote } from './Village';
 
@@ -99,14 +100,21 @@ function Goods() {
   const now = useNow(500);
   const [busy, run] = useBusy();
   const [item, setItem] = useState<string | null>(null);
-  const g = G.guests(s, now), take = G.takeOf(s), more = G.charm(s), have = g.goods.find((x) => x.item === item)?.n ?? 0;
-  const visits = g.goods.reduce((a, x) => a + Math.ceil(x.n / take), 0);
+  const g = G.guests(s, now), take = G.takeOf(s), have = g.goods.find((x) => x.item === item)?.n ?? 0, { auto } = s.extra.shop;
+  const visits = g.goods.reduce((a, x) => a + Math.ceil(x.n / take), 0), left = g.goods.reduce((a, x) => a + x.n, 0);
+  const who = G.guestAt(s.extra.shop.served + g.waiting), likes = GROUPS[SHOP.tastes[who]], pleased = g.goods.some((x) => cropDef(G.itemCrop(x.item)).group === SHOP.tastes[who]);
   return (
     <>
       <div className="panel">
         <button className="primary till" disabled={busy || !g.till} onClick={() => run(collectTill)}>{g.till ? `Thu 🪙 ${fmt(g.till)} từ ${fmt(g.waiting)} khách` : 'Chưa có tiền để thu'}</button>
-        <small>{g.goods.length ? `Khách sau ${duration(g.next - now)}, mua tối đa ${take} món · hết hàng sau ${duration(g.next - now + (visits - 1) * SHOP.every * 1000)}` : 'Quầy trống. Mỗi phút có một khách, cả lúc bạn vắng.'}
-          {more > 0 && ` Tiệm đẹp nên khách trả thêm ${more}%.`}</small>
+        {g.goods.length ? (
+          <div className="row">
+            <Art name={`guest-${who}`} size={44} />
+            <span className="grow"><b>{GUESTS[who]} tới sau {duration(g.next - now)}</b><small>Thích {likes.icon} {likes.name}{pleased && `, trả thêm ${SHOP.tip}%`}</small>
+              <small>Còn {fmt(left)} món, đủ bán {duration(g.next - now + (visits - 1) * G.visitMs(s))}</small></span>
+          </div>
+        ) : <small>Quầy trống. Mỗi phút có một khách, cả lúc bạn vắng.</small>}
+        <label className="row"><input type="checkbox" role="switch" checked={auto} disabled={busy} onChange={(e) => { const on = e.target.checked; void run(() => act({ type: 'auto', on })); }} /><span className="grow">Hái xong tự bày lên quầy<small>Luôn chừa đủ cho đơn hàng</small></span></label>
       </div>
       <h3>Trên quầy</h3>
       <WoodShelf items={g.goods} chosen={item} onPick={(i) => setItem(i === item ? null : i)} empty="Chưa bày gì." />
@@ -174,19 +182,32 @@ function Showroom() {
   );
 }
 
+/** Danh tiếng của tiệm và phần thưởng của cấp kế tiếp. */
+function Fame() {
+  const s = useGame(), rank = G.shopRank(s), have = G.fame(s), from = SHOP.ranks[rank], to = SHOP.ranks[rank + 1];
+  const next = [...AWNINGS.filter((a) => a.rank === rank + 1).map((a) => `mái ${a.name}`), SHOP.rankShelves[rank + 1] > SHOP.rankShelves[rank] && 'thêm một kệ hoa'].filter(Boolean).join(', ');
+  return (
+    <div className="panel">
+      <div className="row"><b className="grow">{RANK_NAMES[rank]}</b><small>Cấp tiệm {rank + 1}/{SHOP.ranks.length}</small></div>
+      {to !== undefined && <><div className="meter"><i style={{ width: `${((have - from) / (to - from)) * 100}%` }} /></div><small>Danh tiếng {fmt(have)}/{fmt(to)} · cấp sau: {next}</small></>}
+      <small>Mỗi khách mua hàng được 1 điểm, mỗi tim được {SHOP.heart} điểm.</small>
+    </div>
+  );
+}
 function Signboard() {
   const s = useGame();
   const [busy, run] = useBusy();
   const { awning, sign, hello } = s.extra.shop;
   return (
     <>
+      <Fame />
       <h3>Màu mái che</h3>
-      <div className="swatches">{AWNINGS.map((a) => (
-        <button key={a.id} aria-pressed={a.id === awning} disabled={busy} onClick={() => run(() => changeLook({ awning: a.id }))}>
-          <i style={{ background: `repeating-linear-gradient(90deg, ${a.colors[0]} 0 12px, ${a.colors[1]} 12px 24px)` }} />{a.name}</button>
+      <div className="swatches">{AWNINGS.filter((a) => ONLINE || !a.crown).map((a) => (
+        <button key={a.id} aria-pressed={a.id === awning} disabled={busy || !G.awningOpen(s, a.id)} onClick={() => run(() => changeLook({ awning: a.id }))}>
+          <i style={{ background: `repeating-linear-gradient(90deg, ${a.colors[0]} 0 12px, ${a.colors[1]} 12px 24px)` }} />{a.name}{!G.awningOpen(s, a.id) && <small>{a.crown ? '🔒 Top 3 Phố Mây' : `🔒 Cấp tiệm ${a.rank! + 1}`}</small>}</button>
       ))}</div>
-      <label className="field">Tên tiệm<select value={sign} disabled={busy} onChange={(e) => { const v = e.target.value; void run(() => changeLook({ sign: v })); }}>{SIGNS.map((x) => <option key={x}>{x}</option>)}</select></label>
-      <label className="field">Lời chào<select value={hello} disabled={busy} onChange={(e) => { const v = e.target.value; void run(() => changeLook({ hello: v })); }}>{HELLOS.map((x) => <option key={x}>{x}</option>)}</select></label>
+      <label className="field">Tên tiệm<select value={sign} disabled={busy} onChange={(e) => { const v = e.target.value; void run(() => changeLook({ sign: v })); }}>{SIGNS.map((x) => <option key={x} value={x}>{tr(x)}</option>)}</select></label>
+      <label className="field">Lời chào<select value={hello} disabled={busy} onChange={(e) => { const v = e.target.value; void run(() => changeLook({ hello: v })); }}>{HELLOS.map((x) => <option key={x} value={x}>{tr(x)}</option>)}</select></label>
       <p className="muted">{ONLINE ? 'Bạn bè và người có link vườn sẽ thấy tiệm của bạn ngay dưới tầng 1.' : 'Ở bản online, người khác có thể ghé tiệm của bạn.'}</p>
     </>
   );
@@ -196,11 +217,12 @@ function Signboard() {
 export function GuestStall() {
   const s = useGame();
   const [busy, run] = useBusy();
-  const g = store.visiting!, { shop, look } = g.state.extra, outside = !store.player;
+  const g = store.visiting!, { shop, look, achieved, crown } = g.state.extra, outside = !store.player, medals = ACHIEVEMENTS.filter((a) => achieved[a.id]);
   const pots = shop.stands.map((id) => G.findPot(g.state, id)).filter((p) => !!p), items = shop.shelves.filter((x) => x !== null);
   return (
     <>
-      <div className="who"><span className="face"><Avatar look={look.avatar} size={60} /></span><div className="grow"><h3>{shop.sign} của {g.name}</h3><span className="title">{look.title}</span><small>“{shop.hello}”</small></div></div>
+      <div className="who"><span className="face"><Avatar look={look.avatar} size={60} /></span><div className="grow"><h3>{tr(shop.sign)} của {g.name}</h3><span className="title">{tr(look.title)}</span><small>“{tr(shop.hello)}”</small></div></div>
+      <p className="rank">🏮 {RANK_NAMES[G.shopRank(g.state)]}{crown.place > 0 && ` · hạng ${crown.place} Phố Mây tuần trước`}</p>
       <div className="row">
         <span className="grow">💗 {fmt(g.hearts)} tim · đã bán cho {fmt(shop.served)} khách</span>
         {!outside && g.heart !== 'none' && <button className={g.heart === 'open' ? 'primary love' : ''} disabled={busy || g.heart === 'done'} onClick={() => run(async () => {
@@ -215,6 +237,7 @@ export function GuestStall() {
           {items.map((x, i) => <figure key={`i${i}`}><CropImg crop={x} size={66} /><figcaption>{itemName(x)}</figcaption></figure>)}
         </div>
       </>}
+      {medals.length > 0 && <><h3>Tường thành tích</h3><div className="medals">{medals.map((a) => <span key={a.id}>{a.icon} {a.name} <b>{achieved[a.id]}/{a.goals.length}</b></span>)}</div></>}
       <h3>Quầy hàng</h3>
       {!g.offers.length ? <p className="muted">Hôm nay quầy chưa bày gì.</p> : (
         <ul className="list">{g.offers.map((x) => (

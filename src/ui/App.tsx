@@ -25,6 +25,7 @@ import { TodaySheet, WEATHER_INFO, achReady, checkIn, chestReady, openChest, tak
 import { Village, visit } from './Village';
 import { WishSheet, WishShowcase, wishReady } from './Wish';
 import { Avatar, CropImg, act, duration, fmt, short, itemName, social, useBusy, useNow } from './bits';
+import { tr } from '../i18n';
 import { onToast, toast } from './toast';
 
 export type Sheet =
@@ -85,7 +86,7 @@ function Visiting() {
         <span className="grow"><b>Vườn của {g.name}</b><small>Cấp {g.state.level} · {g.state.tiers} tầng · giá trị {fmt(g.value)}</small></span>
         <button className="primary" onClick={() => (outside ? location.assign(location.pathname) : store.leave())}>{outside ? 'Trồng vườn của bạn' : 'Về vườn'}</button>
       </header>
-      {!inside && <div className="quick"><button onClick={() => { bus.emit('toShop', undefined); setInside(true); }}>🏮 Ghé {g.state.extra.shop.sign}</button>{g.friend && <small className="tip">Chạm vào cây để tưới hoặc bón phân giúp</small>}</div>}
+      {!inside && <div className="quick"><button onClick={() => { bus.emit('toShop', undefined); setInside(true); }}>🏮 Ghé {tr(g.state.extra.shop.sign)}</button>{g.friend && <small className="tip">Chạm vào cây để tưới hoặc bón phân giúp</small>}</div>}
       {slot !== null && !inside && <SheetFrame small title={tierOf(slot)} onClose={() => setSlot(null)}><AidSheet ix={slot} close={() => setSlot(null)} /></SheetFrame>}
       {inside && <SheetFrame title="Tiệm Mây" onClose={() => setInside(false)}><GuestStall /></SheetFrame>}
       <Toasts />
@@ -138,7 +139,7 @@ function Garden() {
   const empty = s.slots.flatMap((x, i) => (x.pot !== null && !x.plant && now >= (x.rest ?? 0) ? [i] : []));
   const dry = s.slots.flatMap((x, i) => (x.plant && !x.plant.watered && now < x.plant.readyAt ? [i] : []));
   const calls = s.orders.filter((o) => G.canDeliver(s, o, now)).length;
-  const gifts = todayCalls(s, now), medals = achReady(s).length;
+  const sets = G.albumsReady(s), gifts = todayCalls(s, now), medals = achReady(s).length;
   const till = G.guests(s, now).till, unsold = G.stockable(s, true).reduce((a, x) => a + x.n, 0);
   // Mỗi ngày vào lần đầu thì mở bảng Hôm nay; người mới tinh thì để họ trồng cây trước.
   useEffect(() => { const x = store.state; if (x.stats.harvests && x.extra.checkin.day !== x.daily.day) setSheet((cur) => cur ?? { kind: 'today' }); }, [s.daily.day]); // người đang xem hướng dẫn chưa có cây nào nên không bị chen ngang
@@ -237,6 +238,7 @@ function Garden() {
               onClick={() => (target ? go(target) : (close(), decorating && decorate(false)))}>
               <span aria-hidden>{icon}</span>{name}
               {target?.kind === 'village' && news > 0 && <i className="badge" aria-label="Có tin mới">!</i>}
+              {target?.kind === 'pots' && sets > 0 && <i className="badge" aria-label={`${sets} bộ sưu tầm chờ nhận quà`}>{sets}</i>}
               {target?.kind === 'orders' && calls > 0 && <i className="badge" aria-label={`${calls} việc có thể nhận thưởng`}>{calls}</i>}
             </button>
           ))}

@@ -1,9 +1,9 @@
 // Lựa chọn của riêng máy này, không gửi lên server.
 export type SkyMode = 'auto' | 'real' | '0' | '1' | '2' | '3';
-interface Prefs { sky: SkyMode; lite: boolean; guide: number; /** Lúc rời game gần nhất và số phút hay vắng mặt. */ left: number; away: number }
+interface Prefs { sky: SkyMode; lite: boolean; guide: number; /** Các khung hướng dẫn đã xem. */ told: string[]; /** Lúc rời game gần nhất và số phút hay vắng mặt. */ left: number; away: number }
 const KEY = 'vuon-lung-troi/may-nay';
 const nav = navigator as Navigator & { deviceMemory?: number };
-const base: Prefs = { sky: 'auto', lite: (nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 2, guide: 0, left: 0, away: 30 };
+const base: Prefs = { sky: 'auto', lite: (nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 2, guide: 0, told: [], left: 0, away: 30 };
 let saved: Partial<Prefs> = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>; } catch { /* bản lưu hỏng thì dùng mặc định */ }
 export const prefs: Prefs = { ...base, ...saved };

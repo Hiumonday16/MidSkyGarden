@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
-import { AWNINGS, CHECKIN, EVENTS, GREEN, KNACKS, SLOTS_PER_TIER, SPOTS, TIERS, decorDef, helperDef, potDef } from '../core/config';
+import { locale, tr } from '../i18n';
+import { AWNINGS, BOOSTS, CHECKIN, GUESTS, EVENTS, GREEN, KNACKS, SLOTS_PER_TIER, SPOTS, TIERS, decorDef, helperDef, potDef } from '../core/config';
 import { canGift, eventAt, findPot, guests, helperRoom, knackOn, phaseOf, plantProgress, plantStage, questDone, questsOf, weatherAt } from '../core/game';
 import { prefs } from '../prefs';
 import { bus, store, type Events } from '../store';
@@ -16,7 +17,6 @@ const HOLD = 280; // nhấn giữ chừng này mili giây thì nhấc chậu lê
 /** Khoảng trên và dưới Tiệm Mây, chừa chỗ cho khách và các nút thu hoạch nhanh. */
 const SHOP_GAP = 70;
 /** Khách mây đứng chờ trước tiệm. */
-export const GUESTS = ['Thỏ', 'Gấu', 'Cáo', 'Mèo', 'Ếch', 'Trâu', 'Cú', 'Sóc'];
 const MESSES = ['leaves', 'weed', 'puddle', 'snail', 'leaf', 'web'];
 const EVENT_FACES = { meteor: '🌠', rainbow: '🌈', butterfly: '🦋' };
 const POT_ART = 270;       // bề rộng một chậu trong bộ hình đầu tiên, cây được vẽ theo cỡ này
@@ -46,7 +46,7 @@ interface SlotView {
   drop: Phaser.GameObjects.Container;
   knack: Phaser.GameObjects.Text;
   back: Phaser.GameObjects.Container; front: Phaser.GameObjects.Container; // hiệu ứng của chậu +12 trở lên, sau và trước chậu
-  plus: number; soil: { x: number; y: number; w: number };
+  plus: number; low: number; /* thanh giờ hạ xuống chừng này để không che vòng số */ soil: { x: number; y: number; w: number };
   key: string;
 }
 interface Yard { x: number; box: Phaser.GameObjects.Container; key: string }
@@ -195,6 +195,7 @@ export class GardenScene extends Phaser.Scene {
       bus.on('moved', () => this.settle()),
       bus.on('decorate', (on) => { this.decorating = on; this.rebuild(); }),
       bus.on('scene', () => { this.night = -1; }),
+      bus.on('boost', (b) => { this.focusOn(b.slots[0]); this.time.delayedCall(this.calm ? 0 : 420, () => this.useItem(b)); }), // chờ bảng đóng và cuộn tới nơi
       bus.on('shine', (ix) => this.shine(ix)),
       bus.on('toShop', () => this.glideTo(this.maxScroll)),
       bus.on('toTier', (t) => { if (store.shown.decor.join() !== this.builtDecor) this.rebuild(); this.goTo(t); }), // vẽ lại trước vì vẽ lại sẽ dừng cuộn
@@ -428,7 +429,7 @@ export class GardenScene extends Phaser.Scene {
         this.art(W / 2, cy - 16, 'cloud-1', 150).setAlpha(next ? 1 : 0.6);
         this.text(W / 2, cy - 14, next ? '🔒' : '…', 32, '#6d6080', EMOJI);
         if (next) {
-          this.text(W / 2, cy + 38, `Cấp ${tier.level} · ${tier.gold.toLocaleString('vi-VN')} Gold`, 17, '#ffffff').setStroke('#4a3b5c', 5);
+          this.text(W / 2, cy + 38, `Cấp ${tier.level} · ${tier.gold.toLocaleString(locale)} Gold`, 17, '#ffffff').setStroke('#4a3b5c', 5);
           this.text(W / 2, cy + 62, 'Chạm để mở tầng', 14, '#ffffff').setStroke('#4a3b5c', 4);
         }
       }
@@ -534,7 +535,7 @@ export class GardenScene extends Phaser.Scene {
       m.look = look;
       const front = this.children.getByName('shop') as Phaser.GameObjects.Image;
       front.setTexture('drop');
-      this.canvasTexture('shopfront', drawFront(s.extra.wear.front, m.w, (AWNINGS.find((a) => a.id === x.awning) ?? AWNINGS[0]).colors, x.sign, dpr));
+      this.canvasTexture('shopfront', drawFront(s.extra.wear.front, m.w, (AWNINGS.find((a) => a.id === x.awning) ?? AWNINGS[0]).colors, tr(x.sign), dpr));
       front.setTexture('shopfront').setScale(1 / dpr);
     }
     const pots = x.stands.map((id) => findPot(s, id));
@@ -584,10 +585,10 @@ export class GardenScene extends Phaser.Scene {
       m.items.addAt(this.add.graphics().fillStyle(0xfff3d6).lineStyle(1.5, 0x5a3a24).fillRoundedRect(cx - w / 2, y + 5 * k - h / 2, w, h, 4).strokeRoundedRect(cx - w / 2, y + 5 * k - h / 2, w, h, 4), m.items.getIndex(tag));
     });
     if (g.goods.length) for (const at of [-1, 1]) {
-      const face = put(this.art(m.x + at * m.w * (m.yard - m.y - m.h > 40 ? 0.15 : 0.3), m.yard + 10, `guest-${(n + at + 1) % GUESTS.length}`, 50).setOrigin(0.5, 1));
+      const face = put(this.art(m.x + at * m.w * (m.yard - m.y - m.h > 40 ? 0.15 : 0.3), m.yard + 10, `guest-${(n + (at + 1) / 2) % GUESTS.length}`, 50).setOrigin(0.5, 1));
       if (!this.calm) this.tweens.add({ targets: face, y: face.y - 5, duration: 520 + at * 70, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     }
-    const note = store.visiting ? '' : g.till ? `Khách trả ${g.till.toLocaleString('vi-VN')} Gold, chạm để thu` : g.goods.length ? 'Đang chờ khách' : 'Chạm vào tiệm để bày hàng';
+    const note = store.visiting ? '' : g.till ? `Khách trả ${g.till.toLocaleString(locale)} Gold, chạm để thu` : g.goods.length ? 'Đang chờ khách' : 'Chạm vào tiệm để bày hàng';
     if (note) put(this.text(m.x, m.yard + 38, note, 14, '#ffffff').setStroke('#4a3b5c', 5));
   }
   /** Một khách đi vào, trả tiền rồi đi ra phía bên kia. */
@@ -602,7 +603,7 @@ export class GardenScene extends Phaser.Scene {
       tweens: [{ x: stop, alpha: 1, duration: 1300 }, {
         x: m.x - from * (m.half + 30), alpha: 0, delay: 600, duration: 1700, ease: 'Quad.In',
         onStart: () => {
-          const t = this.text(stop, y - 70, `+${paid.toLocaleString('vi-VN')}`, 19, '#ffe27a').setStroke('#4a3b5c', 5);
+          const t = this.text(stop, y - 70, `+${paid.toLocaleString(locale)}`, 19, '#ffe27a').setStroke('#4a3b5c', 5);
           this.tweens.add({ targets: t, y: t.y - 44, alpha: 0, duration: 1100, ease: 'Cubic.Out', onComplete: () => t.destroy() });
         },
       }],
@@ -850,7 +851,7 @@ export class GardenScene extends Phaser.Scene {
     if (!this.calm) this.tweens.add({ targets: drop, y: drop.y - 4, duration: 700, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     const back = this.add.container(0, 4), front = this.add.container(0, 4), knack = this.text(-cell * 0.36, -h * 0.86, '', 15, '#fff', EMOJI);
     const box = this.add.container(x, y, [shadow, ghost, back, pot, plant, front, bar, time, knack, drop]);
-    this.slots.push({ x, y, w: cell, h: cell * 1.45, box, pot, ghost, plant, bar, time, drop, knack, back, front, plus: 0, soil: { x: 0, y: -h * 0.74, w: w * 0.8 }, key: '' });
+    this.slots.push({ x, y, w: cell, h: cell * 1.45, box, pot, ghost, plant, bar, time, drop, knack, back, front, plus: 0, low: 0, soil: { x: 0, y: -h * 0.74, w: w * 0.8 }, key: '' });
   }
 
   update(time: number, delta: number) {
@@ -904,8 +905,11 @@ export class GardenScene extends Phaser.Scene {
           const at = potSpot(pot.def, pot.plus, this.cell * 0.8);
           v.pot.setTexture(this.potTex(pot.def, pot.plus)).setOrigin(at.ox, at.oy).clearTint();
           v.soil = { x: at.x, y: at.y, w: at.w };
+          v.low = pot.plus ? Phaser.Math.Clamp(at.ch * (1 - at.oy) - 6, 0, 22) : 0;
           this.dress(v, pot.def, pot.plus);
-        } else this.dress(v, '', 0);
+        } else { this.dress(v, '', 0); v.low = 0; }
+        const row = this.slots.filter((x) => x.y === v.y), low = Math.max(...row.map((x) => x.low)); // cả hàng hạ bằng nhau cho thẳng
+        row.forEach((x) => { x.bar.y = low; x.time.y = 18 + low; });
         v.drop.setVisible(!store.visiting && !!slot.plant && stage !== 'ready' && !slot.plant.watered);
         v.plant.setVisible(stage !== 'empty').setAngle(0);
         this.tweens.killTweensOf(v.plant);
@@ -925,7 +929,7 @@ export class GardenScene extends Phaser.Scene {
       if (slot.plant && stage !== 'ready') {
         const w = v.w * 0.66, p = plantProgress(slot.plant, now);
         v.bar.fillStyle(0x2f2745, 0.78).fillRoundedRect(-w / 2, 9, w, 18, 9);
-        v.bar.fillStyle(slot.plant.watered ? 0x2f86c9 : 0x3f9d57, 1).fillRoundedRect(-w / 2 + 2, 11, Math.max(14, (w - 4) * p), 14, 7);
+        v.bar.fillStyle(slot.plant.boosted ? 0xc07a14 : slot.plant.watered ? 0x2f86c9 : 0x3f9d57, 1).fillRoundedRect(-w / 2 + 2, 11, Math.max(14, (w - 4) * p), 14, 7);
         left = short(slot.plant.readyAt - now);
       }
       if (!slot.plant && slot.rest && slot.rest > now) left = `💤 ${short(slot.rest - now)}`;
@@ -963,6 +967,80 @@ export class GardenScene extends Phaser.Scene {
       });
     }
     this.tweens.add({ targets: v.box, scaleX: 1.05, scaleY: 0.95, delay: 330, duration: 110, yoyo: true, repeat: 1, onComplete: () => v.box.setScale(1) });
+  }
+
+  /** Hiện món vừa dùng ngay trên cây: đồng hồ quét cả tầng, phân rắc xuống, phù sa đổ vào chậu, xẻng đào lên. */
+  private useItem({ item, slots }: Events['boost']) {
+    const text = item === 'dig' ? '' : item === 'silt' ? `-${BOOSTS.silt} phút` : `-${BOOSTS[item]}%`;
+    const say = (ix: number) => { if (text) this.effect({ slot: ix, text, burst: item === 'sundial' ? '✨' : undefined }); };
+    if (this.calm) return slots.forEach(say);
+    const hop = (v: SlotView) => this.tweens.add({ targets: v.box, scaleX: 0.94, scaleY: 1.07, duration: 130, yoyo: true, repeat: 1, onComplete: () => v.box.setScale(1) });
+    if (item === 'sundial') return this.turnClock(slots, (ix) => { say(ix); hop(this.slots[ix]); });
+    const v = this.slots[slots[0]];
+    if (!v) return;
+    const top = v.y - v.h * 0.95, tool = this.art(v.x + 44, top - 14, item === 'dig' ? 'item-shovel' : `item-${item}`, 46).setAlpha(0);
+    const crumb = (x: number, y: number, color: number, size: number) => this.add.ellipse(x, y, size, size * 0.8, color).setStrokeStyle(1, 0x3a2a1c, 0.5);
+    const gone = () => tool.destroy();
+    if (item === 'dig') {
+      const y = v.y - v.w * 0.62;
+      tool.setPosition(v.x + 34, y - 44);
+      this.tweens.chain({ targets: tool, tweens: [
+        { x: v.x + 12, y: y - 16, alpha: 1, duration: 170, ease: 'Quad.Out' }, { y: y - 2, duration: 110, ease: 'Quad.In' }, { angle: -32, y: y - 14, duration: 170, ease: 'Quad.Out' },
+        { angle: 0, y: y - 2, duration: 120 }, { angle: -32, y: y - 20, duration: 170, ease: 'Quad.Out' }, { alpha: 0, y: y - 46, duration: 180 }], onComplete: gone });
+      for (let i = 0; i < 14; i++) {
+        const c = crumb(v.x + Phaser.Math.Between(-10, 10), y, [0x6b4427, 0x855a35, 0x4f311c][i % 3], Phaser.Math.Between(5, 9)).setAlpha(0), side = Phaser.Math.Between(-46, 30);
+        this.tweens.chain({ targets: c, tweens: [
+          { alpha: 1, x: c.x + side * 0.55, y: y - Phaser.Math.Between(26, 54), delay: i < 7 ? 300 : 600, duration: 200, ease: 'Quad.Out' },
+          { x: c.x + side, y: v.y + 4, alpha: 0.2, duration: 280, ease: 'Quad.In' }], onComplete: () => c.destroy() });
+      }
+      return;
+    }
+    const silt = item === 'silt', soil = v.y - v.w * 0.55;
+    this.tweens.chain({ targets: tool, tweens: [
+      { x: v.x + 26, alpha: 1, duration: 170, ease: 'Quad.Out' }, { angle: -48, duration: 160 }, { angle: -36, duration: 90, yoyo: true, repeat: 3 }, { alpha: 0, x: v.x + 46, angle: 0, duration: 190, delay: 80 }], onComplete: gone });
+    for (let i = 0; i < 18; i++) {
+      const c = crumb(v.x + Phaser.Math.Between(-4, 12), top + 4, (silt ? [0xd9a441, 0xb9782f, 0x7fb6d6] : [0x5d3d24, 0x7a5230, 0x6fae3d])[i % 3], Phaser.Math.Between(4, 8)).setAlpha(0);
+      this.tweens.chain({ targets: c, tweens: [
+        { alpha: 1, delay: 300 + i * 26, duration: 40 }, { x: v.x + Phaser.Math.Between(-22, 22), y: soil, duration: 300, ease: 'Quad.In' }, { alpha: 0, scale: silt ? 2 : 0.6, duration: 190 }], onComplete: () => c.destroy() });
+    }
+    // vòng sáng dâng lên từ mặt đất khi cây đã ngấm
+    this.time.delayedCall(820, () => {
+      const ring = this.add.ellipse(v.x, soil, v.w * 0.5, v.w * 0.17).setStrokeStyle(4, silt ? 0xffd27a : 0xb4f07a);
+      this.tweens.add({ targets: ring, scale: 1.7, y: soil - v.h * 0.34, alpha: 0, duration: 620, ease: 'Quad.Out', onComplete: () => ring.destroy() });
+      hop(v); say(slots[0]);
+    });
+  }
+  /** Đồng hồ nắng hiện giữa tầng, kim quay một vòng, nắng quét qua các chậu rồi từng cây lớn lên. */
+  private turnClock(slots: number[], hit: (ix: number) => void) {
+    const from = slots[0] - (slots[0] % SLOTS_PER_TIER), row = this.slots.slice(from, from + SLOTS_PER_TIER);
+    if (!row.length) return;
+    const ys = row.map((v) => v.y), y0 = Math.min(...ys) - row[0].h, y1 = Math.max(...ys) + 26, x = this.viewW / 2, y = (y0 + y1) / 2, r = 56;
+    const xs = row.map((v) => v.x), left = Math.min(...xs) - row[0].w / 2, wide = Math.max(...xs) - left + row[0].w / 2;
+    if (!this.textures.exists('sunlight')) { // đốm nắng mờ dần ra mép, kéo dãn để thành quầng sáng và dải nắng
+      const cv = document.createElement('canvas'), c = cv.getContext('2d')!;
+      cv.width = cv.height = 128;
+      const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255,214,110,1)'); g.addColorStop(0.5, 'rgba(255,196,80,.45)'); g.addColorStop(1, 'rgba(255,180,60,0)');
+      c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+      this.textures.addCanvas('sunlight', cv);
+    }
+    const sun = (at: number, w: number, h: number) => this.add.image(at, y, 'sunlight').setDisplaySize(w, h).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    const glow = sun(left + wide / 2, wide * 1.5, (y1 - y0) * 1.5), beam = sun(left, 170, (y1 - y0) * 1.35);
+    const face = this.add.graphics(), hands = this.add.graphics(), icon = this.art(0, -r - 20, 'item-sundial', 58);
+    face.fillStyle(0xfff6dc, 0.94).fillCircle(0, 0, r).lineStyle(6, 0xd99a22).strokeCircle(0, 0, r).lineStyle(2, 0x8a5a10).strokeCircle(0, 0, r + 4);
+    for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6; face.fillStyle(0x8a5a10).fillCircle(Math.cos(a) * (r - 11), Math.sin(a) * (r - 11), i % 3 ? 2 : 4); }
+    const clock = this.add.container(x, y, [face, hands, icon]).setScale(0.2).setAlpha(0), turn = { t: 0 };
+    const paint = () => {
+      const a = turn.t * Math.PI * 2 - Math.PI / 2, b = a / 4 - (Math.PI * 3) / 8;
+      hands.clear().fillStyle(0xf5b52e, 0.45).slice(0, 0, r - 5, -Math.PI / 2, a, false).fillPath();
+      hands.lineStyle(6, 0x5b3a0a).lineBetween(0, 0, Math.cos(b) * r * 0.45, Math.sin(b) * r * 0.45).lineStyle(4, 0x5b3a0a).lineBetween(0, 0, Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72).fillStyle(0x5b3a0a).fillCircle(0, 0, 6);
+    };
+    paint();
+    this.tweens.add({ targets: clock, scale: 1, alpha: 1, duration: 280, ease: 'Back.Out' });
+    this.tweens.add({ targets: glow, alpha: 0.4, duration: 700, yoyo: true, hold: 500, onComplete: () => glow.destroy() });
+    this.tweens.add({ targets: turn, t: 1, delay: 260, duration: 1000, ease: 'Cubic.InOut', onUpdate: paint, onComplete: () => this.tweens.add({ targets: clock, scale: 1.25, alpha: 0, duration: 340, delay: 160, onComplete: () => clock.destroy() }) });
+    this.tweens.add({ targets: beam, x: left + wide, delay: 300, duration: 950, ease: 'Sine.InOut', onStart: () => beam.setAlpha(0.75), onComplete: () => beam.destroy() });
+    slots.forEach((ix) => this.time.delayedCall(330 + (900 * (this.slots[ix].x - left)) / wide, () => { if (this.slots[ix]) hit(ix); }));
   }
 
   private effect({ slot, text, icon, burst }: Events['fx']) {

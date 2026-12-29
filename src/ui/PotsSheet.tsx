@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { RACK_PRICE, KNACKS, MAX_PLUS, FUSE_SURE, FUSE_UP, POTS, PLUS_BONUS, RARITIES, SEASONS, potDef } from '../core/config';
+import { ALBUMS, RACK_PRICE, KNACKS, MAX_PLUS, FUSE_SURE, FUSE_UP, POTS, PLUS_BONUS, RARITIES, SEASONS, potDef, type PotDef } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { ONLINE, store, useGame } from '../store';
-import { Nature, PotCard, PotImg, RarityTag, act, bonusText, fmt, pct, social, Perks, Power } from './bits';
+import { Nature, PotCard, PotImg, RarityTag, act, bonusText, fmt, pct, prizeText, useBusy, social, Perks, Power } from './bits';
 import { Enhance } from './Enhance';
 import { stacks } from './potlist';
+import { toast } from './toast';
 
 /** Chạy hoạt cảnh ngắn rồi mới ra kết quả. Đóng bảng giữa chừng thì không mất gì. */
 function useSuspense(ms: number) {
@@ -20,11 +21,12 @@ function useSuspense(ms: number) {
 
 type Tab = 'enhance' | 'fuse' | 'swap' | 'album';
 export function PotsSheet({ initial }: { initial?: number }) {
+  const ready = G.albumsReady(useGame());
   const [tab, setTab] = useState<Tab>('enhance');
   const tabs: [Tab, string][] = [['enhance', 'Đập chậu'], ['fuse', 'Ghép chậu'], ...(ONLINE ? [['swap', 'Đổi mù'] as [Tab, string]] : []), ['album', 'Bộ sưu tập']];
   return (
     <>
-      <div className="seg">{tabs.map(([k, name]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{name}</button>)}</div>
+      <div className="seg">{tabs.map(([k, name]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{name}{k === 'album' && ready > 0 && ' •'}</button>)}</div>
       {tab === 'enhance' ? <Enhance initial={initial} /> : tab === 'fuse' ? <Fuse /> : tab === 'swap' ? <Swap /> : <Album />}
     </>
   );
@@ -134,28 +136,42 @@ const WAYS = ['Mua ở Cửa hàng bất cứ lúc nào', 'Quầy chậu mỗi n
 function Album() {
   const s = useGame();
   const [open, setOpen] = useState<string | null>(null);
+  const [theme, setTheme] = useState(true);
+  const [busy, run] = useBusy();
   if (open) return <PotDetail id={open} back={() => setOpen(null)} />;
+  const card = (p: PotDef) => {
+    const known = s.discovered.includes(p.id), best = Math.max(0, ...s.pots.filter((x) => x.def === p.id).map((x) => x.plus));
+    return (
+      <button key={p.id} className={`pot-card ${known ? '' : p.rarity >= 3 ? 'unknown' : 'missing'}`} style={{ '--rarity': RARITIES[p.rarity].color } as React.CSSProperties} onClick={() => setOpen(p.id)}>
+        <PotImg def={p.id} plus={known ? best : 0} />
+        <span className="pot-name">{p.name}</span>
+        <small>{known ? (best ? `Cao nhất +${best}` : 'Đã có') : 'Chưa có'}</small>
+        {p.knack && <i className="knack" title={p.knack === 'season' ? `Mùa ${SEASONS[p.season!].name}` : KNACKS[p.knack].when}>{KNACKS[p.knack].icon}</i>}
+      </button>
+    );
+  };
+  const claim = (id: string) => run(async () => { const r = await act({ type: 'album', id }); if (r) { sfx('level'); toast(`Đủ bộ! ${prizeText(r)}`, 'good'); } });
   return (
     <>
-      <p>Đã có {s.discovered.length}/{POTS.length} mẫu</p>
-      {RARITIES.map((r, rarity) => {
+      <div className="row"><p className="grow">Đã có {s.discovered.length}/{POTS.length} mẫu</p>
+        <div className="seg small"><button aria-pressed={theme} onClick={() => setTheme(true)}>Chủ đề</button><button aria-pressed={!theme} onClick={() => setTheme(false)}>Độ hiếm</button></div></div>
+      {theme ? [...ALBUMS].sort((a, b) => +G.albumReady(s, b.id) - +G.albumReady(s, a.id)).map((x) => {
+        const have = G.albumHave(s, x.id), all = x.pots.length, taken = s.extra.albums.includes(x.id);
+        return (
+          <section key={x.id} className="shelfline">
+            <div className="row"><h3 className="grow">{x.icon} {x.name}</h3><small>{have}/{all}</small></div>
+            <div className="row reward"><small className="grow">{taken ? '✅ Đã nhận quà' : `Đủ bộ: ${prizeText(x.prize)}`}</small>
+              {G.albumReady(s, x.id) && <button className="primary" disabled={busy} onClick={() => claim(x.id)}>Nhận quà</button>}</div>
+            {!taken && <div className="meter"><i style={{ width: `${(have / all) * 100}%` }} /></div>}
+            <div className="grid">{x.pots.map((id) => card(potDef(id)))}</div>
+          </section>
+        );
+      }) : RARITIES.map((r, rarity) => {
         const all = POTS.filter((p) => p.rarity === rarity);
         return (
           <section key={r.name} className="shelfline">
             <div className="row"><h3 className="grow" style={{ color: r.color }}>{r.name}</h3><small>{all.filter((p) => s.discovered.includes(p.id)).length}/{all.length}</small></div>
-            <div className="grid">
-              {all.map((p) => {
-                const known = s.discovered.includes(p.id), best = Math.max(0, ...s.pots.filter((x) => x.def === p.id).map((x) => x.plus));
-                return (
-                  <button key={p.id} className={`pot-card ${known ? '' : rarity >= 3 ? 'unknown' : 'missing'}`} style={{ '--rarity': r.color } as React.CSSProperties} onClick={() => setOpen(p.id)}>
-                    <PotImg def={p.id} plus={known ? best : 0} />
-                    <span className="pot-name">{p.name}</span>
-                    <small>{known ? (best ? `Cao nhất +${best}` : 'Đã có') : 'Chưa có'}</small>
-                    {p.knack && <i className="knack" title={p.knack === 'season' ? `Mùa ${SEASONS[p.season!].name}` : KNACKS[p.knack].when}>{KNACKS[p.knack].icon}</i>}
-                  </button>
-                );
-              })}
-            </div>
+            <div className="grid">{all.map(card)}</div>
           </section>
         );
       })}

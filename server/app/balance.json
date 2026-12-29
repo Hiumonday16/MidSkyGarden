@@ -2089,16 +2089,99 @@
    70,
    150
   ],
-  "cropBeauty": 3
+  "cropBeauty": 3,
+  "tastes": [
+   "R",
+   "Q",
+   "H",
+   "C",
+   "H",
+   "L",
+   "D",
+   "Q"
+  ],
+  "tip": 5,
+  "heart": 10,
+  "ranks": [
+   0,
+   200,
+   1500,
+   6000,
+   20000,
+   50000
+  ],
+  "rankShelves": [
+   0,
+   0,
+   1,
+   1,
+   2,
+   2
+  ]
  },
  "awnings": [
-  "berry",
-  "sky",
-  "leaf",
-  "sun",
-  "grape",
-  "night"
+  {
+   "id": "berry",
+   "rank": 0,
+   "crown": false
+  },
+  {
+   "id": "sky",
+   "rank": 0,
+   "crown": false
+  },
+  {
+   "id": "leaf",
+   "rank": 0,
+   "crown": false
+  },
+  {
+   "id": "sun",
+   "rank": 0,
+   "crown": false
+  },
+  {
+   "id": "grape",
+   "rank": 0,
+   "crown": false
+  },
+  {
+   "id": "night",
+   "rank": 0,
+   "crown": false
+  },
+  {
+   "id": "lotus",
+   "rank": 1,
+   "crown": false
+  },
+  {
+   "id": "jade",
+   "rank": 2,
+   "crown": false
+  },
+  {
+   "id": "dusk",
+   "rank": 3,
+   "crown": false
+  },
+  {
+   "id": "silk",
+   "rank": 4,
+   "crown": false
+  },
+  {
+   "id": "gold",
+   "rank": 5,
+   "crown": false
+  },
+  {
+   "id": "star",
+   "rank": 0,
+   "crown": true
+  }
  ],
+ "streetTitle": "Ngôi sao Phố Mây",
  "signs": [
   "Tiệm Mây",
   "Góc Nắng",
@@ -2278,6 +2361,205 @@
   }
  ],
  "albumPot": "angel",
+ "albums": [
+  {
+   "id": "yard",
+   "pots": [
+    "clay",
+    "pine",
+    "pebble",
+    "jar",
+    "coconut",
+    "terrazzo"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 5,
+    "gems": 5,
+    "pot": null,
+    "bag": {
+     "goldTicket": 3
+    }
+   }
+  },
+  {
+   "id": "country",
+   "pots": [
+    "bamboo",
+    "waterwheel",
+    "koi",
+    "leafhat",
+    "coracle"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 10,
+    "gems": 10,
+    "pot": null,
+    "bag": {
+     "goldTicket": 5,
+     "silt": 2
+    }
+   }
+  },
+  {
+   "id": "kiln",
+   "pots": [
+    "porcelain",
+    "slate",
+    "indigo",
+    "celadon",
+    "crackle",
+    "chudau",
+    "flambe"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 15,
+    "gems": 10,
+    "pot": null,
+    "bag": {
+     "goldTicket": 5,
+     "gemTicket": 1
+    }
+   }
+  },
+  {
+   "id": "forest",
+   "pots": [
+    "brocade",
+    "sapa",
+    "mint",
+    "coral",
+    "amethyst"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 15,
+    "gems": 10,
+    "pot": null,
+    "bag": {
+     "gemTicket": 2,
+     "compost": 3
+    }
+   }
+  },
+  {
+   "id": "wonder",
+   "pots": [
+    "gear",
+    "aquarium",
+    "frost",
+    "dewglass",
+    "lava"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 15,
+    "gems": 10,
+    "pot": null,
+    "bag": {
+     "gemTicket": 2,
+     "sundial": 1
+    }
+   }
+  },
+  {
+   "id": "craft",
+   "pots": [
+    "nacre",
+    "lacquer",
+    "woodblock",
+    "puppet",
+    "bronze"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 20,
+    "gems": 20,
+    "pot": null,
+    "bag": {
+     "gemTicket": 3
+    }
+   }
+  },
+  {
+   "id": "feast",
+   "pots": [
+    "peach",
+    "mooncake",
+    "candy",
+    "starlamp"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 20,
+    "gems": 20,
+    "pot": null,
+    "bag": {
+     "gemTicket": 4,
+     "sundial": 1
+    }
+   }
+  },
+  {
+   "id": "land",
+   "pots": [
+    "tripods",
+    "hoian",
+    "pavilion",
+    "halong",
+    "stump"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 40,
+    "gems": 50,
+    "pot": null,
+    "bag": {
+     "gemTicket": 9
+    }
+   }
+  },
+  {
+   "id": "legend",
+   "pots": [
+    "drum",
+    "dragon",
+    "giong",
+    "lacbird",
+    "dragonfairy"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 80,
+    "gems": 100,
+    "pot": null,
+    "bag": {
+     "gemTicket": 18
+    }
+   }
+  },
+  {
+   "id": "dream",
+   "pots": [
+    "crescent",
+    "cauldron",
+    "neon",
+    "rainbow",
+    "angel"
+   ],
+   "prize": {
+    "gold": 0,
+    "dust": 80,
+    "gems": 100,
+    "pot": null,
+    "bag": {
+     "gemTicket": 18
+    }
+   }
+  }
+ ],
  "featured": {
   "share": 0.5,
   "picks": {
@@ -3130,6 +3412,7 @@
   },
   "gift": 0,
   "achieved": {},
+  "albums": [],
   "grown": {},
   "mutants": 0,
   "shop": {
@@ -3151,7 +3434,8 @@
    "served": 0,
    "awning": "berry",
    "sign": "Tiệm Mây",
-   "hello": "Mời bạn ghé chơi!"
+   "hello": "Mời bạn ghé chơi!",
+   "auto": false
   },
   "wish": {
    "gold": 0,
@@ -3205,6 +3489,11 @@
    "by": {}
   },
   "ties": {},
-  "feat": null
+  "feat": null,
+  "crown": {
+   "week": 0,
+   "place": 0,
+   "n": 0
+  }
  }
 }

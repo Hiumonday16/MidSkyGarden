@@ -9,6 +9,8 @@ Chơi tại https://midskygarden.onrender.com (server miễn phí, lần mở đ
 - Tiệm Mây ở tầng 0: trưng chậu và hoa, đón khách mây, bày bán, nhận tim từ người ghé thăm.
 - Bốn mùa, nắng mưa, ngày đêm, trang trí và điểm Xanh mát; thăm vườn bạn để tưới và bón phân giúp.
 - Điểm danh, ba nhiệm vụ đổi mỗi ngày, sự kiện ngắn hai giờ một lần, 11 thành tích và danh hiệu.
+- Phố Mây để dạo qua tiệm của người khác, Chợ chậu bán chậu bằng Gold, khách quen có món thích riêng, sáu cấp tiệm.
+- Tiếng Việt và tiếng Anh, chọn ở lần vào đầu tiên.
 - Đăng nhập Google để giữ vườn trên mọi máy; bảng xếp hạng, chợ, đổi chậu mù, bạn bè, trang cá nhân, link vườn công khai.
 
 Game có hai bản dùng chung giao diện:
@@ -40,6 +42,31 @@ npm run sync           # sau khi sửa config.ts hoặc luật chơi: cập nh�
 Luật chơi có hai bản: TypeScript (offline, mô phỏng) và Python (server). `npm run sync` ghi lại các ván mẫu từ bản TypeScript;
 `npm run test:server` bắt bản Python chơi lại và phải ra đúng từng bước. Sửa một bên mà quên bên kia thì test báo lỗi.
 
+## Kiến trúc
+
+```mermaid
+flowchart LR
+  subgraph Browser[Trình duyệt]
+    UI[Bảng React] --> Store[store.ts]
+    Scene[Vườn Phaser] --> Store
+  end
+  Store -->|hành động, có mã chống gửi lặp| API[Flask API]
+  Store -->|bản offline| Core[Luật chơi TypeScript]
+  API --> Rules[Luật chơi Python]
+  API --> Social[Chợ, bạn bè, Phố Mây]
+  Rules --> DB[(PostgreSQL)]
+  Social --> DB
+  Core -. ván mẫu so từng bước .- Rules
+```
+
+Server không chạy ngầm: khách mua hàng, ca làm và cây chín được tính bù mỗi khi người chơi mở vườn.
+
+## Ngôn ngữ
+
+Code viết tiếng Việt như thường. Lúc build, `tools/i18n.mjs` bọc mọi câu tiếng Việt và tra trong `src/i18n/en.json`, khóa là chính câu tiếng Việt.
+`{0}` là chỗ điền, `{0|pot|pots}` chọn số ít hay số nhiều. Thêm câu mới thì chạy `node tools/i18n_list.mjs` để xem câu nào chưa dịch; `npm test` báo lỗi nếu còn thiếu.
+Câu không dấu (như `Kho`) phải tự thêm vào `en.json` thì mới được dịch.
+
 ## Cấu trúc
 
 | Thư mục | Nội dung |
@@ -55,6 +82,8 @@ Luật chơi có hai bản: TypeScript (offline, mô phỏng) và Python (server
 | `src/sound.ts` | Nhạc nền và hiệu ứng âm thanh, tạo bằng Web Audio |
 | `server/app/models.py` | Các bảng dữ liệu và ràng buộc |
 | `server/app/api.py` | API, phiên khách, đăng nhập Google, chống gửi lặp |
+| `server/app/limits.py`, `ops.py` | Giới hạn số lần gọi; lệnh quản lý: khóa vườn, xem sổ thu chi, sao lưu |
+| `src/i18n/`, `tools/i18n.mjs` | Bản tiếng Anh và công cụ dịch lúc build |
 | `server/migrations/` | Thay đổi cấu trúc database (Alembic) |
 
 ## Đưa lên mạng
@@ -72,6 +101,21 @@ Xem tiến độ người chơi thử (đặt `DATABASE_URL` trước): `server\
 
 Các tên bị người chơi báo cáo: `server\py.cmd -m flask --app app:create_app reports`
 
+### Quản lý và sao lưu
+
+Đặt `DATABASE_URL` trước, rồi chạy `server\py.cmd -m flask --app app:create_app` kèm một lệnh:
+
+| Lệnh | Việc |
+| --- | --- |
+| `stats` | Số vườn, người chơi quay lại |
+| `suspects` | Vườn kiếm Gold bất thường |
+| `ledger TÊN -n 50` | Sổ thu chi của một người |
+| `ban TÊN`, `unban TÊN` | Khóa hoặc mở lại một vườn |
+| `backup FILE` | Chép toàn bộ database ra một file |
+| `restore FILE` | Nạp lại file đó vào một database trống |
+
+File sao lưu có dữ liệu người chơi, đừng đưa vào git.
+
 ### Bật đăng nhập Google
 
 1. Vào https://console.cloud.google.com, tạo một project.
@@ -83,8 +127,6 @@ Các tên bị người chơi báo cáo: `server\py.cmd -m flask --app app:creat
 Google cần thêm link trang chủ và link chính sách riêng tư (địa chỉ web của game thêm `/privacy`) ở mục **Branding** thì mới cho Publish.
 
 Server chỉ lưu mã số Google cấp cho mỗi người, không lưu Gmail.
-
-Trước khi mở cho người lạ: giới hạn số lần tạo vườn và sao lưu database.
 
 ## Cân bằng
 

@@ -57,6 +57,7 @@ class Player(db.Model):
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
     name: Mapped[str | None] = mapped_column(String(20))
     share_code: Mapped[str | None] = mapped_column(String(16), unique=True)  # có mã thì ai có link cũng xem được vườn
+    banned: Mapped[bool] = mapped_column(default=False, server_default='false')  # khóa bằng lệnh `flask ban`
     # Tính lại sau mỗi hành động để xếp hạng nhanh.
     wealth: Mapped[int] = mapped_column(BigInteger, default=0, server_default='0')
     best_score: Mapped[int] = mapped_column(default=0, server_default='0')  # độ hiếm * 100 + cấp
@@ -84,6 +85,7 @@ class Pot(db.Model):
     fails: Mapped[int] = mapped_column(default=0)  # không dùng nữa, giữ cột để khỏi phải sửa bảng
     locked: Mapped[bool] = mapped_column(default=False)
     trait: Mapped[str | None] = mapped_column(String(16))  # thuộc tính chọn từ +14
+    bound: Mapped[bool] = mapped_column(default=False, server_default='false')  # chậu quà, không bán được
     created_at: Mapped[Time] = mapped_column(server_default=func.now())
     consumed_at: Mapped[Time | None]
 
@@ -194,6 +196,30 @@ class Listing(db.Model):
     amount: Mapped[int]
     price: Mapped[int] = mapped_column(BigInteger)  # giá mỗi quả
     status: Mapped[str] = mapped_column(String(16), default='open')
+    created_at: Mapped[Time] = mapped_column(server_default=func.now())
+    sold_at: Mapped[Time | None]
+
+
+class PotListing(db.Model):
+    """Chậu bày ở Chợ chậu. Khi bày, chậu gốc được đánh dấu `consumed_at`; người mua nhận một chậu mới giống hệt."""
+    __tablename__ = 'pot_listings'
+    __table_args__ = (
+        CheckConstraint("status IN ('open', 'sold', 'closed', 'back')", name='status'),
+        CheckConstraint('price > 0', name='price'),
+        Index('ix_pot_listings_open', 'rarity', 'price', postgresql_where=text("status = 'open'")),
+        Index('ix_pot_listings_seller', 'seller_id', 'status'),
+        Index('ix_pot_listings_buyer', 'buyer_id', 'sold_at'),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    seller_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('players.id'))
+    buyer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('players.id'))
+    pot_id: Mapped[int] = mapped_column(ForeignKey('pots.id'), index=True)
+    definition: Mapped[str] = mapped_column(String(32))
+    rarity: Mapped[int]
+    plus: Mapped[int]
+    trait: Mapped[str | None] = mapped_column(String(16))
+    price: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(16), default='open')  # back là đã cất lại, closed là đã nhận tiền
     created_at: Mapped[Time] = mapped_column(server_default=func.now())
     sold_at: Mapped[Time | None]
 

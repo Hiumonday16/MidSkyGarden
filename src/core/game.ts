@@ -3,13 +3,13 @@ import {
   ACHIEVEMENTS, ACH_PRIZES, ALBUM_POT, AWNINGS, BOOSTS, CHECKIN, COMEBACK, COMPOST_WORTH, CUT_CAP, DAY_CHEST, DAY_ENDS, DIG_REST, DROP, EGG_EVERY, GREEN, GROUND, KNACKS, PALS, PROTECT, SEASON_PCT, SPOTS, STYLES,
   TRAITS, TRAIT_COST, TRAIT_FROM, WEATHER, WEEK_CHEST, WEEK_TASKS, COMMON_POT_PRICE, CROPS, DAY_OFFSET_HOURS, DECOR, DEFAULT_SPEED, ENHANCE, EVENTS,
   FEATURED, FIRST_TITLE, FORGE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_SURE, FUSE_UP, GEM_CROP, GEM_POT, HELLOS, HELP, HELPERS, JOURNEY, MAX_PLUS, MUTANTS, ORDERS, PLAY, PLUS_BONUS, POTS, POT_VALUES,
-  QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, WINGS_PCT, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, START_DUST, START_GEMS, START_GOLD, START_SPARES,
-  TIERS, TIER_GEMS, VALUE_TIERS, WATER_CUT, WHEELS, cropDef, decorDef, groundDef, helperDef, potDef, styleDef, xpToNext, type Bag, type BagId, type BoostId, type Metric, type Prize, type QuestDef, type TraitId, type WheelId,
+  QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, WINGS_PCT, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, STREET_TITLE, START_DUST, START_GEMS, START_GOLD, START_SPARES,
+  TIERS, TIER_GEMS, VALUE_TIERS, WATER_CUT, WHEELS, ALBUMS, albumDef, cropDef, decorDef, groundDef, helperDef, potDef, styleDef, xpToNext, type Bag, type BagId, type BoostId, type Metric, type Prize, type QuestDef, type TraitId, type WheelId,
 } from './config';
 
 export const SAVE_VERSION = 3;
 
-export interface Pot { id: number; def: string; plus: number; locked: boolean; trait?: TraitId }
+export interface Pot { id: number; def: string; plus: number; locked: boolean; trait?: TraitId; /** Chậu quà, không bán ở Chợ chậu được. */ bound?: true; /** Bán được từ lúc này (bản online). */ hold?: number }
 /** `boosted`: đã dùng một món tăng tốc. `helped`: đã được một người bạn giúp. */
 export interface Plant { crop: string; plantedAt: number; readyAt: number; watered: boolean; boosted?: boolean; helped?: boolean }
 /** `rest`: đất đang nghỉ tới lúc này, sau khi đào cây bằng xẻng. */
@@ -30,6 +30,8 @@ export interface Shop {
   goods: { item: string; n: number }[];
   since: number; waiting: number; till: number; served: number;
   awning: string; sign: string; hello: string;
+  /** Hái xong thì tự bày nông sản thường lên quầy. */
+  auto: boolean;
 }
 /** Các phần thêm từ M7 đến M9. Server giữ nguyên cả cụm này trong một cột JSON, nên hai bên phải giống nhau từng trường. */
 export interface Extra {
@@ -46,6 +48,8 @@ export interface Extra {
   gift: number;
   /** Số mốc đã nhận của từng thành tích. */
   achieved: Record<string, number>;
+  /** Các bộ sưu tầm đã nhận quà. */
+  albums: string[];
   /** Số lần đã thu hoạch từng loại cây. */
   grown: Record<string, number>;
   mutants: number;
@@ -79,6 +83,8 @@ export interface Extra {
   aid: { day: number; n: number; by: Record<string, { water: number; feed: number }> };
   /** Điểm thân thiết với bạn bè; chậu vừa lên +16 để bạn bè chúc mừng. */
   ties: Record<string, number>; feat: { def: string; day: number } | null;
+  /** Phố Mây: tuần đã xét giải gần nhất, hạng của tuần đó (0 là ngoài top 3), và số lần vào top 3. */
+  crown: { week: number; place: number; n: number };
 }
 /** Một ca làm ở một tầng. `at` là lúc đi vòng gần nhất; hết ca thì `done` và chờ người chơi xem kết quả. */
 export interface Job {
@@ -87,17 +93,17 @@ export interface Job {
 }
 export const newExtra = (): Extra => ({
   today: { water: 0, fuse: 0, greet: 0, gifts: 0, plays: 0, boosts: 0, chest: false, tidy: [], helps: {} },
-  rack: [], checkin: { day: 0, n: 0 }, gift: 0, achieved: {}, grown: {}, mutants: 0,
+  rack: [], checkin: { day: 0, n: 0 }, gift: 0, achieved: {}, albums: [], grown: {}, mutants: 0,
   shop: {
     stands: Array(SHOP.stands).fill(null), shelves: Array(SHOP.shelves).fill(null), goods: [], since: 0, waiting: 0, till: 0, served: 0,
-    awning: AWNINGS[0].id, sign: SIGNS[0], hello: HELLOS[0],
+    awning: AWNINGS[0].id, sign: SIGNS[0], hello: HELLOS[0], auto: false,
   },
   wish: { gold: 0, gem: 0, n: 0, aim: null, sure: false },
   look: { avatar: `crop:${CROPS[0].id}`, title: FIRST_TITLE },
   seeds: [], plays: 0, journey: 0, fuseMiss: 0, helpers: { owned: [], jobs: [], n: 0 },
   bag: { goldTicket: 0, gemTicket: 0, compost: 0, silt: 0, sundial: 0 }, eggs: 0, paid: 0, special: 0, sky: 0, seen: 0, back: false,
   week: { id: 0, start: [], done: false }, clean: 15, ground: { owned: {}, placed: {} }, styles: [], wear: {}, pals: {},
-  aid: { day: 0, n: 0, by: {} }, ties: {}, feat: null,
+  aid: { day: 0, n: 0, by: {} }, ties: {}, feat: null, crown: { week: 0, place: 0, n: 0 },
 });
 export interface GameState {
   version: number;
@@ -422,8 +428,8 @@ export function unlockTier(s: GameState): Result {
 }
 
 // ---- Mua chậu ----
-function addPot(s: GameState, def: string): Pot {
-  const pot = { id: s.nextPotId++, def, plus: 0, locked: false };
+function addPot(s: GameState, def: string, bound = false): Pot {
+  const pot: Pot = { id: s.nextPotId++, def, plus: 0, locked: false, ...(bound && { bound }) };
   s.pots.push(pot);
   if (!s.discovered.includes(def)) s.discovered.push(def);
   return pot;
@@ -607,14 +613,14 @@ export function fuse(s: GameState, aId: number, bId: number, rng: Rng):
   const upgraded = rng() < pv.upRate;
   const pool = upgraded ? pv.up : pv.same;
   const def = pool[Math.floor(rng() * pool.length)];
-  const isNew = !s.discovered.includes(def);
+  const isNew = !s.discovered.includes(def), bound = !!findPot(s, aId)!.bound || !!findPot(s, bId)!.bound;
   if (potDef(findPot(s, aId)!.def).rarity === 3) s.extra.fuseMiss = upgraded ? 0 : s.extra.fuseMiss + 1;
   s.gold -= pv.fee;
   s.dust += pv.refund;
   s.pots = s.pots.filter((p) => p.id !== aId && p.id !== bId);
   s.stats.fusions++;
   s.extra.today.fuse++;
-  return { ok: true, pot: addPot(s, def), upgraded, isNew, refund: pv.refund };
+  return { ok: true, pot: addPot(s, def, bound), upgraded, isNew, refund: pv.refund };
 }
 
 /** Tái chế một hoặc nhiều chậu; có chậu nào không được thì không chậu nào bị mất. */
@@ -690,6 +696,7 @@ export function specialDue(s: GameState) {
 export function tick(s: GameState, now: number, rng: Rng) {
   const x = s.extra;
   settle(s, now);
+  while (x.shop.shelves.length < SHOP.shelves + SHOP.rankShelves[shopRank(s)]) x.shop.shelves.push(null);
   rains(s, now, rng);
   if (x.seen && now - x.seen >= COMEBACK.days * DAY) x.back = true;
   x.seen = now;
@@ -771,10 +778,10 @@ function award(s: GameState, prize: Prize, rng: Rng, def?: string): Won {
   s.gold += won.gold;
   s.dust += won.dust;
   s.gems += won.gems;
-  if (def) return { ...won, pot: addPot(s, def) };
+  if (def) return { ...won, pot: addPot(s, def, true) };
   if (prize.pot === undefined) return won;
   const pool = POTS.filter((p) => p.rarity === prize.pot);
-  return { ...won, pot: addPot(s, pool[Math.floor(rng() * pool.length)].id) };
+  return { ...won, pot: addPot(s, pool[Math.floor(rng() * pool.length)].id, true) };
 }
 
 export function claim(s: GameState, questId: string, rng: Rng): Result<Won> {
@@ -840,7 +847,19 @@ export function achieve(s: GameState, id: Metric, rng: Rng): Result<Won> {
   s.extra.achieved[id] = step + 1;
   return { ok: true, ...award(s, ACH_PRIZES[step], rng, id === 'album' && step === a.goals.length - 1 ? ALBUM_POT : undefined) };
 }
-export const titlesOf = (s: GameState) => [FIRST_TITLE, ...ACHIEVEMENTS.filter((a) => achStep(s, a.id) >= 2).map((a) => a.title)];
+/** Số mẫu đã có trong một bộ sưu tầm, và bộ đủ chậu mà chưa nhận quà. */
+export const albumHave = (s: GameState, id: string) => albumDef(id).pots.filter((x) => s.discovered.includes(x)).length;
+export const albumReady = (s: GameState, id: string) => !s.extra.albums.includes(id) && albumHave(s, id) === albumDef(id).pots.length;
+export const albumsReady = (s: GameState) => ALBUMS.filter((x) => albumReady(s, x.id)).length;
+export function claimAlbum(s: GameState, id: string, rng: Rng): Result<Won> {
+  if (s.extra.albums.includes(id)) return fail('Đã nhận quà của bộ này');
+  if (!albumReady(s, id)) return fail('Chưa đủ chậu của bộ này');
+  s.extra.albums.push(id);
+  return { ok: true, ...award(s, albumDef(id).prize, rng) };
+}
+export const titlesOf = (s: GameState) => [FIRST_TITLE, ...ACHIEVEMENTS.filter((a) => achStep(s, a.id) >= 2).map((a) => a.title), ...(s.extra.crown.n ? [STREET_TITLE] : [])];
+/** Mái che đã mở theo cấp tiệm, hoặc nhờ từng vào top Phố Mây. */
+export const awningOpen = (s: GameState, id: string) => { const a = AWNINGS.find((x) => x.id === id); return !!a && (a.crown ? s.extra.crown.n > 0 : shopRank(s) >= (a.rank ?? 0)); };
 
 export type EventKind = (typeof EVENTS.kinds)[number];
 export interface Happening { id: number; kind: EventKind; from: number; to: number }
@@ -889,13 +908,20 @@ export const charm = (s: GameState) => { const b = beauty(s); return Math.floor(
 export const takeOf = (s: GameState) => SHOP.take + s.tiers;
 /** Vườn xanh mát thì khách tới thường hơn. */
 export const visitMs = (s: GameState) => Math.floor((SHOP.every * 100_000) / (100 + greenPerk(s).guests));
+/** Khách thứ `n` là ai trong tám khách quen, và có thích món này không. */
+export const guestAt = (n: number) => n % SHOP.tastes.length;
+const likes = (n: number, item: string) => cropDef(itemCrop(item)).group === SHOP.tastes[guestAt(n)];
+/** Danh tiếng và cấp tiệm (từ 0). */
+export const fame = (s: GameState) => s.extra.shop.served + s.stats.hearts * SHOP.heart;
+export const shopRank = (s: GameState) => SHOP.ranks.filter((n) => fame(s) >= n).length - 1;
 /** Quầy hàng tính tới lúc `now`: khách lần lượt ghé, xoay vòng qua các món. Hết hàng thì không ai tới. */
 export function guests(s: GameState, now: number) {
   const shop = s.extra.shop, goods = shop.goods.map((x) => ({ ...x })), pct = 100 + charm(s), take = takeOf(s), every = visitMs(s);
   let came = 0, units = 0, till = shop.till;
   for (let left = goods.length ? Math.floor((now - shop.since) / every) : 0; left > 0 && goods.length; left--) {
-    const i = (shop.served + shop.waiting + came++) % goods.length, x = goods[i], n = Math.min(x.n, take);
-    till += Math.floor((itemPrice(x.item) * n * pct * seasonPct(itemCrop(x.item), now)) / 10_000);
+    const who = shop.served + shop.waiting + came++, like = goods.findIndex((x) => likes(who, x.item));
+    const i = like < 0 ? who % goods.length : like, x = goods[i], n = Math.min(x.n, take);
+    till += Math.floor((itemPrice(x.item) * n * (pct + (like < 0 ? 0 : SHOP.tip)) * seasonPct(itemCrop(x.item), now)) / 10_000);
     units += n;
     x.n -= n;
     if (!x.n) goods.splice(i, 1);
@@ -933,6 +959,13 @@ export function stockAll(s: GameState, keep: boolean, now: number): Result<{ sto
   for (const x of all) stock(s, x.item, x.n, now);
   return { ok: true, stocked: all.reduce((a, x) => a + x.n, 0) };
 }
+/** Bật thì mỗi lần hái xong, nông sản thường tự lên quầy, vẫn chừa đủ cho đơn đang mở. */
+export function setAuto(s: GameState, on: boolean, now: number): Result {
+  s.extra.shop.auto = on;
+  autoStock(s, now);
+  return { ok: true };
+}
+export function autoStock(s: GameState, now: number) { if (s.extra.shop.auto) stockAll(s, true, now); }
 export function setStand(s: GameState, ix: number, potId: number | null, now: number): Result {
   const { stands } = s.extra.shop;
   if (!(ix >= 0 && ix < stands.length)) return fail('Bệ này chưa mở');
@@ -1063,6 +1096,7 @@ export function helperFee(s: GameState, id: string) {
 }
 /** Làm các vòng đã tới giờ. Người làm hái không ra Bụi Mây hay đột biến, không tính nhiệm vụ và sao thành thạo. */
 function work(s: GameState, now: number, rng: Rng) {
+  let ended = false;
   for (const j of s.extra.helpers.jobs) {
     if (j.done) continue;
     const h = helperDef(j.who);
@@ -1093,8 +1127,9 @@ function work(s: GameState, now: number, rng: Rng) {
         }
       }
     }
-    if (now >= j.until) { j.done = true; refund(s, j); sweep(s); }
+    if (now >= j.until) { j.done = ended = true; refund(s, j); sweep(s); }
   }
+  if (ended) autoStock(s, now);
 }
 /** Hết ca thì người làm dọn giúp một chỗ. */
 function sweep(s: GameState) {
@@ -1277,7 +1312,7 @@ export function setLook(s: GameState, look: Look): Result {
   const mine = kind === 'crop' ? !!cropDef(id) && cropUnlocked(s, id) : kind === 'pot' && s.discovered.includes(id);
   if (!mine || look.avatar !== `${kind}:${id}`) return fail('Bạn chưa có hình này');
   if (!titlesOf(s).includes(look.title)) return fail('Bạn chưa có danh hiệu này');
-  if (!AWNINGS.some((x) => x.id === look.awning) || !SIGNS.includes(look.sign) || !HELLOS.includes(look.hello)) return fail('Mẫu này không có');
+  if (!awningOpen(s, look.awning) || !SIGNS.includes(look.sign) || !HELLOS.includes(look.hello)) return fail('Mẫu này không có');
   s.extra.look = { avatar: look.avatar, title: look.title };
   Object.assign(s.extra.shop, { awning: look.awning, sign: look.sign, hello: look.hello });
   return { ok: true };

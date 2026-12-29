@@ -1,10 +1,11 @@
 """Cắt hình gốc trong image/ và gom vào src/assets/atlas.webp + atlas.json.
 
-Chạy lại khi đổi hình:  python tools/cut_art.py   (cần pillow, numpy, scipy)
+Chạy lại khi đổi hình:  python tools/cut_art.py   (cần pillow, numpy, scipy, khoảng 4 phút)
 Hình gốc khá nặng nên không nằm trong git.
 """
 import json
 import re
+import sys
 import unicodedata
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -12,6 +13,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+
+import ring
 
 ROOT = Path(__file__).resolve().parent.parent
 FLOWERS = 'Cute Cartoon Garden Growth Sprite Sheet.png'
@@ -192,6 +195,22 @@ def measure(im, foot=None, mid=None):
             'mid': round(mid if mid is not None else float(np.median([(x + y) / 2 for x, y in rows]))), 'foot': int(foot), 'side': [v for e in side for v in e]}
 
 
+def even_sizes(pots, widths):
+    """Đổi `body` thành cỡ nhìn thấy, để vẽ cùng `body` thì mọi mẫu, mọi cấp trông to bằng nhau.
+
+    Cỡ nhìn thấy là căn của bề ngang nhân bề cao thân chậu, không tính hoa lá trang trí. Miệng chậu dày thêm theo bậc nên
+    bề cao lấy giá trị giữa của cả bậc, tránh những cấp có hoa lá che mặt đất.
+    """
+    for name, wide in widths.items():
+        for tier in ([0], [1, 2, 3, 4], [5, 6, 7], [8, 9, 10], [11, 12, 13], [14, 15, 16]):
+            marks = [pots[f'pot-{name}-{n}'] for n in tier]
+            tall = float(np.median([m['foot'] - m['soil'][1] for m in marks])) + wide * .135  # nửa sau của miệng chậu
+            for m in marks:
+                m['body'] = round(.905 * (wide * tall) ** .5, 1)
+                if tier != [0]:
+                    m.pop('side', None)
+
+
 def cut_levels(name, file, out):
     """17 chậu trên nền đen: tách từng hàng, từng cột rồi bỏ phần nền nối với mép."""
     im = np.array(Image.open(ROOT / 'image' / file).convert('RGB'))
@@ -222,7 +241,7 @@ def cut_levels(name, file, out):
 
 def cut_level_cells(name, file, out, spots):
     """17 chậu trên khung 6 x 3: gom mọi mảnh sáng theo ô chứa tâm của nó, nên hạt sáng rời vẫn đi cùng chậu."""
-    im = np.array(Image.open(ROOT / 'image' / file).convert('RGB').resize((LEVEL_CELL[0] * 6, 832), Image.LANCZOS))
+    im = np.array(ring.adorn(Image.open(ROOT / 'image' / file).convert('RGB').resize((LEVEL_CELL[0] * 6, 832), Image.LANCZOS)))
     lit = im.max(2) > 38
     labels, k = nd.label(lit)
     sizes = nd.sum(lit, labels, range(1, k + 1))
@@ -374,11 +393,7 @@ def main():
             out[f'pot-{name}-0'] = base.resize((round(base.width * k), round(base.height * k)), Image.LANCZOS)
             dense.pop(f'pot-{name}', None), spots.pop(f'pot-{name}-0')
     pots = {name: measure(im, *spots.get(name, ())) for name, im in out.items() if name.startswith('pot-')}
-    for name in LEVELS:  # các cấp của một mẫu dùng chung bề rộng thân, để lên cấp chậu không to nhỏ thất thường
-        for n in range(17):
-            pots[f'pot-{name}-{n}']['body'] = pots[f'pot-{name}-0']['body']
-            if n:
-                pots[f'pot-{name}-{n}'].pop('side')
+    even_sizes(pots, {name: out[f'pot-{name}-0'].width for name in LEVELS})
     for file, names in CROP_GRIDS.items():
         if not source(f'{file}.png'):
             print('Chưa có', file)
@@ -437,5 +452,27 @@ def pack(out, dense, path, width=2048):
     return frames
 
 
+def levels_only():
+    """Chỉ cắt lại chậu +1…+16 từ các tấm Final, khoảng một phút:  python tools/cut_art.py levels"""
+    dst = ROOT / 'src' / 'assets'
+    pots, frames = (json.loads((dst / f).read_text(encoding='utf8')) for f in ('pots.json', 'levels.json'))
+    with ProcessPoolExecutor(6) as pool:
+        for name, (cut, spots) in zip(LEVELS, pool.map(level_set, LEVELS, LEVELS.values())):
+            cut.pop(f'pot-{name}-0')
+            pots |= {k: measure(im, *spots.get(k, ())) for k, im in cut.items()}
+            frames[name] = pack(cut, {}, dst / 'levels' / name, 1024)
+    write_json(dst / 'levels.json', frames)
+    write_json(dst / 'pots.json', pots)
+    resize_only()
+
+
+def resize_only():
+    """Chỉ tính lại cỡ chậu từ các tấm đã cắt:  python tools/cut_art.py sizes"""
+    dst = ROOT / 'src' / 'assets'
+    pots, frames = (json.loads((dst / f).read_text(encoding='utf8')) for f in ('pots.json', 'potted.json'))
+    even_sizes(pots, {name: frames[f'pot-{name}-0'][2] for name in LEVELS})
+    write_json(dst / 'pots.json', pots)
+
+
 if __name__ == '__main__':
-    main()
+    {'sizes': resize_only, 'levels': levels_only}.get(''.join(sys.argv[1:]), main)()

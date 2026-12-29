@@ -1,6 +1,6 @@
 // Người chơi ảo để đo cân bằng. Không có trong bản phát hành.
 // Các con số chọn sao cho mỗi nhóm luôn còn việc để làm và Gold không bị ứ.
-import { ACHIEVEMENTS, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, GROUND, HELP, MAX_PLUS, POTS, cropDef, helperDef, potDef } from './config';
+import { ACHIEVEMENTS, ALBUMS, COMMON_POT_PRICE, CROPS, DECOR, ENHANCE, FORGE, FUSE_FEE, GROUND, HELP, MAX_PLUS, POTS, cropDef, helperDef, potDef } from './config';
 import * as G from './game';
 
 const MIN = 60_000;
@@ -15,9 +15,10 @@ function lcg(seed: number) { return () => (seed = (seed * 1664525 + 1013904223) 
 
 export interface Day { tiers: number; level: number; gold: number; goldIn: number; dustIn: number; best: number; avgPlus: number; album: number; delivered: number; /** Phần thu từ quầy hàng. */ tips: number; /** Tiền hàng còn nằm trên quầy lúc hết ngày. */ stocked: number; gems: number }
 
-export function simulate({ gaps, active, helpers = [] }: Profile, days: number, seed: number) {
+export function simulate({ gaps, active, helpers = [] }: Profile, days: number, seed: number, /** Quà nhận lúc mới vào, để thử mã quà. */ gift?: (s: G.GameState) => void) {
   const rng = lcg(seed);
   const s = G.newGame(0);
+  gift?.(s);
   let now = 0, day = 1, goldIn = 0, dustIn = 0, counted = 0, budget = 0, tips = 0;
   const free = () => { const used = new Set([...s.slots.map((x) => x.pot), ...s.extra.shop.stands]); return s.pots.filter((p) => !p.locked && !used.has(p.id)); };
   const placed = () => { const by = new Map(s.pots.map((p) => [p.id, p])); return s.slots.flatMap((x) => (x.pot === null ? [] : [by.get(x.pot)!])); };
@@ -35,7 +36,7 @@ export function simulate({ gaps, active, helpers = [] }: Profile, days: number, 
     for (const o of s.orders) for (const x of o.items) w[x.crop] = (w[x.crop] ?? 0) + x.n;
     const t = G.greet(s, now);
     if (t.ok) tips += t.gold;
-    for (const r of [t.ok ? { ...t, dust: 0 } : t, G.checkIn(s, rng), G.takeGift(s, now, rng), ...ACHIEVEMENTS.map((a) => G.achieve(s, a.id, rng))]) if (r.ok) { goldIn += r.gold; dustIn += r.dust; }
+    for (const r of [t.ok ? { ...t, dust: 0 } : t, G.checkIn(s, rng), G.takeGift(s, now, rng), ...ACHIEVEMENTS.map((a) => G.achieve(s, a.id, rng)), ...ALBUMS.map((a) => G.claimAlbum(s, a.id, rng))]) if (r.ok) { goldIn += r.gold; dustIn += r.dust; }
     s.extra.shop.shelves.forEach((x, i) => { const m = Object.keys(s.produce).find((c) => c.includes('.') && s.produce[c] > 0); if (!x && m) G.setShelf(s, i, m, now); });
     for (const [c, n] of Object.entries(s.produce)) if (n > (w[c] ?? 0)) G.stock(s, c, n - (w[c] ?? 0), now);
   };

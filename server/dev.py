@@ -1,5 +1,6 @@
 """Chạy server trên máy: http://localhost:5000. Dùng cùng `npm run dev:online`, hoặc sau `npm run build:online`. Mở /thu để chọn vườn thử."""
 import os
+from datetime import datetime, timedelta, timezone
 
 from flask_migrate import upgrade
 
@@ -9,13 +10,13 @@ os.environ.setdefault('GAME_SPEED', '1')
 PAGE = '''<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Vườn thử</title>
 <style>body{font:18px/1.5 system-ui;max-width:560px;margin:40px auto;padding:0 20px;color:#3f3350;background:#fffaf2}a{display:block;padding:14px 18px;margin:10px 0;border-radius:14px;background:#2e8555;color:#fff;text-decoration:none;font-weight:700}a small{display:block;font-weight:400}</style>
 <h1>Chọn vườn để thử</h1><a href=/thu/giau>Vườn Đủ Đầy<small>Cấp 45, 8 tầng, đủ chậu và tiền để thử mọi thứ</small></a>
-<a href=/thu/ban>Bạn Hàng Xóm<small>Bạn của Vườn Đủ Đầy, có cây đang chờ tưới giúp</small></a><a href=/thu/moi>Vườn mới tinh<small>Bắt đầu từ đầu, có hướng dẫn sáu bước</small></a>
-<p>Hai vườn đầu giữ nguyên tiến độ. Muốn làm lại thì bấm <a href=/thu/lai>Tạo lại hai vườn thử</a></p>'''
+<a href=/thu/ban>Bạn Hàng Xóm<small>Bạn của Vườn Đủ Đầy, có cây đang chờ tưới giúp</small></a><a href=/thu/tiem>Tiệm Đầu Phố<small>Cấp 30, dư chậu và nông sản, để thử Chợ chậu và Phố Mây</small></a><a href=/thu/moi>Vườn mới tinh<small>Bắt đầu từ đầu, có hướng dẫn sáu bước</small></a>
+<p>Ba vườn đầu giữ nguyên tiến độ. Muốn làm lại thì bấm <a href=/thu/lai>Tạo lại hai vườn đầu</a></p>'''
 
 
 def add_trial(app):
     """Trang /thu mở sẵn vài vườn để thử. Chỉ có khi chạy file này trên máy mình, không nằm trong bản đưa lên mạng."""
-    from flask import redirect
+    from flask import redirect, request
     from sqlalchemy import select
 
     from app import api, rules, social
@@ -30,7 +31,7 @@ def add_trial(app):
             p.slots.append(rules.Slot(ix=i, watered=False, boosted=False, helped=False))
         for definition, plus in pots:
             pot = rules.add_pot(p, definition)
-            pot.plus = plus
+            pot.plus, pot.created_at = plus, datetime.now(timezone.utc) - timedelta(days=2)  # đủ cũ để bán được
         db.session.flush()
         spare = iter([x for x in p.pots if x not in [s.pot for s in p.slots]])
         now, crops = api.now_ms(), [c for c in B['crops'] if c['tier'] <= tiers]
@@ -59,6 +60,16 @@ def add_trial(app):
         social.score(a), social.score(b)
         db.session.commit()
 
+    def build_shop():
+        for old in db.session.scalars(select(Player).where(Player.google_sub == 'thu-tiem')):
+            old.google_sub = old.name = old.share_code = None
+        db.session.flush()
+        pots = [(x['id'], i * 3 % 12) for i, x in enumerate(B['pots']) if x['rarity'] < 4]
+        a = make('thu-tiem', 'Tiệm Đầu Phố', 30, 3, 500_000, 3000, 800, pots, 4)
+        a.share_code = 'THUTIEM'
+        social.score(a)
+        db.session.commit()
+
     @app.get('/thu')
     def trial():
         return PAGE
@@ -73,8 +84,8 @@ def add_trial(app):
         if kind == 'moi':
             r = api._sign_in(api._create())
         else:
-            if not find():
-                build()
+            if not find() or 'moi' in request.args and kind == 'tiem':
+                build_shop() if kind == 'tiem' else build()
             r = api._sign_in(find())
         r.status_code, r.headers['Location'] = 302, '/'
         return r

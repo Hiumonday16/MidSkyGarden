@@ -23,6 +23,7 @@ DECOR = {d['id']: d for d in B['decor']}
 QUESTS = {q['id']: q for pool in B['quests'] for q in pool}
 MUTANTS = {m['id']: m for m in B['mutants']}
 ACHIEVEMENTS = {a['id']: a for a in B['achievements']}
+ALBUMS = {x['id']: x for x in B['albums']}
 EV = B['events']
 SHOP = B['shop']
 O = B['orders']
@@ -184,8 +185,9 @@ def new_player() -> Player:
     return p
 
 
-def add_pot(p: Player, definition: str) -> Pot:
-    pot = Pot(definition=definition, plus=0, fails=0, locked=False)
+def add_pot(p: Player, definition: str, bound: bool = False) -> Pot:
+    """`bound`: chậu quà, không bán ở Chợ chậu được."""
+    pot = Pot(definition=definition, plus=0, fails=0, locked=False, bound=bound)
     p.pots.append(pot)
     if definition not in discovered(p):
         p.found.append(Found(definition=definition))
@@ -404,6 +406,7 @@ def harvest(p, a, now, rng, speed):
         items.append({'slot': ix, 'crop': crop['id'], 'amount': amount, 'dust': dust, 'mutant': mutant, 'tip': tip, 'egg': egg})
     if not items:
         raise Refused(error)
+    auto_stock(p, now, speed)
     return {'items': items, 'levelUps': ups}
 
 
@@ -691,7 +694,7 @@ def fuse(p, a, now, rng, speed):
     consume(y)
     p.fusions += 1
     p.extra['today']['fuse'] += 1
-    return {'pot': add_pot(p, definition), 'upgraded': upgraded, 'isNew': is_new, 'refund': refund}
+    return {'pot': add_pot(p, definition, bool(x.bound or y.bound)), 'upgraded': upgraded, 'isNew': is_new, 'refund': refund}
 
 
 def recycle(p, a, now, rng, speed):
@@ -778,6 +781,7 @@ def tick(p: Player, now: int, rng, speed: int = 1) -> None:
     """Chạy trước mỗi hành động và khi vào game: khách mua hàng, mưa, người làm, đủ đơn, và sang ngày mới thì có nhiệm vụ mới."""
     p.extra = x = with_defaults(p.extra)
     settle(p, now, speed)
+    x['shop']['shelves'] += [None] * (SHOP['shelves'] + SHOP['rankShelves'][shop_rank(p)] - len(x['shop']['shelves']))
     rains(p, now, rng, speed)
     if x['seen'] and now - x['seen'] >= B['comeback']['days'] * DAY:
         x['back'] = True
@@ -886,11 +890,11 @@ def award(p, prize, rng, definition=None) -> dict:
         p.extra['bag'][item] += n
     won = {'gold': gold, 'dust': prize['dust'], 'gems': prize['gems'], 'bag': prize['bag']}
     if definition:
-        return {**won, 'pot': add_pot(p, definition)}
+        return {**won, 'pot': add_pot(p, definition, True)}
     if prize['pot'] is None:
         return won
     pool = [x['id'] for x in B['pots'] if x['rarity'] == prize['pot']]
-    return {**won, 'pot': add_pot(p, pool[math.floor(rng() * len(pool))])}
+    return {**won, 'pot': add_pot(p, pool[math.floor(rng() * len(pool))], True)}
 
 
 def claim(p, a, now, rng, speed):
@@ -963,8 +967,20 @@ def achieve(p, a, now, rng, speed):
     return award(p, B['achPrizes'][step], rng, B['albumPot'] if last_album else None)
 
 
+def claim_album(p, a, now, rng, speed):
+    """Quà khi có đủ chậu của một bộ sưu tầm."""
+    x = ALBUMS[a['id']]
+    if x['id'] in p.extra['albums']:
+        raise Refused('Đã nhận quà của bộ này')
+    if not set(x['pots']) <= discovered(p):
+        raise Refused('Chưa đủ chậu của bộ này')
+    p.extra['albums'].append(x['id'])
+    return award(p, x['prize'], rng)
+
+
 def titles_of(p: Player) -> list[str]:
-    return [B['newExtra']['look']['title'], *(a['title'] for a in B['achievements'] if p.extra['achieved'].get(a['id'], 0) >= 2)]
+    return [B['newExtra']['look']['title'], *(a['title'] for a in B['achievements'] if p.extra['achieved'].get(a['id'], 0) >= 2),
+            *([B['streetTitle']] if p.extra['crown']['n'] else [])]
 
 
 def event_of(i: int) -> dict:
@@ -1022,6 +1038,12 @@ def visit_ms(p: Player) -> int:
     return SHOP['every'] * 100_000 // (100 + green_of(p)['guests'])
 
 
+def shop_rank(p: Player) -> int:
+    """Cấp tiệm theo danh tiếng: khách đã phục vụ và tim."""
+    fame = ((p.extra or {}).get('shop') or {}).get('served', 0) + p.hearts * SHOP['heart']
+    return sum(fame >= n for n in SHOP['ranks']) - 1
+
+
 def settle(p, now, speed) -> None:
     """Tính các khách đã ghé mua: lần lượt từng người, xoay vòng qua các món. Hết hàng thì không ai tới.
 
@@ -1031,10 +1053,13 @@ def settle(p, now, speed) -> None:
     goods, pct, take, came = shop['goods'], 100 + SHOP['charm'] * look // (look + SHOP['charmHalf']), SHOP['take'] + p.tiers, 0
     left = (now - shop['since']) // every if goods else 0
     while left > 0 and goods:
-        i = (shop['served'] + shop['waiting']) % len(goods)
+        who = shop['served'] + shop['waiting']  # tám khách quen lần lượt ghé, có món hợp ý thì mua món đó và trả thêm
+        taste = SHOP['tastes'][who % len(SHOP['tastes'])]
+        like = next((i for i, x in enumerate(goods) if CROPS[split_item(x['item'])[0]]['group'] == taste), None)
+        i = who % len(goods) if like is None else like
         x = goods[i]
         n = min(x['n'], take)
-        shop['till'] += item_price(x['item']) * n * pct * season_pct(split_item(x['item'])[0], now) // 10_000
+        shop['till'] += item_price(x['item']) * n * (pct + (0 if like is None else SHOP['tip'])) * season_pct(split_item(x['item'])[0], now) // 10_000
         shop['waiting'] += 1
         p.sold += n
         x['n'] -= n
@@ -1084,6 +1109,21 @@ def stock_all(p, a, now, rng, speed):
     if not stocked:
         raise Refused('Nông sản trong kho đang để dành cho đơn hàng' if a['keep'] else 'Kho đang trống')
     return {'stocked': stocked}
+
+
+def set_auto(p, a, now, rng, speed):
+    p.extra['shop']['auto'] = a['on']
+    auto_stock(p, now, speed)
+    return {}
+
+
+def auto_stock(p, now, speed) -> None:
+    """Người chơi bật tự bày thì hái xong nông sản thường lên quầy ngay."""
+    if p.extra['shop']['auto']:
+        try:
+            stock_all(p, {'keep': True}, now, None, speed)
+        except Refused:
+            pass
 
 
 def set_stand(p, a, now, rng, speed):
@@ -1254,6 +1294,7 @@ def helper_fee(p: Player, h: dict) -> int:
 def work(p, now, rng, speed) -> None:
     """Làm các vòng đã tới giờ. Người làm hái không ra Bụi Mây hay đột biến, không tính nhiệm vụ và sao thành thạo."""
     step, size, team = HELP['round'] * 60_000 // speed, B['slotsPerTier'], p.extra['helpers']
+    ended = False
     for j in team['jobs']:
         if j['done']:
             continue
@@ -1282,11 +1323,13 @@ def work(p, now, rng, speed) -> None:
                     j['watered'] += 1
                     team['n'] += 1
         if now >= j['until']:
-            j['done'] = True
+            j['done'] = ended = True
             refund(p, j)
             spot = next((i for i in range(G['litter']) if i not in p.extra['today']['tidy']), None)
             if spot is not None:  # hết ca thì người làm dọn giúp một chỗ
                 sweep(p, spot)
+    if ended:
+        auto_stock(p, now, speed)
 
 
 def sweep(p: Player, spot: int) -> None:
@@ -1497,7 +1540,8 @@ def set_look(p, a, now, rng, speed):
         raise Refused('Bạn chưa có hình này')
     if a['title'] not in titles_of(p):
         raise Refused('Bạn chưa có danh hiệu này')
-    if a['awning'] not in B['awnings'] or a['sign'] not in B['signs'] or a['hello'] not in B['hellos']:
+    awning = next((x for x in B['awnings'] if x['id'] == a['awning']), None)
+    if awning is None or not (p.extra['crown']['n'] if awning['crown'] else shop_rank(p) >= awning['rank']) or a['sign'] not in B['signs'] or a['hello'] not in B['hellos']:
         raise Refused('Mẫu này không có')
     p.extra['look'] = {'avatar': a['avatar'], 'title': a['title']}
     p.extra['shop'].update(awning=a['awning'], sign=a['sign'], hello=a['hello'])
@@ -1539,6 +1583,7 @@ ACTIONS = {
     'tier': (tier, {}),
     'stock': (stock, {'item': is_item, 'amount': _int}),
     'stockAll': (stock_all, {'keep': lambda v: type(v) is bool}),
+    'auto': (set_auto, {'on': lambda v: type(v) is bool}),
     'wish': (wish, {'wheel': _one_of(B['wheels']), 'n': _int, 'ticket': lambda v: v is None or type(v) is bool}),
     'aim': (set_aim, {'def': _one_of(POTS)}),
     'dig': (dig, {'slot': _int}),
@@ -1569,6 +1614,7 @@ ACTIONS = {
     'rack': (buy_rack, {'ix': _int}),
     'checkin': (check_in, {}),
     'achieve': (achieve, {'id': _one_of(ACHIEVEMENTS)}),
+    'album': (claim_album, {'id': _one_of(ALBUMS)}),
     'gift': (take_gift, {}),
     'stand': (set_stand, {'ix': _int, 'pot': lambda v: v is None or _int(v)}),
     'shelf': (set_shelf, {'ix': _int, 'item': lambda v: v is None or is_item(v)}),

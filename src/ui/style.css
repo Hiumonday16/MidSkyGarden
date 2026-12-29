@@ -550,3 +550,26 @@ button.coin { border: 0; min-height: 34px; background: #e3e6fb; }
 .notes ~ .hint, .quest-tab + .hint { margin-top: 42px; }
 .notes > .greenbar { white-space: nowrap; }
 @media (max-width: 520px) { .greenbar .meter { width: 64px; } .notes ~ .hint, .quest-tab + .hint { max-width: calc(100% - 132px); font-size: 14px; } }
+
+/* Phố Mây, Chợ chậu, tiệm */
+.street { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 12px; }
+.front { position: relative; display: grid; justify-items: center; gap: 1px; padding: 30px 8px 10px; border-radius: 16px 16px 12px 12px; overflow: hidden; background: #fff7ea; text-align: center; min-width: 0; }
+.front:disabled { opacity: 1; cursor: default; }
+.front.star { border-color: #d9a520; box-shadow: 0 0 0 2px #f1c84b88; }
+.front b, .front small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.front .face { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: var(--card); border: 1.5px solid var(--line); }
+.eave { position: absolute; inset: 0 0 auto; height: 24px; border-radius: 0 0 14px 14px; box-shadow: 0 3px 0 #3f335018; }
+.grid.short { grid-auto-rows: max-content; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.rank { margin: 0; font-weight: 800; }
+.swatches small { display: block; }
+label .grow > small { font-weight: 600; }
+.pick h1 { font-size: 20px; margin: 0; }
+.langs { display: grid; gap: 10px; width: min(300px, 80vw); }
+.langs button { min-height: 62px; font-size: 20px; } .langs small { display: block; font-weight: 600; color: inherit; opacity: .85; }
+.pick span[lang] { display: block; }
+
+/* Khung cách chơi, quà bộ sưu tầm */
+.howto summary { font-weight: 800; cursor: pointer; } .howto ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 15px; }
+.reward { min-height: 24px; } .shelfline .meter i { display: block; height: 100%; background: #4caf6a; border-radius: 5px; }
+.pot-card > .pot-img { margin-bottom: 8px; }

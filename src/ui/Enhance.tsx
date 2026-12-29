@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { COMMON_POT_PRICE, ENHANCE, FORGE, MAX_PLUS, PLUS_BONUS, RARITIES, TRAITS, TRAIT_COST, TRAIT_FROM, potDef, type TraitId } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
-import { bus, store, useGame } from '../store';
+import { ONLINE, bus, store, useGame } from '../store';
 import { Nature, PotCard, PotImg, Power, RarityTag, act, bonusText, fmt, pct, traitText, useBusy } from './bits';
 import { ForgeShow, burnMs, riseMs, type Show } from './ForgeShow';
 import { sorted, stacks } from './potlist';
@@ -99,6 +99,7 @@ export function Enhance({ initial }: { initial?: number }) {
           <div><b className={pot.plus >= 16 ? 'seven' : ''}>{potDef(pot.def).name} +{pot.plus}</b> <RarityTag def={pot.def} /></div>
           <div className="result">{bonusText(G.potBonus(pot))}</div>
           {traitText(pot) && <small>{traitText(pot)}</small>}
+          {ONLINE && pot.bound && <small>🎁 Chậu quà, không bán được</small>}
         </div>
 
         <div className="forge-side">

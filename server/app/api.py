@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, jsonify, request
 from sqlalchemy import delete, select, text
 
-from . import rules, social
+from . import limits, rules, social
 from .models import ActionRequest, Ledger, Player, Pot, Session, db
 
 api = Blueprint('api', __name__, url_prefix='/api')
@@ -20,7 +20,13 @@ def now_ms() -> int:
 
 
 def pot_json(p: Pot) -> dict:
-    return {'id': p.id, 'def': p.definition, 'plus': p.plus, 'locked': p.locked, **({'trait': p.trait} if p.trait else {})}
+    return {'id': p.id, 'def': p.definition, 'plus': p.plus, 'locked': p.locked, **({'trait': p.trait} if p.trait else {}), **({'bound': True} if p.bound else {}), **hold(p)}
+
+
+def hold(p: Pot) -> dict:
+    """Chậu mới nhận chưa đủ 24 giờ thì cho biết lúc nào bán được."""
+    until = 0 if p.created_at is None else social.hold_until(p)
+    return {'hold': until} if until > now_ms() else {}
 
 
 def extra_json(p: Player, at) -> dict:
@@ -79,7 +85,10 @@ def current_player(lock=False) -> Player | None:
     q = select(Player).join(Session, Session.player_id == Player.id).where(Session.token_hash == _hash(token))
     if lock:  # hai yêu cầu cùng lúc của một người chơi phải xếp hàng
         q = q.with_for_update(of=Player, key_share=True)
-    return db.session.scalar(q)
+    p = db.session.scalar(q)
+    if p and p.banned:
+        raise Banned
+    return p
 
 
 def _reply(p: Player, **extra):
@@ -93,6 +102,7 @@ def _enter(p: Player):
     rules.tick(p, now_ms(), _rng, current_app.config['GAME_SPEED'])
     if p.gold != before:  # người làm vườn hết ca, tiền hạt giống thừa trả lại
         db.session.add(Ledger(player_id=p.id, reason='seeds-back', gold=p.gold - before, dust=0, gems=0))
+    social.crown(p)
     social.score(p)
     p.last_seen_at = datetime.now(timezone.utc)
     old = datetime.now(timezone.utc) - timedelta(days=1)
@@ -130,6 +140,23 @@ def only_json():
     # Trang web khác không gửi được JSON kèm cookie nếu trình duyệt chưa hỏi phép, nên chặn được giả mạo yêu cầu.
     if request.method == 'POST' and not request.is_json:
         return jsonify({'error': 'Cần gửi JSON'}), 415
+    token = request.cookies.get(COOKIE)
+    if request.path != '/api/health' and not (limits.allow('address', limits.address()) and (not token or limits.allow('player', _hash(token)))):
+        return _slow_down()
+
+
+def _slow_down():
+    return jsonify({'error': 'Bạn thao tác nhanh quá, chờ một chút rồi thử lại'}), 429
+
+
+class Banned(Exception):
+    pass
+
+
+@api.errorhandler(Banned)
+def banned(_):
+    db.session.rollback()
+    return jsonify({'error': 'Vườn này đang bị khóa. Hãy viết tới email hỗ trợ của game.'}), 403
 
 
 @api.after_request
@@ -164,6 +191,8 @@ def guest():
         _enter(p)
         db.session.commit()
         return _reply(p, news=social.news_json(p))
+    if not limits.allow('create', limits.address()):
+        return jsonify({'error': 'Mạng này vừa tạo quá nhiều vườn, thử lại sau một giờ'}), 429
     return _sign_in(_create())
 
 
@@ -181,6 +210,8 @@ def google():
     credential = body.get('credential') if isinstance(body, dict) else None
     if not current_app.config['GOOGLE_CLIENT_ID'] or not isinstance(credential, str) or len(credential) > 8000:
         return jsonify({'error': 'Không đăng nhập được'}), 400
+    if not limits.allow('login', limits.address()):
+        return _slow_down()
     try:
         sub = verify_google(credential)
     except Exception:  # vé sai, hết hạn, hoặc cấp cho trang khác
@@ -189,6 +220,8 @@ def google():
 
     here = current_player(lock=True)
     owner = db.session.scalar(select(Player).where(Player.google_sub == sub).with_for_update(key_share=True))
+    if owner and owner.banned:
+        raise Banned
     if owner is None:
         owner = here if here and not here.google_sub else _create()
         owner.google_sub = sub
@@ -226,6 +259,16 @@ def delete_account():
     return r
 
 
+@api.post('/oops')
+def oops():
+    """Trình duyệt báo lỗi giao diện để người làm game đọc trong nhật ký. Không kèm thông tin người chơi."""
+    body = request.get_json(silent=True)
+    if isinstance(body, dict) and limits.allow('oops', limits.address()):
+        clean = {k: ' '.join(str(body.get(k, '')).split())[:n] for k, n in (('message', 300), ('at', 300), ('build', 40))}
+        current_app.logger.warning('Lỗi giao diện: %s', clean)
+    return jsonify({'ok': True})
+
+
 # ---- Trang nhiều người ----
 def _page(build):
     p = current_player()
@@ -241,6 +284,17 @@ def board():
 def market():
     crop = request.args.get('crop')
     return _page(lambda p: social.market_json(p, crop if crop in rules.CROPS else None))
+
+
+@api.get('/market/pots')
+def pot_market():
+    rarity = request.args.get('rarity', '')
+    return _page(lambda p: social.pot_market_json(p, int(rarity) if rarity in ('0', '1', '2', '3') else None))
+
+
+@api.get('/street')
+def street():
+    return _page(social.street_json)
 
 
 @api.get('/friends')
@@ -268,7 +322,7 @@ def garden():
     s = state_json(p, now_ms())
     x, blank = s['extra'], rules.with_defaults(None)
     blank['shop'] |= {k: x['shop'][k] for k in ('goods', 'stands', 'shelves', 'served', 'awning', 'sign', 'hello')}
-    blank['look'] = x['look']
+    blank['look'], blank['achieved'], blank['crown'] = x['look'], x['achieved'], x['crown']
     blank['ground']['placed'], blank['wear'], blank['clean'] = x['ground']['placed'], x['wear'], x['clean']
     blank['today']['tidy'] = x['today']['tidy']
     blank['helpers']['jobs'] = [{**j, 'got': {}, 'seeds': 0} for j in x['helpers']['jobs'] if not j['done']]

@@ -4,6 +4,8 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY index.html tsconfig.json vite.config.ts ./
+COPY public ./public
+COPY tools/i18n.mjs ./tools/
 COPY src ./src
 RUN npm run build:online
 
