@@ -249,6 +249,11 @@ def cut_level_cells(name, file, out, spots):
             body[oy:, ox:] = pot0[:body.shape[0] - oy, :body.shape[1] - ox]
             dark = im.max(2) < 90
             glow = nd.binary_dilation(nd.binary_opening(dark, iterations=3), iterations=2) & dark & ~body & mask
+            spread, count = nd.label(glow)
+            for g in range(1, count + 1):  # mảng nâu sẫm không có nền đen bên trong là đất, không phải quầng sáng
+                spot = spread == g
+                if np.percentile(im[spot].max(1), 25) > 45:
+                    glow &= ~spot
             light = np.where(glow, np.clip(im.max(2) / 170, 0, 1), 1)[box]
             light = nd.gaussian_filter(np.pad(light, 2, constant_values=1).astype(float), 0.7)
             alpha *= light
