@@ -159,7 +159,7 @@ const SPOTS = spots as unknown as Record<string, Spot>;
 const MAX_LOOK = 16;
 /** Màu của từng bậc cấp: viền số, mặt số, chữ, đầu lá. */
 const RINGS: { from: number; ring: string; face: string; ink: string; tip: string }[] = [
-  { from: 14, ring: '#e58bd0', face: '#fff6fd', ink: '#5b2a6b', tip: '#f3a2da' }, { from: 11, ring: '#3f8fe0', face: '#eaf6ff', ink: '#173a6b', tip: '#4aa5ff' },
+  { from: 14, ring: '#e58bd0', face: '#fff6fd', ink: '#5b2a6b', tip: '#f3a2da' }, { from: 11, ring: '#56b3ee', face: '#eaf6ff', ink: '#173a6b', tip: '#7accfa' },
   { from: 8, ring: '#e0a126', face: '#fff3cf', ink: '#5a3208', tip: '#ffc93c' }, { from: 5, ring: '#8d9bb0', face: '#f4f7fb', ink: '#2f3a4c', tip: '#dfe8f3' }, { from: 1, ring: '#a5613a', face: '#f6e4c8', ink: '#4a2713', tip: '#7cc64a' },
 ];
 const RAINBOW = ['#ff8fa3', '#ffd166', '#8ce99a', '#74c7ff', '#c79bff', '#ff8fa3'];
@@ -218,7 +218,7 @@ export function drawPot(def: string, plus: number, width: number) {
   const layers = plus >= 5 ? 3 : plus - 1, turned = plus >= 5 ? ((plus - 5) % 3) + 1 : 0; // số tầng lá, và số tầng đã sang màu của bậc hiện tại
   for (let i = 0; i < layers; i++) {
     const row = 2 - i, own = plus < 5 ? 4 : i < turned ? tier : tier + 1, y = pad + (m.soil[1] + (m.foot - m.soil[1]) * [0.35, 0.55, 0.75][row]) * at.k;
-    const green = '#5aa838', tip = RINGS[own].tip, line = own === 4 ? '#2c6a1d' : own === 3 ? '#4d6b62' : own === 2 ? '#7a5a10' : own === 1 ? '#1f4f8a' : '#7a3f86';
+    const green = '#5aa838', tip = RINGS[own].tip, line = own === 4 ? '#2c6a1d' : own === 3 ? '#4d6b62' : own === 2 ? '#7a5a10' : own === 1 ? '#2c6c9c' : '#7a3f86';
     for (const side of [0, 1]) {
       const x = pad + m.side![row * 2 + side] * at.k, out = side ? 1 : -1;
       for (const [turn, size] of [[0.35, 0.17], [0.95, 0.2]]) {

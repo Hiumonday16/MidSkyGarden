@@ -29,6 +29,7 @@ for pattern, kind in (('* 1-16.*', ' 1-16'), ('Final 0-16/* Final.*', ' Final'))
             print('Chưa có chậu tên', name, 'trong config.ts, bỏ qua', f.name)
 REDO_0 = {'koi'}  # hình +0 bị vẽ nhầm số 0, nên +0 lấy từ hình gốc
 LEVEL_CELL = 208, 277
+SKY = 11, 12, 13  # bậc kim cương: hình gốc vẽ xanh đậm, khi cắt đổi sang xanh da trời
 # Các tấm chia ô đều nhau, nền trong suốt: tên file -> tên hình theo thứ tự trái sang phải, trên xuống dưới
 VIET = [['Tre Đan', 'Men Lam', 'Men Ngọc', 'Đào Phai'], ['Guồng Nước', 'Sen Cá Chép', 'Sương Sa Pa', 'Hoa Rừng'], ['Khảm Xà Cừ', 'Trống Đồng', 'Động Thạch Nhũ', 'Rồng Ngọc'],
         ['Hỏa Biến', 'Bánh Trung Thu', 'Đèn Ông Sao', 'Gốc Đa Làng'], ['Cửu Đỉnh', 'Đèn Lồng Hội An', 'Cầu Vồng', 'Cánh Chim Lạc'], ['Lu Sành', 'Gáo Dừa', 'Đá Mài', 'Nón Lá'],
@@ -255,6 +256,45 @@ def cut_level_cells(name, file, out, spots):
         out[f'pot-{name}-{n}'] = Image.fromarray(np.dstack([rgb, (alpha * 255).astype('uint8')]))
 
 
+def blue(px):
+    """Mức xanh lam 0…1 của từng điểm ảnh, kèm hue, độ đậm và độ sáng."""
+    a = px[..., :3].astype(np.float32) / 255
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    hi, lo = a.max(-1), a.min(-1)
+    d = hi - lo + 1e-6
+    hue, sat = np.where(b >= hi, 240 + 60 * (r - g) / d, 0), d / (hi + 1e-6)
+    w = np.clip((hue - 203) / 10, 0, 1) * np.clip((268 - hue) / 12, 0, 1) * np.clip((sat - .22) / .16, 0, 1)
+    return w, hue, sat, hi
+
+
+def sky(im, base, dx, dy):
+    """Xanh đậm của +11…+13 thành xanh da trời. Nét viền tối, con số và các màu khác giữ nguyên.
+
+    `base` là hình +0 đặt lệch (dx, dy) so với hình này: chỗ nào thân chậu vốn đã xanh thì không đổi.
+    """
+    px = np.array(im)
+    w, hue, sat, hi = blue(px)
+    # mặt vòng số: mảng sáng lớn nhất gần chân chậu, lấp kín để chữ số bên trong không bị đổi
+    h, wide = hi.shape
+    face = (px[..., :3].min(-1) > 132) & (px[..., 3] > 128)
+    face[:h * 6 // 10] = face[:, :wide * 3 // 10] = face[:, wide * 7 // 10:] = False
+    labels, n = nd.label(nd.binary_opening(face))
+    if n:
+        big = labels == np.bincount(labels[labels > 0]).argmax()
+        w[nd.binary_erosion(nd.binary_fill_holes(big), iterations=1)] = 0
+    same = Image.new('RGBA', im.size)
+    same.paste(base, (dx, dy))
+    same = np.array(same)
+    near = nd.median_filter((np.abs(px[..., :3].astype(int) - same[..., :3]).max(-1) < 48) & (same[..., 3] > 128) & (blue(same)[0] > .3), 5)
+    w = nd.gaussian_filter(w * ~near, .5)
+    v = np.where(hi < .22, hi * 1.15, .253 + (1 - (1 - np.clip((hi - .22) / .78, 0, 1)) ** 2) * .747)
+    c = v * np.where(hi < .3, sat, np.clip(sat * .86, 0, .74))
+    low, mid = v - c, c * (1 - (202 + (np.clip(hue, 205, 255) - 225) * .25 - 180) / 60)
+    new = np.stack([low, low + mid, v], -1)
+    px[..., :3] = (px[..., :3] * (1 - w[..., None]) + new * 255 * w[..., None]).clip(0, 255)
+    return Image.fromarray(px)
+
+
 def main():
     sheets = {}
     for f in (OLD_POTS, FLOWERS, WORLD, VINE):
@@ -296,6 +336,10 @@ def main():
     for name, file in LEVELS.items():
         if ' Final' in file:
             cut_level_cells(name, file, out, spots)
+            foot, mid = spots[f'pot-{name}-0']
+            for n in SKY:
+                key = f'pot-{name}-{n}'
+                out[key] = sky(out[key], out[f'pot-{name}-0'], round(spots[key][1] - mid), round(spots[key][0] - foot))
         else:
             cut_levels(name, file, out)
     for file, names in POT_GRIDS.items():

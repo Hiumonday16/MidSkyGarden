@@ -16,7 +16,7 @@ ASSETS = ROOT / 'src' / 'assets'
 CW, CH = LEVEL_CELL
 BODY_W, BODY_H, FLOOR = 158, 162, 246  # cỡ thân chậu và vị trí chân chậu trong ô, chừa chỗ phía trên cho đồ trang trí
 RING, FACE = 23, 16
-COLORS = [(4, (176, 104, 58)), (7, (168, 182, 200)), (10, (242, 180, 40)), (13, (36, 92, 214))]
+COLORS = [(4, (176, 104, 58)), (7, (168, 182, 200)), (10, (242, 180, 40)), (13, (86, 179, 238))]
 
 
 def badge(n):
