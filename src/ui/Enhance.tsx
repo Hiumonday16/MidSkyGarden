@@ -5,7 +5,7 @@ import * as G from '../core/game';
 import { sfx } from '../sound';
 import { ONLINE, bus, store, useGame } from '../store';
 import { Nature, PotCard, PotImg, Power, RarityTag, act, bonusText, fmt, pct, traitText, useBusy } from './bits';
-import { ForgeShow, burnMs, riseMs, type Show } from './ForgeShow';
+import { ForgeShow, burnMs, riseMs, warm, type Show } from './ForgeShow';
 import { sorted, stacks } from './potlist';
 import { toast } from './toast';
 
@@ -65,11 +65,13 @@ export function Enhance({ initial }: { initial?: number }) {
     setGo({ pot: { ...pot }, fodder: way === 'forge' ? list : [], safe: guard, gold, dust, phase: 'rise', result: null, plus: pot.plus });
     l.done = false;
     l.result = act(way === 'gold' ? { type: 'enhance', pot: pot.id, safe: guard } : { type: 'forge', pot: pot.id, fodder: list.map((p) => p.id), safe: guard });
+    void l.result.then((r) => r && warm(pot.def, r.plus));
+    const rise = riseMs(way === 'forge' ? list.length : 0);
     if (calm()) { l.timers = [window.setTimeout(() => void finish(), 500)]; return; }
     sfx('hammer');
     l.timers = [
-      window.setTimeout(() => { setGo((g) => g && { ...g, phase: 'burn' }); sfx('charge'); navigator.vibrate?.(30); }, riseMs),
-      window.setTimeout(() => void finish(), riseMs + burnMs(pot.plus)),
+      window.setTimeout(() => { setGo((g) => g && { ...g, phase: 'burn' }); sfx('charge'); navigator.vibrate?.(30); }, rise),
+      window.setTimeout(() => void finish(), rise + burnMs(pot.plus)),
     ];
   };
   const leave = () => {

@@ -7,7 +7,7 @@ import * as remote from '../remote';
 import { sfx } from '../sound';
 import { store, useGame } from '../store';
 import { PotCard, PotImg, duration, fmt, social, useBusy } from './bits';
-import { sorted } from './potlist';
+import { sorted, stacks } from './potlist';
 import { toast } from './toast';
 import { Wait, useRemote } from './Village';
 
@@ -59,7 +59,7 @@ function Sell({ mine, sells, busy, go }: { mine: PotOffer[]; sells: number; busy
       {due > 0 && <button className="primary" disabled={busy} onClick={() => go(async () => { const r = await social({ type: 'collect' }); if (r) { sfx('coin'); toast(`+${fmt(r.gold)} Gold`, 'good'); } })}>Bán được {sold.length} chậu, nhận 🪙 {fmt(due)}</button>}
       {open.map((x) => <div key={x.id} className="row"><PotLine x={x} note={`🪙 ${fmt(x.price)}`} /><button disabled={busy} onClick={() => go(() => social({ type: 'potUnlist', id: x.id }))}>Cất lại</button></div>)}
       {sells > 0 && open.length < POT_MARKET.perDay && (ready.length ? <>
-        <div className="grid short">{ready.slice(0, 60).map((p) => <PotCard key={p.id} pot={p} selected={p.id === pick} disabled={busy} onClick={() => { setPick(p.id === pick ? 0 : p.id); setPrice(0); }} />)}</div>
+        <div className="grid short">{stacks(ready).map(({ key, pots: [p, ...more] }) => <PotCard key={key} pot={p} count={more.length + 1} selected={p.id === pick} disabled={busy} onClick={() => { setPick(p.id === pick ? 0 : p.id); setPrice(0); }} />)}</div>
         {pot && <>
           <label className="slide">Giá bán <b>{fmt(v)}</b><input type="range" min={low} max={high} value={v} onChange={(e) => setPrice(+e.target.value)} /></label>
           <button className="primary" disabled={busy} onClick={() => go(async () => { if (await social({ type: 'potList', pot: pot.id, price: v })) { sfx('plant'); setPick(0); toast(`Đã bày ${label(pot)}`, 'good'); } })}>Bày bán, thu về 🪙 {fmt(Math.floor((v * POT_MARKET.keep) / 100))}</button>

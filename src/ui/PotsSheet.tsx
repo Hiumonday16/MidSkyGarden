@@ -132,7 +132,7 @@ function Swap() {
   );
 }
 
-const WAYS = ['Mua ở Cửa hàng bất cứ lúc nào', 'Quầy chậu mỗi ngày, nhiệm vụ, hoặc ghép hai chậu Thường', 'Ước nguyện, mua bằng Kim Cương, hoặc ghép hai chậu Hiếm', 'Ước nguyện, mua bằng Kim Cương, hoặc ghép hai chậu Cực Hiếm', 'Không bán. Ước nguyện, hoặc ghép hai chậu Huyền Thoại'];
+const WAYS = ['Mua ở Cửa hàng bất cứ lúc nào', 'Quầy chậu mỗi ngày, nhiệm vụ, hoặc ghép hai chậu Thường', 'Ước nguyện, mua bằng Kim Cương, hoặc ghép hai chậu Hiếm', 'Ước nguyện, mua bằng Kim Cương, hoặc ghép hai chậu Sử Thi', 'Không bán. Ước nguyện, hoặc ghép hai chậu Huyền Thoại'];
 function Album() {
   const s = useGame();
   const [open, setOpen] = useState<string | null>(null);

@@ -25,7 +25,7 @@ export function GreenPanel() {
 /** Thanh điểm trang trí hiện ngay ngoài vườn. */
 export function GreenBar({ open }: { open: () => void }) {
   const g = G.greenOf(useGame());
-  return <button className="greenbar" aria-label={`Trang trí ${g.total} trên 100 điểm, mở phần trang trí`} onClick={open}><span aria-hidden>🍃</span>{GREEN.levels[g.level].name}<span className="meter"><i style={{ width: `${g.total}%` }} /></span>{g.total}/100</button>;
+  return <button className="greenbar" aria-label={`Trang trí ${g.total} trên 100 điểm, mở phần trang trí`} onClick={open}><span aria-hidden>🍃</span><span className="name">{GREEN.levels[g.level].name}</span><span className="meter"><i style={{ width: `${g.total}%` }} /></span>{g.total}/100</button>;
 }
 
 export function DecorShop({ close, decorate }: { close: () => void; decorate: () => void }) {

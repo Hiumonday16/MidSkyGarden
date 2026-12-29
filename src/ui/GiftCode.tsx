@@ -28,7 +28,7 @@ export function CodeSheet({ openPots }: { openPots: () => void }) {
         <div className="panel center" role="status">
           <b>Bạn nhận được {got.text}{got.pots.length > 0 && ` và ${got.pots.length} chậu`}</b>
           {got.pots.length > 0 && <>
-            <div className="odds">{got.pots.map((p) => <figure key={p.id}><PotImg def={p.def} size={58} /><figcaption><small>{potDef(p.def).name}</small></figcaption></figure>)}</div>
+            <div className="odds gifts">{got.pots.map((p) => <figure key={p.id}><PotImg def={p.def} size={58} /><figcaption><small>{potDef(p.def).name}</small></figcaption></figure>)}</div>
             <button onClick={openPots}>Xem kho chậu</button>
           </>}
         </div>

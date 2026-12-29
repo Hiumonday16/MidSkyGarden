@@ -359,7 +359,7 @@ export class GardenScene extends Phaser.Scene {
     const blockW = Math.min(W - 12, 1060);
     const cols = blockW < 600 ? 4 : 8;
     const rows = SLOTS_PER_TIER / cols;
-    const cell = this.cell = Math.min((blockW - (cols === 4 ? 14 : 60)) / cols, 124);
+    const cell = this.cell = Math.min((blockW - (cols === 4 ? 40 : 140)) / cols, 115);
     const rowH = cell * 1.5;
     const shelfK = Math.max(blockW / artSize('shelf').w, 0.52);
     const shelfH = artSize('shelf').h * shelfK, hang = shelfH * 0.72 - 20; // phần kệ tầng trên thõng xuống

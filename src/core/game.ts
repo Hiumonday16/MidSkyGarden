@@ -270,8 +270,11 @@ function sow(s: GameState, ix: number, crop: string, now: number) {
   if (potDef(slotPot(s, ix)!.def).power === 'wings' || weatherAt(now)?.kind === 'rain') sprinkle(plant, now);
   s.slots[ix].plant = plant;
 }
+const wetAt = (plant: Plant, now: number) => Math.floor(plant.readyAt - (plant.readyAt - now) * WATER_CUT);
+/** Tưới xong thì cây chín lúc nào; cây đã ở trần thì giờ không đổi. */
+export const afterWater = (plant: Plant, now: number) => { const p = { ...plant }; hasten(p, wetAt(plant, now)); return p.readyAt; };
 function sprinkle(plant: Plant, now: number) {
-  hasten(plant, Math.floor(plant.readyAt - (plant.readyAt - now) * WATER_CUT));
+  hasten(plant, wetAt(plant, now));
   plant.watered = true;
 }
 /** Món trong kho: nông sản thường là `carrot`, bản đột biến là `carrot.gold` hoặc `carrot.rainbow`. */
@@ -1025,6 +1028,8 @@ export function setAim(s: GameState, def: string): Result {
 }
 /** Số vé cho một lần bấm: quay 10 cũng chỉ tính 9 vé, giống như trả tiền. */
 export const ticketsFor = (wheel: WheelId, n: number) => (n === 10 ? WHEELS[wheel].ten / WHEELS[wheel].cost : 1);
+/** Phần vạn cộng thêm cho lượt kế tiếp khi đã `n` lượt liền chưa có bậc bảo đảm. */
+export const wishLift = (wheel: WheelId, n: number) => Math.max(0, n + 1 - WHEELS[wheel].pity.from) * WHEELS[wheel].pity.step;
 /** Quay 1 hoặc 10 lượt. `isNew[i]` cho biết chậu thứ i là mẫu lần đầu có. */
 export function wish(s: GameState, wheel: WheelId, n: number, rng: Rng, ticket = false): Result<{ pots: Pot[]; isNew: boolean[] }> {
   if (n !== 1 && n !== 10) return fail('Số lượt không hợp lệ');
@@ -1041,7 +1046,8 @@ export function wish(s: GameState, wheel: WheelId, n: number, rng: Rng, ticket =
   let best = 0;
   for (let i = 0; i < n; i++) {
     let r = RARITIES.length - 1, roll = Math.floor(rng() * 10_000);
-    while (r > 0 && roll >= w.odds[r]) roll -= w.odds[r--];
+    const lift = wishLift(wheel, count[wheel]), odd = () => w.odds[r] + (r === w.pity.rarity ? lift : 0);
+    while (r > 0 && roll >= odd()) { roll -= odd(); r--; }
     if (i === 9 && best < w.sure) r = Math.max(r, w.sure);
     if (++count[wheel] >= w.pity.after) r = Math.max(r, w.pity.rarity);
     if (r >= w.pity.rarity) count[wheel] = 0;
@@ -1252,6 +1258,11 @@ export function wear(s: GameState, slot: string, id: string | null): Result {
 export const slotsOfStyle = [...new Set(STYLES.map((x) => x.slot))];
 
 // ---- Tăng tốc ----
+/** Dùng món này xong thì cây chín lúc nào. Trừ đúng như ghi trên món, chỉ không lùi quá lúc này. */
+export function afterBoost(plant: Plant, item: BoostId, now: number) {
+  const cut = item === 'compost' ? Math.floor((baseMs(plant.crop) * BOOSTS.compost) / 100) : item === 'silt' ? BOOSTS.silt * MIN : Math.floor(((plant.readyAt - now) * BOOSTS.sundial) / 100);
+  return Math.max(now, plant.readyAt - cut);
+}
 /** Dùng một món tăng tốc. Đồng hồ nắng tính cho cả tầng của ô đó. */
 export function boost(s: GameState, item: BoostId, slotIx: number, now: number): Result<{ slots: number[] }> {
   const { bag, today } = s.extra, slot = s.slots[slotIx];
@@ -1264,8 +1275,7 @@ export function boost(s: GameState, item: BoostId, slotIx: number, now: number):
     const { plant } = s.slots[ix];
     if (!plant || now >= plant.readyAt) continue;
     if (plant.boosted) { error = 'Cây này đã dùng một món tăng tốc'; continue; }
-    const cut = item === 'compost' ? Math.floor((baseMs(plant.crop) * BOOSTS.compost) / 100) : item === 'silt' ? BOOSTS.silt * MIN : Math.floor(((plant.readyAt - now) * BOOSTS.sundial) / 100);
-    if (!hasten(plant, plant.readyAt - cut)) { error = 'Cây này không thể nhanh hơn nữa'; continue; }
+    plant.readyAt = afterBoost(plant, item, now);
     plant.boosted = true;
     slots.push(ix);
   }

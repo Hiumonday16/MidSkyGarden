@@ -48,7 +48,7 @@ export function WishSheet() {
   const each = (def: string) => { const r = potDef(def).rarity; return w.odds[r] * (FEATURED.share + (1 - FEATURED.share) / POTS.filter((p) => p.rarity === r).length); };
   const [top, second] = stars.map(potDef);
   const [info, setInfo] = useState(false), [aiming, setAiming] = useState(false), [busy, run] = useBusy();
-  const gem = wheel === 'gem', aim = G.aimOf(s), tickets = s.extra.bag[ticketOf(wheel)], full = left <= 1;
+  const gem = wheel === 'gem', aim = G.aimOf(s), tickets = s.extra.bag[ticketOf(wheel)], full = left <= 1, lift = G.wishLift(wheel, s.extra.wish[wheel]);
   const hero = gem ? potDef(aim) : top;
   const until = `Đổi sau ${duration((monday - day - 1) * 86_400_000 + (day + 1) * 86_400_000 - DAY_OFFSET_HOURS * 3_600_000 - now)}`;
   if (info) return <BannerInfo wheel={wheel} stars={picked} each={each} until={until} back={() => setInfo(false)} />;
@@ -76,8 +76,8 @@ export function WishSheet() {
         <button key={p.id} className="pot-card" aria-pressed={p.id === aim} disabled={busy} style={{ '--rarity': RARITIES[3].color } as React.CSSProperties} onClick={() => run(async () => { if (p.id === aim || await act({ type: 'aim', def: p.id })) setAiming(false); })}>
           <PotImg def={p.id} size={64} /><span className="pot-name">{p.name}</span><small>{s.discovered.includes(p.id) ? 'Đã có' : 'Chưa có'}</small></button>))}</div></div>}
       <div className="pity">
-        <span>{full ? <b>Lượt tới</b> : <>Tối đa <b>{left}</b> lượt</>} {gem ? 'nổ vàng' : `có ${RARITIES[w.pity.rarity].name}`}{gem && <> · <b>{s.extra.wish.sure ? '100%' : '50%'}</b> ra {hero.name}</>}</span>
-        <span className="meter"><i style={{ width: `${(s.extra.wish[wheel] / w.pity.after) * 100}%` }} /></span>
+        <span>{full ? <b>Lượt tới</b> : <>Tối đa <b>{left}</b> lượt</>} {gem ? 'nổ vàng' : `có ${RARITIES[w.pity.rarity].name}`}{gem && <> · <b>{s.extra.wish.sure ? '100%' : '50%'}</b> ra {hero.name}</>}{!full && lift > 0 && <> · 🔥 <b>{percent(w.odds.slice(w.pity.rarity).reduce((a, x) => a + x) + lift)}</b> lượt tới</>}</span>
+        <span className="meter"><i style={{ width: `${Math.min(1, s.extra.wish[wheel] / w.pity.after) * 100}%` }} /></span>
       </div>
       <div className="row"><button className="grow" onClick={() => setInfo(true)}>ℹ️ Chi tiết và tỷ lệ</button></div>
       <Foot>
@@ -102,8 +102,9 @@ function BannerInfo({ wheel, stars, each, until, back }: { wheel: WheelId; stars
       <div className="row"><button onClick={back}>‹ Quay lại banner</button></div>
       <h3>{name}</h3>
       <ul className="facts">
-        <li>{wheel === 'gem' ? 'Chậu Huyền Thoại do bạn chọn, chậu Cực Hiếm nổi bật' : 'Hai chậu nổi bật'} đổi mỗi thứ Hai. {until}.</li>
+        <li>{wheel === 'gem' ? 'Chậu Huyền Thoại do bạn chọn, chậu Sử Thi nổi bật' : 'Hai chậu nổi bật'} đổi mỗi thứ Hai. {until}.</li>
         <li>Ước 1 lần {coin} {fmt(w.cost)}, ước 10 lần {coin} {fmt(w.ten)} và chắc chắn có một chậu {RARITIES[w.sure].name} trở lên.</li>
+        <li>Từ lượt {w.pity.from + 1}, mỗi lượt chưa có thì tỷ lệ {RARITIES[w.pity.rarity].name} thêm {percent(w.pity.step)}. Trúng thì đếm lại.</li>
         <li>Tối đa {w.pity.after} lượt là chắc chắn có một chậu {RARITIES[w.pity.rarity].name} trở lên.</li>
         <li>Trúng độ hiếm của chậu nổi bật thì {FEATURED.share * 100}% ra đúng chậu đó.{wheel === 'gem' && ' Lệch thì lần sau chắc chắn đúng.'}</li>
       </ul>

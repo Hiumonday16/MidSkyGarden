@@ -659,6 +659,16 @@ describe('vòng quay', () => {
     expect([0, 1, 9, 10, 149, 150, 1609, 1610, 9999].map((r) => at('gold', r))).toEqual([4, 3, 3, 2, 2, 1, 1, 0, 0]);
     expect([4, 5, 104, 105, 1504, 1505, 9999].map((r) => at('gem', r))).toEqual([4, 3, 3, 2, 2, 1, 1]);
   });
+  it('lâu chưa trúng thì tỷ lệ tăng dần, trúng rồi thì về như đầu', () => {
+    for (const id of ['gold', 'gem'] as const) {
+      const { odds, pity } = WHEELS[id], s = rich(), base = odds.slice(pity.rarity).reduce((a, b) => a + b);
+      const hit = (n: number, roll: number) => { s.extra.wish[id] = n; return potDef(ok(G.wish(s, id, 1, seq(roll / 10_000, 0))).pots[0].def).rarity >= pity.rarity; };
+      expect([hit(pity.from - 1, base - 1), hit(pity.from - 1, base)]).toEqual([true, false]);
+      expect([hit(pity.from + 4, base + 5 * pity.step - 1), hit(pity.from + 4, base + 5 * pity.step)]).toEqual([true, false]);
+      expect(hit(pity.after + 15, 9999)).toBe(true); // vườn đang đếm quá mốc mới thì lượt tới có ngay
+      expect(s.extra.wish[id]).toBe(0);
+    }
+  });
   it('quay 10 luôn có chậu bậc bảo đảm, quay mãi chưa trúng thì chắc chắn có', () => {
     for (const id of ['gold', 'gem'] as const) {
       const w = WHEELS[id], s = rich(), low = () => 0.99999;
@@ -775,7 +785,7 @@ it('chậu nổi bật đổi mỗi tuần và ra nhiều hơn các chậu cùng
   const n: Record<string, number> = {};
   for (let i = 0; i < 3000; i++) { s.pots = []; for (const p of (G.wish(s, 'gem', 10, rng) as { pots: G.Pot[] }).pots) n[p.def] = (n[p.def] ?? 0) + 1; }
   const [star3, star2] = G.featured('gem', 4), sum = (r: number) => C.POTS.filter((p) => p.rarity === r).reduce((a, p) => a + (n[p.id] ?? 0), 0);
-  expect(n[star3] / sum(3)).toBeCloseTo(0.5 + 0.5 / 4, 1);
+  expect(n[star3] / sum(3)).toBeCloseTo(2 / 3, 1); // nửa số lần trúng ngay, lệch thì lần sau chắc chắn: cứ 3 lần có 2
   expect(n[star2] / sum(2)).toBeCloseTo(0.5 + 0.5 / 7, 1);
 });
 
@@ -794,7 +804,7 @@ describe('luật mới từ M12 đến M15', () => {
     bad(G.plantCrop(s, 0, 'corn', calm + 2 * MIN - 1)); ok(G.plantCrop(s, 0, 'carrot', calm + 2 * MIN));
     bad(G.dig(s, 0, calm + 10 * MIN));
   });
-  it('mọi phần giảm giờ cộng lại không quá nửa giờ gốc, kể cả tưới và tăng tốc', () => {
+  it('mọi phần giảm giờ cộng lại không quá nửa giờ gốc, riêng món tăng tốc trừ đúng như ghi', () => {
     const s = garden('angel', 'angel'), base = 60 * MIN * cropDef('durian').minutes / 60;
     s.extra.grown.durian = STARS[4]; s.extra.clean = 25; s.extra.bag = { goldTicket: 0, gemTicket: 0, compost: 9, silt: 9, sundial: 9 };
     s.decor = DECOR.map((d) => d.id); C.GROUND.forEach((g, i) => { s.extra.ground.placed[i] = g.id; });
@@ -802,8 +812,14 @@ describe('luật mới từ M12 đến M15', () => {
     expect(G.growMs(s, 'durian', 4, sunny)).toBe(base / 2);
     ok(G.plantCrop(s, 4, 'durian', sunny));
     expect(s.slots[4].plant!.readyAt).toBe(sunny + base / 2);
-    bad(G.boost(s, 'compost', 4, sunny + MIN));
-    expect(s.extra.bag.compost).toBe(9);
+    ok(G.boost(s, 'compost', 4, sunny + MIN));
+    expect(s.slots[4].plant!.readyAt).toBe(sunny + base / 2 - base * 0.15);
+  });
+  it('cây 40 phút dùng Nước phù sa thì còn đúng 10 phút, cây sắp chín thì chín ngay', () => {
+    const s = garden(); s.extra.bag.silt = 2;
+    for (const [i, left] of [[0, 40], [1, 12]]) s.slots[i].plant = { crop: 'mango', plantedAt: calm - HOUR, readyAt: calm + left * MIN, watered: true };
+    ok(G.boost(s, 'silt', 0, calm)); expect(s.slots[0].plant!.readyAt).toBe(calm + 10 * MIN);
+    ok(G.boost(s, 'silt', 1, calm)); expect(s.slots[1].plant!.readyAt).toBe(calm);
   });
   it('thời tiết: ai cũng gặp cùng lúc, 6 đến 8 đợt mỗi ngày, mưa tưới cả vườn', () => {
     const kinds = new Set<string>();

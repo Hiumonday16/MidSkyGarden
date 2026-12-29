@@ -1726,8 +1726,10 @@
    ],
    "sure": 1,
    "pity": {
-    "after": 100,
-    "rarity": 2
+    "after": 80,
+    "rarity": 2,
+    "from": 55,
+    "step": 100
    }
   },
   "gem": {
@@ -1742,8 +1744,10 @@
    ],
    "sure": 2,
    "pity": {
-    "after": 80,
-    "rarity": 3
+    "after": 60,
+    "rarity": 3,
+    "from": 40,
+    "step": 100
    }
   }
  },

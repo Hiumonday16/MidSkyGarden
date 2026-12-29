@@ -8,6 +8,7 @@ import type { Sheet } from './App';
 import { locale } from '../i18n';
 import { Art, CropImg, ITEMS, Nature, PotCard, PotImg, Power, RarityTag, act, bonusText, duration, fmt, guestOf, rarityPerks, social, traitText, useBusy, useNow } from './bits';
 import { Foot } from './frame';
+import { stacks } from './potlist';
 import { GemBuy } from './sheets';
 import { CROP_STORIES } from './stories';
 import { toast } from './toast';
@@ -77,12 +78,12 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
   const pot = G.findPot(s, slot.pot);
 
   if (!pot) {
-    const free = s.pots.filter((p) => !G.isPlaced(s, p.id)).sort((a, b) => G.potPower(b) - G.potPower(a));
+    const free = s.pots.filter((p) => !G.isPlaced(s, p.id));
     const holes = s.slots.filter((x) => x.pot === null).length;
     return free.length ? (
       <>
         <p>Chọn một chậu cho ô này.</p>
-        <div className="grid">{free.map((p) => <PotCard key={p.id} pot={p} disabled={busy} onClick={() => run(() => act({ type: 'place', slot: ix, pot: p.id }))} />)}</div>
+        <div className="grid">{stacks(free).sort((a, b) => G.potPower(b.pots[0]) - G.potPower(a.pots[0])).map(({ key, pots }) => <PotCard key={key} pot={pots[0]} count={pots.length} disabled={busy} onClick={() => run(() => act({ type: 'place', slot: ix, pot: pots[0].id }))} />)}</div>
         {holes > 1 && <Foot><button className="primary" disabled={busy} onClick={() => run(async () => { if (await act({ type: 'fill' })) close(); })}>Đặt chậu tốt nhất vào {Math.min(holes, free.length)} ô trống</button></Foot>}
       </>
     ) : <><p>Bạn chưa có chậu rảnh nào.</p><Foot><button className="primary" onClick={() => open({ kind: 'shop' })}>Mua chậu</button></Foot></>;
@@ -90,7 +91,7 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
 
   const plant = slot.plant, resting = (slot.rest ?? 0) - now, grown = plant ? G.plantProgress(plant, now) : 0, near = G.nearPct(s, ix);
   const { bag, today } = s.extra, items = (['compost', 'silt', 'sundial'] as BoostId[]).filter((k) => bag[k] > 0);
-  const crop = plant && cropDef(plant.crop);
+  const crop = plant && cropDef(plant.crop), wet = plant ? G.afterWater(plant, now) : 0;
   return (
     <div className="cols">
       <section>
@@ -125,13 +126,13 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
             {plant.boosted ? <small>Cây này đã dùng một món tăng tốc.</small> : items.length ? <>
               <div className="boosts">{items.map((k) => (
                 <button key={k} disabled={busy || today.boosts >= BOOSTS.perDay} onClick={() => run(async () => { const r = await act({ type: 'boost', item: k, slot: ix }); if (r) { close(); bus.emit('boost', { item: k, slots: r.slots }); sfx('water'); toast(`Đã dùng ${ITEMS[k].name}${r.slots.length > 1 ? ` cho ${r.slots.length} cây` : ''}`, 'good'); } })}>
-                  <Art name={`item-${k}`} size={40} /><span className="grow"><b>{ITEMS[k].name} ×{bag[k]}</b><small>{ITEMS[k].text}</small></span></button>
+                  <Art name={`item-${k}`} size={40} /><span className="grow"><b>{ITEMS[k].name} ×{bag[k]}</b><small>{ITEMS[k].text}</small><small className="after">{leftText(G.afterBoost(plant, k, now) - now)}</small></span></button>
               ))}</div>
               <small>Hôm nay đã dùng {today.boosts}/{BOOSTS.perDay} món.</small>
             </> : <small>Kiếm thêm từ nhiệm vụ, đơn hàng và cây đậu.</small>}
             <div className="row"><Art name="item-shovel" size={36} /><small className="grow">{sure ? 'Cây lớn quá nửa, đào sẽ mất cây.' : 'Đào bỏ: mất hạt, ô nghỉ 1 phút'}</small>
               <button className={sure ? 'danger' : ''} disabled={busy} onClick={() => (grown > 0.5 && !sure ? setSure(true) : run(async () => { if (await act({ type: 'dig', slot: ix })) { sfx('plant'); close(); bus.emit('boost', { item: 'dig', slots: [ix] }); } }))}>{sure ? 'Vẫn đào' : 'Đào cây'}</button></div>
-            <Foot><button className="water" disabled={plant.watered} onClick={() => { bus.emit('water', ix); close(); }}>{plant.watered ? '💧 Đã tưới' : '💧 Tưới nước, giảm 10% thời gian còn lại'}</button></Foot>
+            <Foot><button className="water" disabled={plant.watered} onClick={() => { bus.emit('water', ix); close(); }}>{plant.watered ? '💧 Đã tưới' : (wet < plant.readyAt ? `💧 Tưới nước: ${leftText(wet - now)}` : '💧 Tưới nước, cây đã nhanh tối đa')}</button></Foot>
           </>}
         </> : resting > 0 ? <div className="panel"><p>Ô vừa đào đang nghỉ, còn {duration(resting)} nữa thì trồng lại được.</p></div>
           : <CropList ix={ix} busy={busy} plant={(c) => run(async () => { if (await act({ type: 'plant', slots: [ix], crop: c })) { sfx('plant'); close(); } })} />}
@@ -139,6 +140,8 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
     </div>
   );
 }
+
+const leftText = (ms: number) => (ms > 0 ? `còn ${duration(ms)}` : 'chín ngay');
 
 /** Trồng một loại đủ nhiều thì lên sao và chín nhanh hơn. */
 function Mastery({ crop }: { crop: string }) {

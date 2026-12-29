@@ -155,11 +155,11 @@ export const POTS: PotDef[] = [
 export const RARITIES = [
   { name: 'Thường', color: '#6f7d86', bonus: 0, fast: 0, fit: 3, dust: 0, luck: 100, recycle: 1 },
   { name: 'Hiếm', color: '#2f7fc4', bonus: 0.05, fast: 4, fit: 5, dust: 0, luck: 100, recycle: 4 },
-  { name: 'Cực Hiếm', color: '#8d53c9', bonus: 0.1, fast: 8, fit: 8, dust: 25, luck: 100, recycle: 12 },
+  { name: 'Sử Thi', color: '#8d53c9', bonus: 0.1, fast: 8, fit: 8, dust: 25, luck: 100, recycle: 12 },
   { name: 'Huyền Thoại', color: '#c26a12', bonus: 0.2, fast: 12, fit: 12, dust: 50, luck: 150, recycle: 30 },
   { name: 'Thần Thoại', color: '#c93a7c', bonus: 0.3, fast: 18, fit: 12, dust: 100, luck: 200, recycle: 80 },
 ];
-/** Mọi thứ giảm giờ cộng lại không vượt quá từng này phần trăm giờ gốc của cây. */
+/** Mọi thứ giảm giờ cộng lại không vượt quá từng này phần trăm giờ gốc của cây. Riêng ba món tăng tốc trừ đúng như ghi, không tính vào trần. */
 export const CUT_CAP = 50;
 /** Đặc tính riêng của chậu: chỉ có tác dụng khi đúng hoàn cảnh. `pct` là phần trăm. */
 export const KNACKS: Record<Knack, { icon: string; pct: number; when: string; text: string }> = {
@@ -402,11 +402,11 @@ export const HELLOS = ['Mời bạn ghé chơi!', 'Hoa mới hái sáng nay.', '
 export type WheelId = 'gold' | 'gem';
 /**
  * `odds` là tỷ lệ theo phần vạn của từng độ hiếm (1 = 0,01%), hiện nguyên trong game. Quay 10 lượt chỉ tính tiền 9 lượt
- * và chắc chắn có ít nhất một chậu bậc `sure`. Quay `pity.after` lượt liền chưa có bậc `pity.rarity` thì lượt đó chắc chắn có.
+ * và chắc chắn có ít nhất một chậu bậc `sure`. Từ sau lượt thứ `pity.from`, mỗi lượt chưa có thì bậc `pity.rarity` thêm `pity.step` phần vạn, bớt ở bậc thấp nhất. Quay `pity.after` lượt liền chưa có bậc `pity.rarity` thì lượt đó chắc chắn có.
  */
-export const WHEELS: Record<WheelId, { cost: number; ten: number; odds: number[]; sure: Rarity; pity: { after: number; rarity: Rarity } }> = {
-  gold: { cost: 150, ten: 1350, odds: [8390, 1460, 140, 9, 1], sure: 1, pity: { after: 100, rarity: 2 } },
-  gem: { cost: 10, ten: 90, odds: [0, 8495, 1400, 100, 5], sure: 2, pity: { after: 80, rarity: 3 } },
+export const WHEELS: Record<WheelId, { cost: number; ten: number; odds: number[]; sure: Rarity; pity: { after: number; rarity: Rarity; from: number; step: number } }> = {
+  gold: { cost: 150, ten: 1350, odds: [8390, 1460, 140, 9, 1], sure: 1, pity: { after: 80, rarity: 2, from: 55, step: 100 } },
+  gem: { cost: 10, ten: 90, odds: [0, 8495, 1400, 100, 5], sure: 2, pity: { after: 60, rarity: 3, from: 40, step: 100 } },
 };
 /** Màu sao băng khi ước, theo độ hiếm. Thần Thoại là cầu vồng. */
 export const WISH_COLORS = ['#ffffff', '#58b4ff', '#b98cff', '#ffc53d', 'rainbow'];

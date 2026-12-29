@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ACHIEVEMENTS, AWNINGS, CROPS, GROUPS, GUESTS, HELLOS, RANK_NAMES, RARITIES, SHOP, SIGNS, cropDef, potDef } from '../core/config';
 import * as G from '../core/game';
+import { stacks } from './potlist';
 import * as remote from '../remote';
 import { sfx } from '../sound';
 import { ONLINE, store, useGame } from '../store';
@@ -156,7 +157,7 @@ function Showroom() {
       {spot?.kind === 'stand' && (
         <div className="panel">
           {stands[spot.ix] !== null && <button disabled={busy} onClick={() => put(() => act({ type: 'stand', ix: spot.ix, pot: null }))}>Cất chậu này về kho</button>}
-          {free.length ? <div className="grid">{free.slice(0, 40).map((p) => <PotCard key={p.id} pot={p} note={`Đẹp ${G.potBeauty(p)}`} disabled={busy} onClick={() => put(() => act({ type: 'stand', ix: spot.ix, pot: p.id }))} />)}</div>
+          {free.length ? <div className="grid">{stacks(free).map(({ key, pots: [p, ...more] }) => <PotCard key={key} pot={p} count={more.length + 1} note={`Đẹp ${G.potBeauty(p)}`} disabled={busy} onClick={() => put(() => act({ type: 'stand', ix: spot.ix, pot: p.id }))} />)}</div>
             : <p>Không có chậu rảnh.</p>}
           <small>Chậu trưng bày không trồng cây được.</small>
         </div>

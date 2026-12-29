@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CROPS, HELP, PLAY, TIERS, cropDef, xpToNext } from '../core/config';
+import { SEASONS, CROPS, HELP, PLAY, TIERS, cropDef, xpToNext } from '../core/config';
 import * as G from '../core/game';
 import { sfx } from '../sound';
 import { ONLINE, bus, store, useGame } from '../store';
@@ -152,7 +152,7 @@ function Garden() {
   const beat = round ? Math.floor(now / (20_000 * speed)) : 0;
   useEffect(() => { if (beat) void store.refresh(); }, [beat]);
   const hint = empty.length ? G.suggest(s, now, prefs.away) : null, crop = cropDef(hint?.crop ?? CROPS[0].id);
-  const sky = G.weatherAt(now), ahead = G.nextWeather(now), soon = !sky && ahead.from - now < 5 * 60_000 ? ahead : null;
+  const sky = G.weatherAt(now), ahead = G.nextWeather(now), season = SEASONS[G.seasonOf(now)], air = WEATHER_INFO[(sky ?? ahead).kind];
   const helped = Object.entries(s.extra.aid.by), login = ONLINE && !store.account.signedIn && !!store.googleId && s.stats.harvests > 0;
   const go = (n: Sheet) => { if (decorating) decorate(false); setSheet((cur) => (cur?.kind === n.kind ? null : n)); };
 
@@ -180,11 +180,11 @@ function Garden() {
         {s.tiers >= HELP.from && <button aria-label="Người làm vườn" onClick={() => go({ kind: 'helper', tier: s.extra.helpers.jobs.find((j) => j.done)?.tier ?? s.extra.helpers.jobs[0]?.tier ?? 0 })}><span aria-hidden>🐰</span>{shiftsDone() > 0 && <i className="badge" aria-label="Ca đã xong">{shiftsDone()}</i>}</button>}
         {ONLINE && <button aria-label="Mã quà tặng" onClick={() => go({ kind: 'code' })}><span aria-hidden>🎟️</span></button>}
       </div>}
-      {!sheet && !decorating && !guiding() && <Quests now={now} open={setSheet} quiet={login || !!sky || !!soon || helped.length > 0} />}
+      {!sheet && !decorating && !guiding() && <Quests now={now} open={setSheet} quiet={login || helped.length > 0} />}
       {!sheet && !decorating && <div className="notes">
-        {s.stats.harvests > 0 && !guiding() && <GreenBar open={() => go({ kind: 'shop', tab: 'decor' })} />}
+        {s.stats.harvests > 0 && !guiding() && <div className="airs"><GreenBar open={() => go({ kind: 'shop', tab: 'decor' })} />
+          <button className={`weather ${sky?.kind ?? ''}`} aria-label={`Mùa ${season.name}`} onClick={() => go({ kind: 'today' })}><span>{season.icon} {season.name}</span><i /><span>{air.icon} {sky ? `${air.name}, còn ${duration(sky.to - now)}` : `${air.name} sau ${duration(ahead.from - now)}`}</span></button></div>}
         {login && <button className="login" onClick={() => go({ kind: 'signin' })}><b>Đăng nhập</b> Giữ vườn khi đổi máy</button>}
-        {(sky || soon) && <button className={`weather ${(sky ?? soon)!.kind}`} onClick={() => go({ kind: 'today' })}>{WEATHER_INFO[(sky ?? soon)!.kind].icon} {sky ? `${WEATHER_INFO[sky.kind].name}, còn ${duration(sky.to - now)}` : `${WEATHER_INFO[soon!.kind].name} sau ${duration(soon!.from - now)}`}</button>}
         {helped.slice(0, 1).map(([name, x]) => (
           <div key={name} className="helped"><span>💚 {name} đã {[x.water && `tưới giúp ${x.water} cây`, x.feed && `bón phân ${x.feed} cây`].filter(Boolean).join(', ')}{helped.length > 1 && `, và ${helped.length - 1} bạn nữa`}</span>
             <button disabled={busy} onClick={() => run(async () => { if (await social({ type: 'aidSeen' })) toast('Đã gửi lời cảm ơn', 'good'); })}>Cảm ơn</button>

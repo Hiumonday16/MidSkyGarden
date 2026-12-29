@@ -1210,8 +1210,9 @@ def wish(p, a, now, rng, speed):
     count, pity, best, pots, is_new = p.extra['wish'], w['pity'], 0, [], []
     for i in range(n):
         r, roll = len(B['rarities']) - 1, math.floor(rng() * 10_000)
-        while r > 0 and roll >= w['odds'][r]:
-            roll -= w['odds'][r]
+        lift = max(0, count[wheel] + 1 - pity['from']) * pity['step']  # lâu chưa có thì tỷ lệ tăng dần
+        while r > 0 and roll >= (odd := w['odds'][r] + (lift if r == pity['rarity'] else 0)):
+            roll -= odd
             r -= 1
         if i == 9 and best < w['sure']:
             r = max(r, w['sure'])
@@ -1508,9 +1509,7 @@ def boost(p, a, now, rng, speed):
             continue
         less = (base_ms(slot.crop) * BOOSTS['compost'] // 100 // speed if item == 'compost'
                 else BOOSTS['silt'] * MIN // speed if item == 'silt' else (slot.ready_ms - now) * BOOSTS['sundial'] // 100)
-        if not hasten(slot, slot.ready_ms - less, speed):
-            error = 'Cây này không thể nhanh hơn nữa'
-            continue
+        slot.ready_ms = max(now, slot.ready_ms - less)  # trừ đúng như ghi trên món, không tính vào trần chung
         slot.boosted = True
         done.append(ix)
     if not done:
