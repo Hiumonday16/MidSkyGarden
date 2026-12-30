@@ -1,0 +1,116 @@
+/* Áo của game: bảng gỗ, giấy cũ, nút dày có gờ. Bố cục nằm ở style.css, file này chỉ lo phần nhìn. */
+:root {
+  --ink: #4a2814; --soft: #76553a; --paper: #fff1d2; --card: #fffaec; --line: #e2c594; --leaf: #2f7d22; --leaf-dark: #286b1d; --peach: #ffe2a8; --danger: #c3372c;
+  --rim: #5b3418; --wood: #a8692f; --plank: linear-gradient(#c98a48, #a8692f 55%, #935725);
+  --grain: repeating-linear-gradient(91deg, #0000 0 26px, #5b341814 26px 28px, #0000 28px 61px, #fff1 61px 63px);
+  --display: "Baloo 2 Variable", "Nunito Variable", system-ui, sans-serif;
+}
+.ico { width: 1.25em; height: 1.25em; display: inline-block; vertical-align: -.27em; flex: none; overflow: visible; }
+.icos { display: contents; }
+h2, h3, button, .coin, .level, .toast, .rarity, .badge, .rate, .place, .points { font-family: var(--display); }
+h2, h3 { font-weight: 800; line-height: 1.2; } h3 { font-size: 18px; }
+button { font-weight: 700; line-height: 1.2; }
+
+/* ---- Nút ---- */
+button {
+  --face: linear-gradient(#fffdf4, #f8e2b6); --lip: #c99a5b; --edge: #96622f;
+  background: var(--face); border: 2px solid var(--edge); box-shadow: inset 0 2px 0 #ffffffb0, 0 4px 0 var(--lip), 0 6px 7px #3a1d0a30; transition: filter .12s, transform .06s;
+}
+button:hover:not(:disabled) { background: var(--face); filter: brightness(1.06); }
+button:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 2px 0 #ffffff80, 0 1px 0 var(--lip); }
+button:disabled { opacity: 1; filter: grayscale(.8) opacity(.6); }
+:is(.primary, .danger, .water, .charge, .love, .till), .till:not(:disabled), .gems.sure { color: #fff; text-shadow: 0 1.5px 0 #0006; }
+:is(.primary, .danger, .water, .charge, .love, .till):is(*, :hover:not(:disabled)), .till:is(:not(:disabled), :hover:not(:disabled)) { background: var(--face); border-color: var(--edge); }
+.primary { --face: linear-gradient(#5aab3e, #37881f 60%, #2f7d22); --lip: #1f5a14; --edge: #1f5a14; }
+.water { --face: linear-gradient(#3b95dc, #1f73b8 60%, #1a66a6); --lip: #114a7c; --edge: #114a7c; }
+.till { --face: linear-gradient(#d98324, #b35f0a 60%, #a35407); --lip: #743a02; --edge: #743a02; }
+.danger { --face: linear-gradient(#e0574a, #c3372c 60%, #b32d23); --lip: #7f1b14; --edge: #7f1b14; }
+.charge { --face: linear-gradient(#8f66dc, #6d45bd 60%, #613aae); --lip: #42247f; --edge: #42247f; }
+.love { --face: linear-gradient(#e2578a, #c2386b 60%, #b12e5f); --lip: #7d1b41; --edge: #7d1b41; }
+.gems, .gems:hover:not(:disabled) { --face: linear-gradient(#eef6ff, #c3dcff); --lip: #6d95d8; --edge: #4470ba; background: var(--face); border-color: var(--edge); color: #17356f; }
+.gems.sure, .gems.sure:hover:not(:disabled) { --face: linear-gradient(#4f86e8, #2b5cc4); --lip: #1a3d8c; --edge: #1a3d8c; background: var(--face); }
+.link, .link:is(:hover, :active):not(:disabled) { background: none; box-shadow: none; border: 0; transform: none; }
+
+/* ---- Bảng ---- */
+.scrim { background: #2a140699; }
+.sheet { background: var(--paper); border: 6px solid var(--wood); box-shadow: 0 0 0 3px var(--rim), 0 16px 44px #2a1406a0; }
+.sheet::after { content: ""; position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 2px var(--rim), inset 0 0 26px #b8803d40; pointer-events: none; z-index: 2; }
+.sheet-head { background: var(--grain), var(--plank); border-bottom: 3px solid var(--rim); padding: 7px 10px 9px 18px; box-shadow: inset 0 2px 0 #ffffff50; }
+.sheet-head h2 { color: #fff8e4; font-size: 24px; text-shadow: 0 2px 0 var(--rim), 0 -1px 0 var(--rim), 1.500px 0 0 var(--rim), -1.500px 0 0 var(--rim); }
+.sheet-head .icon { width: 42px; min-height: 42px; border-radius: 50%; font-size: 18px; }
+.sheet-head .icon:last-child { --face: linear-gradient(#ef6a5b, #c3372c); --lip: #7f1b14; --edge: #fff3dc; color: #fff; }
+.sheet-head .ask { --face: linear-gradient(#ffd766, #f0a81e); --lip: #8f5a08; --edge: #fff3dc; }
+.sheet-body { padding-top: 14px; }
+.sheet-foot { background: #f3d9a4; border-top: 2px solid #d3a963; padding-bottom: 16px; }
+.explain { margin-top: 10px; background: #e3f2cf; border: 2px solid #a9cd84; }
+.sheet .panel, .forge { background: #ffe6b8; border: 2px solid #e4bd7e; border-radius: 16px; box-shadow: inset 0 2px 8px #b8803d2e; }
+.forge-pot { background: radial-gradient(circle at 50% 42%, #fffbe9, #ffd998 78%); }
+.seg { background: #dcb474; border-radius: 16px; padding: 5px; box-shadow: inset 0 2px 5px #5b341866; }
+.seg button, .forge-side .seg button { background: none; border-color: transparent; box-shadow: none; color: #5b3418; }
+.seg :is([aria-pressed=true], [aria-selected=true]), .forge-side .seg [aria-pressed=true] { background: linear-gradient(#fffdf4, #ffe9bb); border-color: var(--edge); color: var(--ink); box-shadow: 0 3px 0 var(--lip); }
+.chips { display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; min-width: 0; }
+.chips button { flex: none; border-radius: 20px; padding: 4px 13px; min-height: 40px; font-size: 14.5px; } .chips small { font-family: inherit; }
+.chips [aria-pressed=true], .chips [aria-pressed=true]:hover { --face: linear-gradient(#5aab3e, #2f7d22); --lip: #1f5a14; --edge: #1f5a14; color: #fff; } .chips [aria-pressed=true] small { color: #eaffdc; }
+
+/* ---- Ô đựng đồ ---- */
+.pot-card, .ware, .crop, .spot, .levels button, .faces button, .swatches button, .order, .week > div, .front, .trait-row button, .boosts button, .plants button {
+  border: 2px solid #d9b27a; background: linear-gradient(#fffdf5, #fff0cf); box-shadow: inset 0 -4px 0 #e9c88f80, inset 0 2px 0 #fff;
+}
+:is(.pot-card, .crop, .spot, .front, .levels button, .faces button, .swatches button, .trait-row button, .boosts button, .plants button):is(:hover, :active):not(:disabled) { background: linear-gradient(#fffdf5, #ffe6ae); }
+:is(.pot-card, .crop, .spot, .levels button, .faces button, .swatches button, .trait-row button, .plants button)[aria-pressed=true] { border-color: #37881f; box-shadow: 0 0 0 2px #7cc95d, inset 0 -4px 0 #bfe3a480; }
+.pot-card[aria-pressed=true] { border-color: var(--rarity); box-shadow: 0 0 0 2px var(--rarity); }
+.rack .pot-card { border-color: var(--rarity); }
+.order.special { background: linear-gradient(#fff6d2, #ffe08d); border-color: #d9971a; } .order.wait { background: none; box-shadow: none; }
+.week .got { background: #dcf0c6; border-color: #a9cd84; } .week .now { border-color: #37881f; box-shadow: 0 0 0 2px #7cc95d; }
+button.good, button.good:is(:hover, :active):not(:disabled) { box-shadow: none; border-bottom-color: #a8692f; }
+.wood, .rack { border-color: var(--wood); box-shadow: 0 0 0 2px var(--rim), inset 0 3px 10px #5b341855; }
+.face, .socket { box-shadow: none; } .face { border-color: #fff3dc; box-shadow: 0 0 0 2px var(--edge); }
+.meter, .xp { background: #6b4425; box-shadow: inset 0 1px 2px #0006; } .xp i, .meter i, .shelfline .meter i { background: linear-gradient(#b5ec6c, #59b32f); border-radius: inherit; }
+.meter { height: 12px; border-radius: 6px; border: 1.5px solid var(--rim); }
+.pity .meter i { background: linear-gradient(#ffe27a, #f0a81e); }
+input:not([type=range]), select { background: #fffdf5; border: 2px solid #c99a5b; }
+
+/* ---- Màn vườn ---- */
+.top { background: var(--grain), var(--plank); border: 3px solid var(--rim); box-shadow: inset 0 2px 0 #ffffff55, 0 4px 10px #2a140650; color: #fff8e4; }
+.level b { font-size: 16.5px; text-shadow: 0 1.500px 0 var(--rim), 1px 0 0 var(--rim), -1px 0 0 var(--rim); }
+.xp { height: 9px; border-radius: 5px; border: 1.5px solid var(--rim); }
+.top .coin, button.coin { display: inline-flex; align-items: center; gap: 4px; background: #4d2b13; border: 2px solid var(--rim); border-radius: 14px; box-shadow: inset 0 2px 4px #0007, 0 1px 0 #ffffff40; color: #fff3d0; min-height: 34px; font-size: 16px; font-weight: 700; }
+button.coin:is(:hover, :active):not(:disabled) { background: #65391a; box-shadow: inset 0 2px 4px #0007; }
+.nav { background: var(--grain), var(--plank); border: 3px solid var(--rim); border-bottom: 0; box-shadow: inset 0 2px 0 #ffffff55, 0 -4px 12px #2a140640; }
+.nav button, .nav button:active:not(:disabled) { background: none; box-shadow: none; border: 2px solid transparent; color: #fff8e4; text-shadow: 0 1.500px 0 var(--rim), 1px 0 0 var(--rim), -1px 0 0 var(--rim); font-size: 14px; }
+.nav span:not(.icos) { font-size: 25px; line-height: 1.2; transition: transform .15s cubic-bezier(.3, 1.7, .5, 1); }
+.nav [aria-current], .nav [aria-current]:hover { background: linear-gradient(#fffdf4, #ffe0a0); border-color: var(--rim); color: var(--ink); text-shadow: none; box-shadow: 0 3px 0 var(--rim); } .nav [aria-current] > span { transform: translateY(-3px) scale(1.16); }
+.side button, .corner, .quest-tab { --face: radial-gradient(circle at 50% 28%, #fff9e6, #ffdc98 75%); --lip: var(--rim); background: var(--face); border: 3px solid var(--wood); box-shadow: 0 0 0 2px var(--rim), 0 5px 0 1px var(--rim), 0 8px 9px #2a140640; }
+:is(.side button, .corner, .quest-tab):hover:not(:disabled) { background: var(--face); } :is(.side button, .corner, .quest-tab):active:not(:disabled) { box-shadow: 0 0 0 2px var(--rim); }
+.side { gap: 13px; } .side .ico, .corner .ico, .quest-tab .ico { width: 1.3em; height: 1.3em; }
+.badge { background: #e2382c; border: 2px solid #fff; height: 23px; min-width: 23px; border-radius: 12px; line-height: 19px; box-shadow: 0 2px 3px #0005; text-shadow: none; }
+.quick button { box-shadow: inset 0 2px 0 #ffffff70, 0 4px 0 var(--lip), 0 8px 12px #2a140645; font-size: 16.5px; }
+.notes > button, .airs > button, .airs > .weather, :is(.notes, .airs) > .greenbar { border: 2px solid var(--edge); box-shadow: 0 3px 0 var(--lip); background: linear-gradient(#fffdf4, #ffefc8); }
+.weather.rain { background: linear-gradient(#f2f9ff, #c6e2fb); } .weather.sun { background: linear-gradient(#fffbe3, #ffe089); } .weather.after { background: linear-gradient(90deg, #ffe0ec, #fff1c9, #dcf3ff); }
+.helped, .bubble, .quests { background: var(--paper); border: 3px solid var(--wood); box-shadow: 0 0 0 2px var(--rim), 0 6px 14px #2a140650; }
+.quests-head button { box-shadow: none; background: none; border: 0; }
+.toast { background: #4d2b13; border: 2px solid #fff3dc; box-shadow: 0 4px 10px #2a140660; font-weight: 700; } .toast.good { background: #2f7d22; } .toast.bad { background: #b32d23; }
+
+/* ---- Sổ cây trồng ---- */
+.bookgroup { display: grid; gap: 10px; } .kind { display: grid; gap: 6px; } .kind > small { font-weight: 800; }
+.plants { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.plants button { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 8px 3px 9px; line-height: 1.15; } .plants b { font-size: 14px; }
+.plants i { position: absolute; top: 3px; right: 6px; font-style: normal; font-size: 13px; } .plants .later img { filter: grayscale(.8); opacity: .5; }
+
+/* ---- Bảng tối: ước nguyện ---- */
+.sheet.dark { background: linear-gradient(#2c2163, #43318a); border-color: #7a5bd0; box-shadow: 0 0 0 3px #231650, 0 16px 44px #0d0630b0; } .sheet.dark::after { box-shadow: inset 0 0 0 2px #231650; }
+.sheet.dark .sheet-head { background: linear-gradient(#8f66dc, #5d3bb0); border-color: #231650; } .sheet.dark h2 { text-shadow: 0 2px 0 #231650; }
+.sheet.dark .sheet-foot { background: #251a57; border-color: #5a44a5; }
+.sheet.dark :is(.panel, .pot-card, .crop, .levels button) { background: #ffffff14; border-color: #ffffff30; box-shadow: none; } .sheet.dark .explain { background: #ffffff20; border-color: #ffffff40; }
+.sheet.dark button:not(.primary, .charge, .icon, .mini, .link, .gems, .pot-card, .choose, .seg *) { --face: linear-gradient(#6f56c0, #533c9f); --lip: #2b1c66; --edge: #a690ec; color: #fff; }
+.sheet.dark .charge, .banner-text .choose, .sheet.dark .charge:hover:not(:disabled), .banner-text .choose:hover:not(:disabled) { --face: linear-gradient(#ffe07a, #f5ae1e); --lip: #96600a; --edge: #fff1c2; background: var(--face); border-color: var(--edge); color: #3a2600; text-shadow: none; }
+.sheet.dark .seg { background: #1d1450; } .sheet.dark .seg button { color: #e6dcff; } .sheet.dark .seg [aria-pressed=true] { background: #fff; color: #35266f; }
+.mini, .mini.gold { box-shadow: 0 4px 0 #1d1450; } .mini[aria-pressed=true] { box-shadow: 0 0 0 2px #ffd36b, 0 5px 0 2px #96600a; }
+.show-foot button:not(.primary), .leave { box-shadow: 0 4px 0 #0006; }
+
+@media (max-width: 759px) { .sheet { border-width: 5px 4px 0; border-radius: 20px 20px 0 0; } .sheet::after { border-radius: 14px 14px 0 0; } .sheet-head h2 { font-size: 21px; } }
+@media (max-width: 520px) { .top .coin { font-size: 13.5px; padding: 3px 4px; gap: 2px; border-width: 1.5px; } .level b { font-size: 14px; } .side { gap: 11px; } .nav.six button { font-size: 12px; padding: 4px 0; } .quick button { font-size: 15px; } .seg { padding: 4px; } }
+.hint, .tip { background: #4d2b13e8; border: 2px solid #fff3dc90; }
+.sheet-body, .quests, .grid.short, .faces { scrollbar-width: thin; scrollbar-color: #b8803d #0000; }
+@media (min-width: 760px) { .chips { flex-wrap: wrap; overflow: visible; padding-bottom: 4px; } }
+@media (max-width: 520px) { .chips { scrollbar-width: none; } .top { border-width: 2px; padding: 5px 4px 5px 7px; } .top .coin { font-size: 12.5px; padding: 2px 3px; min-height: 30px; border-radius: 10px; } .top .level { min-width: 44px; } .top .level b { font-size: 13px; } .top .ico { width: 1.1em; height: 1.1em; } }

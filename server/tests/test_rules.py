@@ -49,9 +49,9 @@ def test_matches_typescript(trace):
     assert [pot_json(x) for x in rules.live(p)] == f['pots']
     assert {k: s.amount for k, s in p.stacks.items() if s.amount} == {k: n for k, n in f['produce'].items() if n}
     assert rules.discovered(p) == set(f['discovered'])
-    assert [(s.pot and s.pot.id, s.crop, s.planted_ms, s.ready_ms, s.watered, s.boosted, s.rest_ms) for s in p.slots] == [
+    assert [(s.pot and s.pot.id, s.crop, s.planted_ms, s.ready_ms, s.watered, rules.used(s), s.rest_ms) for s in p.slots] == [
         (s['pot'], *((s['plant'][k] for k in ('crop', 'plantedAt', 'readyAt', 'watered')) if s['plant'] else (None, None, None, False)),
-         bool(s['plant'] and s['plant'].get('boosted')), s.get('rest'))
+         (s['plant'] or {}).get('used', []), s.get('rest'))
         for s in f['slots']]
     assert [{'id': o.seq, 'place': o.place, 'items': o.items, 'gold': o.gold, 'xp': o.xp, 'dust': o.dust, 'at': o.arrives_ms}
             for o in rules.open_orders(p)] == f['orders']

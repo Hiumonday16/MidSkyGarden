@@ -6,6 +6,7 @@ import { ONLINE, bus, store, useGame } from '../store';
 import { BagSheet, SettingsSheet, ShopSheet, TierSheet, type ShopTab } from './sheets';
 import { SignIn } from './Account';
 import { AidSheet, CropsSheet, SlotSheet, tierOf, whyText } from './Grow';
+import { CropBook } from './CropBook';
 import { GreenBar, SpotSheet } from './Decor';
 import { Feat } from './Enhance';
 import { Guide, guiding } from './Guide';
@@ -31,9 +32,9 @@ import { onToast, toast } from './toast';
 export type Sheet =
   | { kind: 'slot'; ix: number } | { kind: 'tier' } | { kind: 'bag' }
   | { kind: 'pots'; potId?: number } | { kind: 'orders' } | { kind: 'shop'; tab?: ShopTab } | { kind: 'crops' } | { kind: 'spot'; spot: number } | { kind: 'signin' } | { kind: 'village' } | { kind: 'settings' }
-  | { kind: 'today' } | { kind: 'stall'; tab?: StallTab } | { kind: 'wish' } | { kind: 'play' } | { kind: 'journey' } | { kind: 'code' } | { kind: 'helper'; tier: number } | { kind: 'profile'; tab?: 'me' | 'achievements' };
+  | { kind: 'today' } | { kind: 'stall'; tab?: StallTab } | { kind: 'wish' } | { kind: 'play' } | { kind: 'journey' } | { kind: 'code' } | { kind: 'book' } | { kind: 'helper'; tier: number } | { kind: 'profile'; tab?: 'me' | 'achievements' };
 
-const TITLES = { crops: 'Chọn cây để trồng', spot: 'Chỗ đặt đồ trang trí', signin: 'Giữ vườn khi đổi máy', tier: 'Mở tầng mây', bag: 'Kho', pots: 'Chậu', orders: 'Đơn hàng', shop: 'Cửa hàng', village: 'Làng Mây', settings: 'Cài đặt', today: 'Hôm nay', stall: 'Tiệm Mây', profile: 'Trang cá nhân', wish: 'Ước nguyện', play: 'Hứng sao', journey: 'Hành trình', code: 'Mã quà tặng', helper: 'Người làm vườn' };
+const TITLES = { crops: 'Chọn cây để trồng', spot: 'Chỗ đặt đồ trang trí', signin: 'Giữ vườn khi đổi máy', tier: 'Mở tầng mây', bag: 'Kho', book: 'Sổ cây trồng', pots: 'Chậu', orders: 'Đơn hàng', shop: 'Cửa hàng', village: 'Làng Mây', settings: 'Cài đặt', today: 'Hôm nay', stall: 'Tiệm Mây', profile: 'Trang cá nhân', wish: 'Ước nguyện', play: 'Hứng sao', journey: 'Hành trình', code: 'Mã quà tặng', helper: 'Người làm vườn' };
 
 const isReady = (ix: number) => { const p = store.state.slots[ix]?.plant; return !!p && store.now() >= p.readyAt; };
 /** Ô đang chờ server trả lời; chạm thêm lần nữa thì bỏ qua. */
@@ -214,7 +215,8 @@ function Garden() {
           {sheet.kind === 'spot' && <SpotSheet spot={sheet.spot} close={close} shop={() => { decorate(false); setSheet({ kind: 'shop', tab: 'decor' }); }} />}
           {sheet.kind === 'signin' && <SignIn />}
           {sheet.kind === 'tier' && <TierSheet close={close} />}
-          {sheet.kind === 'bag' && <BagSheet openStall={() => setSheet({ kind: 'stall' })} />}
+          {sheet.kind === 'bag' && <BagSheet openStall={() => setSheet({ kind: 'stall' })} openBook={() => setSheet({ kind: 'book' })} />}
+          {sheet.kind === 'book' && <CropBook />}
           {sheet.kind === 'pots' && <PotsSheet initial={sheet.potId} />}
           {sheet.kind === 'orders' && <OrdersSheet />}
           {sheet.kind === 'shop' && <ShopSheet close={close} decorate={() => decorate(true)} initial={sheet.tab} />}

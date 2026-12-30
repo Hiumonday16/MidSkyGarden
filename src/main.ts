@@ -1,6 +1,8 @@
 // Cửa vào: chọn ngôn ngữ trước, rồi mới tải game. Bảng chữ của game tạo ngay lúc tải nên phải biết ngôn ngữ từ đây.
 import '@fontsource-variable/nunito';
+import '@fontsource-variable/baloo-2';
 import './ui/style.css';
+import './ui/theme.css';
 import { setLang, type Lang } from './i18n';
 import { chosenLang, keepLang } from './lang';
 

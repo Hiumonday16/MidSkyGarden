@@ -1,6 +1,6 @@
 """Họa tiết quanh vành số của +1…+16, vẽ thẳng lên tấm 0-16 trước khi cắt. Mặt số và vành gốc giữ nguyên.
 
-Mỗi bậc một kiểu: đồng là hạt tròn, bạc là cánh hoa, vàng là tia nắng, xanh là pha lê, cầu vồng là cánh ngọc.
+Mỗi bậc một kiểu: đồng là hạt tròn, bạc là cánh hoa, vàng là tia nắng, xanh là pha lê vàng, cầu vồng là cánh ngọc.
 Càng lên cao trong bậc thì họa tiết càng dày.
 """
 import colorsys
@@ -14,7 +14,7 @@ CELL = 208, 277
 K = 6  # vẽ to gấp sáu rồi thu lại cho mịn
 # (viền, màu tối, màu sáng) của từng bậc
 INK = {'dot': ((74, 34, 18), (176, 92, 50), (255, 196, 148)), 'petal': ((58, 68, 82), (142, 156, 174), (246, 250, 255)), 'ray': ((104, 58, 8), (226, 148, 26), (255, 232, 130)),
-       'gem': ((16, 34, 92), (38, 88, 200), (130, 180, 255)), 'pearl': ((104, 84, 140), None, None)}
+       'gem': ((120, 74, 12), (246, 190, 70), (255, 244, 190)), 'pearl': ((104, 84, 140), None, None)}
 KIND = {**{n: 'dot' for n in range(1, 5)}, **{n: 'petal' for n in range(5, 8)}, **{n: 'ray' for n in range(8, 11)}, **{n: 'gem' for n in range(11, 14)}, **{n: 'pearl' for n in range(14, 17)}}
 COUNT = {1: 4, 2: 6, 3: 8, 4: 12, 5: 6, 6: 8, 7: 12, 8: 8, 9: 12, 10: 16, 11: 6, 12: 8, 13: 12, 14: 8, 15: 12, 16: 12}
 

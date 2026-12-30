@@ -54,7 +54,7 @@ def state_json(p: Player, now: int) -> dict:
         'slots': [{
             'pot': s.pot.id if s.pot else None,
             'plant': {'crop': s.crop, 'plantedAt': at(s.planted_ms), 'readyAt': at(s.ready_ms), 'watered': s.watered,
-                      'boosted': s.boosted, 'helped': s.helped} if s.crop else None,
+                      'used': rules.used(s), 'helped': s.helped} if s.crop else None,
             **({'rest': at(s.rest_ms)} if s.rest_ms and s.rest_ms > now else {}),
         } for s in p.slots],
         'produce': {k: v.amount for k, v in p.stacks.items()},

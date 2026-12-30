@@ -38,7 +38,7 @@ for pattern, kind in (('* 1-16.*', ' 1-16'), ('Final 0-16/* Final.*', ' Final'))
             print('Chưa có chậu tên', name, 'trong config.ts, bỏ qua', f.name)
 REDO_0 = {'koi'}  # hình +0 bị vẽ nhầm số 0, nên +0 lấy từ hình gốc
 LEVEL_CELL = 208, 277
-SKY = 11, 12, 13  # bậc kim cương: hình gốc vẽ xanh đậm, khi cắt đổi sang xanh da trời
+DIAMOND = 11, 12, 13  # bậc kim cương: hình gốc vẽ xanh đậm, khi cắt đổi sang xanh sapphire ánh vàng
 # Các tấm chia ô đều nhau, nền trong suốt: tên file -> tên hình theo thứ tự trái sang phải, trên xuống dưới
 VIET = [['Tre Đan', 'Men Lam', 'Men Ngọc', 'Đào Phai'], ['Guồng Nước', 'Sen Cá Chép', 'Sương Sa Pa', 'Hoa Rừng'], ['Khảm Xà Cừ', 'Trống Đồng', 'Động Thạch Nhũ', 'Rồng Ngọc'],
         ['Hỏa Biến', 'Bánh Trung Thu', 'Đèn Ông Sao', 'Gốc Đa Làng'], ['Cửu Đỉnh', 'Đèn Lồng Hội An', 'Cầu Vồng', 'Cánh Chim Lạc'], ['Lu Sành', 'Gáo Dừa', 'Đá Mài', 'Nón Lá'],
@@ -297,31 +297,41 @@ def blue(px):
     return w, hue, sat, hi
 
 
-def sky(im, base, dx, dy):
-    """Xanh đậm của +11…+13 thành xanh da trời. Nét viền tối, con số và các màu khác giữ nguyên.
+# Bảng màu của bậc kim cương: nền xanh navy, thân xanh sapphire, chỗ bắt sáng ánh vàng nhạt. Mỗi mốc là (độ sáng, màu).
+ROYAL = [(0, (5, 9, 42)), (.24, (12, 28, 100)), (.48, (24, 64, 192)), (.67, (58, 122, 246)), (.8, (144, 196, 255)), (.88, (255, 226, 150)), (.94, (255, 214, 118)), (1, (255, 252, 236))]
+PALE = 'rainbow', 'cauldron', 'crescent', 'giong', 'hoian', 'lacbird', 'neon', 'starlamp', 'stump', 'tripods'  # mẫu có hình gốc vẽ xanh nhạt thay vì xanh đậm
+
+
+def royal(im, base, dx, dy, pale=False):
+    """Xanh đậm của +11…+13 thành xanh sapphire ánh vàng. Con số và các màu khác giữ nguyên.
 
     `base` là hình +0 đặt lệch (dx, dy) so với hình này: chỗ nào thân chậu vốn đã xanh thì không đổi.
     """
     px = np.array(im)
     w, hue, sat, hi = blue(px)
-    # mặt vòng số: mảng sáng lớn nhất gần chân chậu, lấp kín để chữ số bên trong không bị đổi
     h, wide = hi.shape
-    face = (px[..., :3].min(-1) > 132) & (px[..., 3] > 128)
-    face[:h * 6 // 10] = face[:, :wide * 3 // 10] = face[:, wide * 7 // 10:] = False
-    labels, n = nd.label(nd.binary_opening(face))
-    if n:
-        big = labels == np.bincount(labels[labels > 0]).argmax()
-        w[nd.binary_erosion(nd.binary_fill_holes(big), iterations=1)] = 0
+    if pale:
+        w = ((hue > 178) & (hue < 268) & (sat > .16)).astype(np.float32)
     same = Image.new('RGBA', im.size)
     same.paste(base, (dx, dy))
     same = np.array(same)
-    near = nd.median_filter((np.abs(px[..., :3].astype(int) - same[..., :3]).max(-1) < 48) & (same[..., 3] > 128) & (blue(same)[0] > .3), 5)
-    w = nd.gaussian_filter(w * ~near, .5)
-    v = np.where(hi < .22, hi * 1.15, .253 + (1 - (1 - np.clip((hi - .22) / .78, 0, 1)) ** 2) * .747)
-    c = v * np.where(hi < .3, sat, np.clip(sat * .86, 0, .74))
-    low, mid = v - c, c * (1 - (202 + (np.clip(hue, 205, 255) - 225) * .25 - 180) / 60)
-    new = np.stack([low, low + mid, v], -1)
-    px[..., :3] = (px[..., :3] * (1 - w[..., None]) + new * 255 * w[..., None]).clip(0, 255)
+    alike = (np.abs(px[..., :3].astype(int) - same[..., :3]).max(-1) < 48) & (same[..., 3] > 128)
+    w = w * ~nd.median_filter(alike & (pale | (blue(same)[0] > .3)), 5)
+    # mặt vòng số: mảng sáng tròn gần chân chậu, bỏ qua để chữ số bên trong giữ màu đậm
+    top = h * 6 // 10
+    labels, n = nd.label(nd.binary_opening((px[top:, :, :3].min(-1) > 132) & (px[top:, :, 3] > 128)))
+    for ys, xs in nd.find_objects(labels):
+        tall, broad = ys.stop - ys.start, xs.stop - xs.start
+        if ys.start and min(tall, broad) > wide * .1 and max(tall, broad) < min(tall, broad) * 1.25 and abs((xs.start + xs.stop) / 2 - wide / 2) < wide * .12:
+            yy, xx = np.mgrid[:h, :wide]
+            w[np.hypot(yy - top - (ys.start + ys.stop - 1) / 2, xx - (xs.start + xs.stop - 1) / 2) < min(tall, broad) / 2 + .5] = 0
+    w = nd.gaussian_filter(w.astype(np.float32), .5)
+    if not (w > .5).any():
+        return im
+    lo, up = np.percentile(hi[w > .5], [4, 98])
+    v, at = np.clip((hi - lo) / (up - lo + 1e-6), 0, 1), [x for x, _ in ROYAL]
+    new = np.stack([np.interp(v, at, [c[i] for _, c in ROYAL]) for i in range(3)], -1)
+    px[..., :3] = (px[..., :3] * (1 - w[..., None]) + new * w[..., None]).clip(0, 255)
     return Image.fromarray(px)
 
 
@@ -333,9 +343,9 @@ def level_set(name, file):
         return out, spots
     cut_level_cells(name, file, out, spots)
     foot, mid = spots[f'pot-{name}-0']
-    for n in SKY:
+    for n in DIAMOND:
         key = f'pot-{name}-{n}'
-        out[key] = sky(out[key], out[f'pot-{name}-0'], round(spots[key][1] - mid), round(spots[key][0] - foot))
+        out[key] = royal(out[key], out[f'pot-{name}-0'], round(spots[key][1] - mid), round(spots[key][0] - foot), name in PALE)
     return out, spots
 
 
@@ -453,11 +463,12 @@ def pack(out, dense, path, width=2048):
 
 
 def levels_only():
-    """Chỉ cắt lại chậu +1…+16 từ các tấm Final, khoảng một phút:  python tools/cut_art.py levels"""
+    """Chỉ cắt lại chậu +1…+16 từ các tấm Final:  python tools/cut_art.py levels [mẫu …]"""
+    names = sys.argv[2:] or [*LEVELS]
     dst = ROOT / 'src' / 'assets'
     pots, frames = (json.loads((dst / f).read_text(encoding='utf8')) for f in ('pots.json', 'levels.json'))
     with ProcessPoolExecutor(6) as pool:
-        for name, (cut, spots) in zip(LEVELS, pool.map(level_set, LEVELS, LEVELS.values())):
+        for name, (cut, spots) in zip(names, pool.map(level_set, names, [LEVELS[n] for n in names])):
             cut.pop(f'pot-{name}-0')
             pots |= {k: measure(im, *spots.get(k, ())) for k, im in cut.items()}
             frames[name] = pack(cut, {}, dst / 'levels' / name, 1024)
@@ -475,4 +486,4 @@ def resize_only():
 
 
 if __name__ == '__main__':
-    {'sizes': resize_only, 'levels': levels_only}.get(''.join(sys.argv[1:]), main)()
+    {'sizes': resize_only, 'levels': levels_only}.get(''.join(sys.argv[1:2]), main)()

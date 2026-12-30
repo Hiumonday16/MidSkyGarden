@@ -2,11 +2,11 @@
 
 export type Rarity = 0 | 1 | 2 | 3 | 4;
 
-/** Lương thực, Rau củ, Quả, Dược liệu, Cây công nghiệp, Hoa. */
+/** Cây lương thực, Rau màu, Cây ăn quả, Dược liệu, Cây công nghiệp, Hoa. Nhóm nhỏ và vùng trồng ở ui/croplist.ts. */
 export type CropGroup = 'L' | 'R' | 'Q' | 'D' | 'C' | 'H';
 export const GROUPS: Record<CropGroup, { name: string; icon: string }> = {
-  L: { name: 'Lương thực', icon: '🌾' }, R: { name: 'Rau củ', icon: '🥬' }, Q: { name: 'Quả', icon: '🍊' },
-  D: { name: 'Gia vị, dược liệu', icon: '🌿' }, C: { name: 'Cây công nghiệp', icon: '☕' }, H: { name: 'Hoa', icon: '🌸' },
+  L: { name: 'Cây lương thực', icon: '🌾' }, R: { name: 'Rau màu', icon: '🥬' }, Q: { name: 'Cây ăn quả', icon: '🍊' },
+  D: { name: 'Gia vị, dược liệu', icon: '🌿' }, C: { name: 'Cây công nghiệp', icon: '☕' }, H: { name: 'Hoa, cây cảnh', icon: '🌸' },
 };
 export const SEASONS = [{ name: 'Xuân', icon: '🌸' }, { name: 'Hạ', icon: '☀️' }, { name: 'Thu', icon: '🍂' }, { name: 'Đông', icon: '❄️' }];
 /** Mỗi mùa dài một tuần, chung cho mọi người. Cây đúng vụ bán đắt hơn từng này phần trăm. */
@@ -405,8 +405,8 @@ export type WheelId = 'gold' | 'gem';
  * và chắc chắn có ít nhất một chậu bậc `sure`. Từ sau lượt thứ `pity.from`, mỗi lượt chưa có thì bậc `pity.rarity` thêm `pity.step` phần vạn, bớt ở bậc thấp nhất. Quay `pity.after` lượt liền chưa có bậc `pity.rarity` thì lượt đó chắc chắn có.
  */
 export const WHEELS: Record<WheelId, { cost: number; ten: number; odds: number[]; sure: Rarity; pity: { after: number; rarity: Rarity; from: number; step: number } }> = {
-  gold: { cost: 150, ten: 1350, odds: [8390, 1460, 140, 9, 1], sure: 1, pity: { after: 80, rarity: 2, from: 55, step: 100 } },
-  gem: { cost: 10, ten: 90, odds: [0, 8495, 1400, 100, 5], sure: 2, pity: { after: 60, rarity: 3, from: 40, step: 100 } },
+  gold: { cost: 150, ten: 1350, odds: [8390, 1460, 140, 9, 1], sure: 1, pity: { after: 80, rarity: 2, from: 65, step: 100 } },
+  gem: { cost: 10, ten: 90, odds: [0, 8495, 1400, 100, 5], sure: 2, pity: { after: 60, rarity: 3, from: 45, step: 60 } },
 };
 /** Màu sao băng khi ước, theo độ hiếm. Thần Thoại là cầu vồng. */
 export const WISH_COLORS = ['#ffffff', '#58b4ff', '#b98cff', '#ffc53d', 'rainbow'];

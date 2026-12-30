@@ -10,8 +10,8 @@ import {
 export const SAVE_VERSION = 3;
 
 export interface Pot { id: number; def: string; plus: number; locked: boolean; trait?: TraitId; /** Chậu quà, không bán ở Chợ chậu được. */ bound?: true; /** Bán được từ lúc này (bản online). */ hold?: number }
-/** `boosted`: đã dùng một món tăng tốc. `helped`: đã được một người bạn giúp. */
-export interface Plant { crop: string; plantedAt: number; readyAt: number; watered: boolean; boosted?: boolean; helped?: boolean }
+/** `used`: các món tăng tốc đã dùng, mỗi món một lần. `helped`: đã được một người bạn giúp. */
+export interface Plant { crop: string; plantedAt: number; readyAt: number; watered: boolean; used?: BoostId[]; helped?: boolean }
 /** `rest`: đất đang nghỉ tới lúc này, sau khi đào cây bằng xẻng. */
 export interface Slot { pot: number | null; plant: Plant | null; rest?: number }
 export interface Stats {
@@ -1274,15 +1274,26 @@ export function boost(s: GameState, item: BoostId, slotIx: number, now: number):
   for (const ix of list) {
     const { plant } = s.slots[ix];
     if (!plant || now >= plant.readyAt) continue;
-    if (plant.boosted) { error = 'Cây này đã dùng một món tăng tốc'; continue; }
+    if (plant.used?.includes(item)) { error = 'Cây này đã dùng món đó rồi'; continue; }
     plant.readyAt = afterBoost(plant, item, now);
-    plant.boosted = true;
+    plant.used = [...(plant.used ?? []), item];
     slots.push(ix);
   }
   if (!slots.length) return fail(error);
   bag[item]--;
   today.boosts++;
   return { ok: true, slots };
+}
+/** Các món còn dùng được cho một cây, xếp theo thứ tự lợi nhất: đồng hồ tính trên giờ còn lại nên dùng trước. Dừng khi cây đã chín. */
+export function boostPlan(s: GameState, plant: Plant, now: number) {
+  const { bag, today } = s.extra, items: BoostId[] = [], after = { ...plant };
+  for (const item of ['sundial', 'silt', 'compost'] as const) {
+    if (after.readyAt <= now || today.boosts + items.length >= BOOSTS.perDay) break;
+    if (bag[item] < 1 || plant.used?.includes(item)) continue;
+    after.readyAt = afterBoost(after, item, now);
+    items.push(item);
+  }
+  return { items, readyAt: after.readyAt };
 }
 /** Giá trị nông sản cần để ủ được một Phân hữu cơ. */
 export const compostNeed = (s: GameState) => COMPOST_WORTH * s.tiers;

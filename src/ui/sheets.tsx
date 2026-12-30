@@ -50,14 +50,15 @@ export function TierSheet({ close }: { close: () => void }) {
   );
 }
 
-export function BagSheet({ openStall }: { openStall: () => void }) {
+export function BagSheet({ openStall, openBook }: { openStall: () => void; openBook: () => void }) {
   const s = useGame();
   const now = useNow(1000);
   const g = G.guests(s, now), onSale = g.goods.reduce((a, x) => a + x.n, 0);
   return (
     <>
       <GoodsPicker />
-      <button onClick={openStall}>{onSale ? `Xem quầy, còn ${fmt(onSale)} món đang bán` : 'Sang Tiệm Mây'}</button>
+      <div className="row"><button className="grow" onClick={openStall}>{onSale ? `Xem quầy, còn ${fmt(onSale)} món đang bán` : 'Sang Tiệm Mây'}</button>
+        <button className="grow" onClick={openBook}>📖 Sổ cây trồng</button></div>
       <h3>Vật phẩm</h3>
       <div className="goods">{(Object.keys(ITEMS) as BagId[]).map((k) => <div key={k} className={`ware ${s.extra.bag[k] ? '' : 'none'}`}><Art name={`item-${k}`} size={56} /><b>{ITEMS[k].name} ×{s.extra.bag[k]}</b><small>{ITEMS[k].text}</small></div>)}</div>
       <Brew />

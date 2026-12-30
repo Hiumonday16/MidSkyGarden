@@ -1,12 +1,13 @@
 // Bảng của một ô trồng, bảng chọn cây cho mọi chậu trống, và giúp vườn bạn bè.
 import { useState } from 'react';
-import { AID, BOOSTS, CROPS, GROUPS, SEASONS, SEASON_PCT, SLOTS_PER_TIER, STARS, STAR_CUT, WINGS_PCT, cropDef, potDef, type BoostId, type CropDef } from '../core/config';
+import { AID, BOOSTS, CROPS, GROUPS, SEASONS, SEASON_PCT, SLOTS_PER_TIER, STARS, STAR_CUT, WINGS_PCT, cropDef, potDef, type BoostId, type CropDef, type CropGroup } from '../core/config';
 import * as G from '../core/game';
 import { bus, store, useGame } from '../store';
 import { sfx } from '../sound';
 import type { Sheet } from './App';
 import { locale } from '../i18n';
 import { Art, CropImg, ITEMS, Nature, PotCard, PotImg, Power, RarityTag, act, bonusText, duration, fmt, guestOf, rarityPerks, social, traitText, useBusy, useNow } from './bits';
+import { GroupTabs } from './CropBook';
 import { Foot } from './frame';
 import { stacks } from './potlist';
 import { GemBuy } from './sheets';
@@ -28,9 +29,11 @@ function CropList({ ix, busy, plant }: { ix: number; busy: boolean; plant: (crop
   const open = CROPS.filter((c) => G.cropUnlocked(s, c.id)).reverse(), quick = quest ? G.suggest({ ...s, orders: [] }, now, 30).crop : '';
   const rank = (c: CropDef) => (need[c.id] ? 2 : 0) + (fits(c) ? 1 : 0);
   open.sort((a, b) => rank(b) - rank(a));
-  return (
+  const [group, setGroup] = useState<CropGroup | ''>('');
+  return (<>
+    {open.length > 8 && <GroupTabs value={group} count={(g) => { const n = open.filter((c) => c.group === g).length; return n ? String(n) : ''; }} onPick={setGroup} />}
     <ul className="crops">
-      {[...open, ...G.nextCrops(s)].map((c) => {
+      {[...open, ...G.nextCrops(s)].filter((c) => !group || c.group === group).map((c) => {
         const time = duration(G.growMs(s, c.id, ix, now)), season = c.season !== undefined && G.inSeason(c.id, now);
         if (!G.cropUnlocked(s, c.id)) return (
           <li key={c.id} className="crop locked">
@@ -56,7 +59,7 @@ function CropList({ ix, busy, plant }: { ix: number; busy: boolean; plant: (crop
         );
       })}
     </ul>
-  );
+  </>);
 }
 
 /** Chọn một loại cây để trồng vào mọi chậu trống. */
@@ -90,7 +93,17 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
   }
 
   const plant = slot.plant, resting = (slot.rest ?? 0) - now, grown = plant ? G.plantProgress(plant, now) : 0, near = G.nearPct(s, ix);
-  const { bag, today } = s.extra, items = (['compost', 'silt', 'sundial'] as BoostId[]).filter((k) => bag[k] > 0);
+  const { bag, today } = s.extra, left = (['sundial', 'silt', 'compost'] as BoostId[]).filter((k) => !plant?.used?.includes(k)), items = left.filter((k) => bag[k] > 0);
+  const plan = plant ? G.boostPlan(s, plant, now) : null;
+  /** Dùng lần lượt các món cho cây này, rồi đóng bảng và diễn từng món. */
+  const speedUp = (list: BoostId[]) => run(async () => {
+    const shown: { item: BoostId; slots: number[] }[] = [];
+    for (const item of list) { const r = await act({ type: 'boost', item, slot: ix }); if (!r) break; shown.push({ item, slots: r.slots }); }
+    if (!shown.length) return;
+    close(); sfx('water');
+    shown.forEach((b, i) => setTimeout(() => bus.emit('boost', b), i * 1500));
+    toast(`Đã dùng ${shown.map((b) => ITEMS[b.item].name).join(', ')}`, 'good');
+  });
   const crop = plant && cropDef(plant.crop), wet = plant ? G.afterWater(plant, now) : 0;
   return (
     <div className="cols">
@@ -123,16 +136,17 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
           {now < plant.readyAt && <>
             {plant.helped && <small>💚 Bạn bè đã giúp cây này.</small>}
             <h3>Tăng tốc</h3>
-            {plant.boosted ? <small>Cây này đã dùng một món tăng tốc.</small> : items.length ? <>
+            {!left.length ? <small>Cây này đã dùng đủ ba món.</small> : items.length ? <>
+              {plan!.items.length > 1 && <button className="charge" disabled={busy} onClick={() => speedUp(plan!.items)}>⏱️ Dùng cả {plan!.items.length} món: {leftText(plan!.readyAt - now)}</button>}
               <div className="boosts">{items.map((k) => (
-                <button key={k} disabled={busy || today.boosts >= BOOSTS.perDay} onClick={() => run(async () => { const r = await act({ type: 'boost', item: k, slot: ix }); if (r) { close(); bus.emit('boost', { item: k, slots: r.slots }); sfx('water'); toast(`Đã dùng ${ITEMS[k].name}${r.slots.length > 1 ? ` cho ${r.slots.length} cây` : ''}`, 'good'); } })}>
+                <button key={k} disabled={busy || today.boosts >= BOOSTS.perDay} onClick={() => speedUp([k])}>
                   <Art name={`item-${k}`} size={40} /><span className="grow"><b>{ITEMS[k].name} ×{bag[k]}</b><small>{ITEMS[k].text}</small><small className="after">{leftText(G.afterBoost(plant, k, now) - now)}</small></span></button>
               ))}</div>
-              <small>Hôm nay đã dùng {today.boosts}/{BOOSTS.perDay} món.</small>
+              <small>Mỗi món dùng một lần cho mỗi cây · hôm nay {today.boosts}/{BOOSTS.perDay}</small>
             </> : <small>Kiếm thêm từ nhiệm vụ, đơn hàng và cây đậu.</small>}
             <div className="row"><Art name="item-shovel" size={36} /><small className="grow">{sure ? 'Cây lớn quá nửa, đào sẽ mất cây.' : 'Đào bỏ: mất hạt, ô nghỉ 1 phút'}</small>
               <button className={sure ? 'danger' : ''} disabled={busy} onClick={() => (grown > 0.5 && !sure ? setSure(true) : run(async () => { if (await act({ type: 'dig', slot: ix })) { sfx('plant'); close(); bus.emit('boost', { item: 'dig', slots: [ix] }); } }))}>{sure ? 'Vẫn đào' : 'Đào cây'}</button></div>
-            <Foot><button className="water" disabled={plant.watered} onClick={() => { bus.emit('water', ix); close(); }}>{plant.watered ? '💧 Đã tưới' : (wet < plant.readyAt ? `💧 Tưới nước: ${leftText(wet - now)}` : '💧 Tưới nước, cây đã nhanh tối đa')}</button></Foot>
+            <Foot><button className="water" disabled={plant.watered} onClick={() => { bus.emit('water', ix); close(); }}>{plant.watered ? '💧 Đã tưới' : (plant.readyAt - wet > 60_000 ? `💧 Tưới nước: ${leftText(wet - now)}` : '💧 Tưới nước, cây đã nhanh tối đa')}</button></Foot>
           </>}
         </> : resting > 0 ? <div className="panel"><p>Ô vừa đào đang nghỉ, còn {duration(resting)} nữa thì trồng lại được.</p></div>
           : <CropList ix={ix} busy={busy} plant={(c) => run(async () => { if (await act({ type: 'plant', slots: [ix], crop: c })) { sfx('plant'); close(); } })} />}

@@ -3,6 +3,7 @@ import { locale, tr } from '../i18n';
 import { AWNINGS, BOOSTS, CHECKIN, GUESTS, EVENTS, GREEN, KNACKS, SLOTS_PER_TIER, SPOTS, TIERS, decorDef, helperDef, potDef } from '../core/config';
 import { canGift, eventAt, findPot, guests, helperRoom, knackOn, phaseOf, plantProgress, plantStage, questDone, questsOf, weatherAt } from '../core/game';
 import { prefs } from '../prefs';
+import { FACES, drawFace, moodOf } from './faces';
 import { bus, store, type Events } from '../store';
 import { FRONT, PHASES, artSize, drawArt, drawCan, drawDrop, drawFront, drawItem, drawPot, drawShelf, drawSky, hasScene, helperArt, loadScene, ownLook, pixelRatio, plantArt, potSpot, skyMix } from './art';
 
@@ -41,6 +42,7 @@ interface SlotView {
   pot: Phaser.GameObjects.Image;
   ghost: Phaser.GameObjects.Text;
   plant: Phaser.GameObjects.Image;
+  face: Phaser.GameObjects.Image; crop: string;
   bar: Phaser.GameObjects.Graphics;
   time: Phaser.GameObjects.Text;
   drop: Phaser.GameObjects.Container;
@@ -843,6 +845,7 @@ export class GardenScene extends Phaser.Scene {
     const pot = this.add.image(0, 4, this.potTex('clay', 0)).setOrigin(0.5, 1).setScale(1 / dpr);
     const ghost = this.text(0, -22, '+', 34, '#ffffff').setStroke('#4a3b5c', 5);
     const plant = this.add.image(0, 4 - h * 0.74, 'drop').setOrigin(0.5, 1).setVisible(false);
+    const face = this.add.image(0, 0, 'drop').setVisible(false);
     const bar = this.add.graphics();
     const time = this.text(0, 18, '', 12, '#ffffff');
     const drop = this.add.container(cell * 0.33, -h - (cell < 100 ? 16 : 30), [
@@ -850,8 +853,8 @@ export class GardenScene extends Phaser.Scene {
     ]).setVisible(false);
     if (!this.calm) this.tweens.add({ targets: drop, y: drop.y - 4, duration: 700, ease: 'Sine.InOut', yoyo: true, repeat: -1 });
     const back = this.add.container(0, 4), front = this.add.container(0, 4), knack = this.text(-cell * 0.36, -h * 0.86, '', 15, '#fff', EMOJI);
-    const box = this.add.container(x, y, [shadow, ghost, back, pot, plant, front, bar, time, knack, drop]);
-    this.slots.push({ x, y, w: cell, h: cell * 1.45, box, pot, ghost, plant, bar, time, drop, knack, back, front, plus: 0, low: 0, soil: { x: 0, y: -h * 0.74, w: w * 0.8 }, key: '' });
+    const box = this.add.container(x, y, [shadow, ghost, back, pot, plant, face, front, bar, time, knack, drop]);
+    this.slots.push({ x, y, w: cell, h: cell * 1.45, box, pot, ghost, plant, face, crop: '', bar, time, drop, knack, back, front, plus: 0, low: 0, soil: { x: 0, y: -h * 0.74, w: w * 0.8 }, key: '' });
   }
 
   update(time: number, delta: number) {
@@ -912,6 +915,8 @@ export class GardenScene extends Phaser.Scene {
         row.forEach((x) => { x.bar.y = low; x.time.y = 18 + low; });
         v.drop.setVisible(!store.visiting && !!slot.plant && stage !== 'ready' && !slot.plant.watered);
         v.plant.setVisible(stage !== 'empty').setAngle(0);
+        v.crop = stage === 'ready' ? slot.plant!.crop : '';
+        v.face.setVisible(!!FACES[v.crop]);
         this.tweens.killTweensOf(v.plant);
         if (stage !== 'empty') {
           const name = plantArt(slot.plant!.crop, stage);
@@ -923,18 +928,34 @@ export class GardenScene extends Phaser.Scene {
         }
       }
       if (v.plus >= 12 && !this.calm) this.animate(v, time, i);
-      if (stage === 'ready' && !this.calm) v.plant.setAngle(Math.sin(time / 260 + i) * 4);
+      if (stage === 'ready') this.live(v, i, time, now - slot.plant!.readyAt);
       v.bar.clear();
       let left = '';
       if (slot.plant && stage !== 'ready') {
         const w = v.w * 0.66, p = plantProgress(slot.plant, now);
         v.bar.fillStyle(0x2f2745, 0.78).fillRoundedRect(-w / 2, 9, w, 18, 9);
-        v.bar.fillStyle(slot.plant.boosted ? 0xc07a14 : slot.plant.watered ? 0x2f86c9 : 0x3f9d57, 1).fillRoundedRect(-w / 2 + 2, 11, Math.max(14, (w - 4) * p), 14, 7);
+        v.bar.fillStyle(slot.plant.used?.length ? 0xc07a14 : slot.plant.watered ? 0x2f86c9 : 0x3f9d57, 1).fillRoundedRect(-w / 2 + 2, 11, Math.max(14, (w - 4) * p), 14, 7);
         left = short(slot.plant.readyAt - now);
       }
       if (!slot.plant && slot.rest && slot.rest > now) left = `💤 ${short(slot.rest - now)}`;
       if (v.time.text !== left) v.time.setText(left);
     });
+  }
+
+  /** Cây chín đung đưa, nhún nhẹ và có mặt; mặt bám theo thân cây khi nghiêng. */
+  private live(v: SlotView, i: number, time: number, waited: number) {
+    const night = phaseOf(store.now()) === 3, sky = weatherAt(store.now())?.kind, sleepy = night && sky !== 'rain', beat = time / (sleepy ? 900 : 300) + i * 1.7;
+    if (!this.calm) {
+      v.plant.setAngle(Math.sin(beat) * (sleepy ? 1.5 : 3.5));
+      if (!this.tweens.isTweening(v.plant)) { const s = Math.sin(beat * 2) * 0.022; v.plant.setScale((1 - s) / dpr, (1 + s) / dpr); }
+    }
+    const f = FACES[v.crop];
+    if (!f) return;
+    const mood = moodOf({ time: this.calm ? 0 : time, seed: i, night, rain: sky === 'rain', sun: sky === 'sun', waited }), w = v.plant.displayWidth, h = v.plant.displayHeight, px = Math.round(v.plant.width * f[2]);
+    const key = `face:${f[3]}:${mood}@${px}`;
+    if (!this.textures.exists(key)) this.textures.addCanvas(key, drawFace(f[3], mood, px));
+    const x = (f[0] - 0.5) * w, y = (f[1] - 1) * h, a = v.plant.rotation, cos = Math.cos(a), sin = Math.sin(a);
+    v.face.setTexture(key).setScale(v.plant.scaleX, v.plant.scaleY).setRotation(a).setPosition(v.plant.x + x * cos - y * sin, v.plant.y + x * sin + y * cos);
   }
 
   /** Bình tưới nghiêng trên cây, nước rơi xuống và cây rung nhẹ. */

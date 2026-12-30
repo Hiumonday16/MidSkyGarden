@@ -181,7 +181,7 @@ def new_player() -> Player:
     for d in starters + B['startSpares']:
         add_pot(p, d)
     for i in range(B['slotsPerTier']):
-        p.slots.append(Slot(ix=i, pot=p.pots[i] if i < len(starters) else None, watered=False, boosted=False, helped=False))
+        p.slots.append(Slot(ix=i, pot=p.pots[i] if i < len(starters) else None, watered=False, used='', helped=False))
     return p
 
 
@@ -308,7 +308,7 @@ def hasten(slot: Slot, ready: int, speed: int) -> bool:
 def sow(p: Player, slot: Slot, crop_id: str, now: int, speed: int) -> None:
     """Đặt cây vào ô. Chậu Cánh Chim Lạc tự tưới ngay; trời đang mưa thì cây nào cũng được tưới."""
     ready = now + grow_ms(p, crop_id, slot, now) // speed
-    slot.crop, slot.planted_ms, slot.ready_ms, slot.watered, slot.boosted, slot.helped = crop_id, now, ready, False, False, False
+    slot.crop, slot.planted_ms, slot.ready_ms, slot.watered, slot.used, slot.helped = crop_id, now, ready, False, '', False
     if magic(slot.pot) == 'wings' or weather_at(now) == 'rain':
         sprinkle(slot, now, speed)
 
@@ -320,7 +320,13 @@ def sprinkle(slot: Slot, now: int, speed: int) -> None:
 
 def clear(slot: Slot) -> None:
     slot.crop = slot.planted_ms = slot.ready_ms = None
-    slot.watered = slot.boosted = slot.helped = False
+    slot.watered = slot.helped = False
+    slot.used = ''
+
+
+def used(slot: Slot) -> list[str]:
+    """Các món tăng tốc cây này đã dùng."""
+    return slot.used.split(',') if slot.used else []
 
 
 def plant_one(p, ix, crop_id, now, speed):
@@ -485,7 +491,7 @@ def move(p, a, now, rng, speed):
         raise Refused('Ô chưa mở')
     if x is y or x.pot is None:
         raise Refused('Ô không có chậu')
-    keys = ('pot', 'crop', 'planted_ms', 'ready_ms', 'watered', 'boosted', 'helped', 'rest_ms')
+    keys = ('pot', 'crop', 'planted_ms', 'ready_ms', 'watered', 'used', 'helped', 'rest_ms')
     old, new = [getattr(x, k) for k in keys], [getattr(y, k) for k in keys]
     if new[0] and (db := object_session(x)):  # một chậu không được nằm ở hai ô, nên nhấc cả hai ra trước rồi mới đặt lại
         for slot in (x, y):
@@ -507,7 +513,7 @@ def tier(p, a, now, rng, speed):
     p.gems += B['tierGems']
     p.tiers += 1
     for _ in range(B['slotsPerTier']):
-        p.slots.append(Slot(ix=len(p.slots), pot=None, watered=False, boosted=False, helped=False))
+        p.slots.append(Slot(ix=len(p.slots), pot=None, watered=False, used='', helped=False))
     return {}
 
 
@@ -1504,13 +1510,13 @@ def boost(p, a, now, rng, speed):
         slot = p.slots[ix]
         if not slot.crop or now >= slot.ready_ms:
             continue
-        if slot.boosted:
-            error = 'Cây này đã dùng một món tăng tốc'
+        if item in used(slot):
+            error = 'Cây này đã dùng món đó rồi'
             continue
         less = (base_ms(slot.crop) * BOOSTS['compost'] // 100 // speed if item == 'compost'
                 else BOOSTS['silt'] * MIN // speed if item == 'silt' else (slot.ready_ms - now) * BOOSTS['sundial'] // 100)
         slot.ready_ms = max(now, slot.ready_ms - less)  # trừ đúng như ghi trên món, không tính vào trần chung
-        slot.boosted = True
+        slot.used = ','.join([*used(slot), item])
         done.append(ix)
     if not done:
         raise Refused(error)

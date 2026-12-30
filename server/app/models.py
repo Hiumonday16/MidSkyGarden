@@ -104,7 +104,8 @@ class Slot(db.Model):
     planted_ms: Mapped[int | None] = mapped_column(BigInteger)
     ready_ms: Mapped[int | None] = mapped_column(BigInteger)
     watered: Mapped[bool] = mapped_column(default=False)
-    boosted: Mapped[bool] = mapped_column(default=False, server_default='false')  # đã dùng một món tăng tốc
+    boosted: Mapped[bool] = mapped_column(default=False, server_default='false')  # không dùng nữa từ khi có `used`, giữ lại cho bản cũ chạy lúc đang triển khai
+    used: Mapped[str] = mapped_column(String(40), default='', server_default='')  # các món tăng tốc đã dùng, cách nhau dấu phẩy
     helped: Mapped[bool] = mapped_column(default=False, server_default='false')  # đã được một người bạn giúp
     rest_ms: Mapped[int | None] = mapped_column(BigInteger)  # đất nghỉ tới lúc này sau khi đào cây
     pot: Mapped['Pot | None'] = relationship()

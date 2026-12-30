@@ -173,7 +173,7 @@ const SPOTS = spots as unknown as Record<string, Spot>;
 const MAX_LOOK = 16;
 /** Màu của từng bậc cấp: viền số, mặt số, chữ, đầu lá. */
 const RINGS: { from: number; ring: string; face: string; ink: string; tip: string }[] = [
-  { from: 14, ring: '#e58bd0', face: '#fff6fd', ink: '#5b2a6b', tip: '#f3a2da' }, { from: 11, ring: '#56b3ee', face: '#eaf6ff', ink: '#173a6b', tip: '#7accfa' },
+  { from: 14, ring: '#e58bd0', face: '#fff6fd', ink: '#5b2a6b', tip: '#f3a2da' }, { from: 11, ring: '#2a56cf', face: '#fff6dc', ink: '#12245e', tip: '#5b93ff' },
   { from: 8, ring: '#e0a126', face: '#fff3cf', ink: '#5a3208', tip: '#ffc93c' }, { from: 5, ring: '#8d9bb0', face: '#f4f7fb', ink: '#2f3a4c', tip: '#dfe8f3' }, { from: 1, ring: '#a5613a', face: '#f6e4c8', ink: '#4a2713', tip: '#7cc64a' },
 ];
 const RAINBOW = ['#ff8fa3', '#ffd166', '#8ce99a', '#74c7ff', '#c79bff', '#ff8fa3'];

@@ -43,6 +43,7 @@ export const HELP_TEXT: Record<string, string> = {
   slot: 'Chạm một cây để trồng. Cây hợp nhóm với chậu chín nhanh hơn.',
   crops: 'Cây bạn chọn sẽ trồng vào mọi chậu trống.',
   tier: 'Mỗi tầng thêm 8 ô và cây mới.',
+  book: 'Chậu hợp nhóm nào thì trồng cây nhóm đó sẽ chín nhanh hơn.',
   bag: 'Bày nông sản lên quầy để bán. Hàng thừa ủ được thành phân.',
   pots: 'Đập chậu để thu gấp đôi nhiều hơn. Trượt thì rớt cấp, trừ khi bật Bảo vệ chậu.',
   orders: 'Gom đủ món rồi bấm Giao. Đơn trả cao hơn bán ở quầy.',

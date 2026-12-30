@@ -1728,7 +1728,7 @@
    "pity": {
     "after": 80,
     "rarity": 2,
-    "from": 55,
+    "from": 65,
     "step": 100
    }
   },
@@ -1746,8 +1746,8 @@
    "pity": {
     "after": 60,
     "rarity": 3,
-    "from": 40,
-    "step": 100
+    "from": 45,
+    "step": 60
    }
   }
  },
