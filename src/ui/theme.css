@@ -114,3 +114,9 @@ button.coin:is(:hover, :active):not(:disabled) { background: #65391a; box-shadow
 .sheet-body, .quests, .grid.short, .faces { scrollbar-width: thin; scrollbar-color: #b8803d #0000; }
 @media (min-width: 760px) { .chips { flex-wrap: wrap; overflow: visible; padding-bottom: 4px; } }
 @media (max-width: 520px) { .chips { scrollbar-width: none; } .top { border-width: 2px; padding: 5px 4px 5px 7px; } .top .coin { font-size: 12.5px; padding: 2px 3px; min-height: 30px; border-radius: 10px; } .top .level { min-width: 44px; } .top .level b { font-size: 13px; } .top .ico { width: 1.1em; height: 1.1em; } }
+
+/* Chữ dài (nhất là tiếng Anh) thì banner tự cao thêm, không cắt đáy; nút giá trong một hàng luôn thẳng nhau */
+.banner { height: auto; min-height: 262px; } .banner-text { position: relative; margin-bottom: 52px; }
+@media (max-width: 759px) { .banner { min-height: 232px; } }
+.rack .pot-card { display: flex; flex-direction: column; align-items: center; }
+.link { min-height: 36px; }

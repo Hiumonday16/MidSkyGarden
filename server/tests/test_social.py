@@ -281,6 +281,22 @@ def test_heart_limit_and_guests(app, client):
     assert [say(a, type='heart', name=n)['ok'] for n in names] == [True] * social.HEARTS_PER_DAY + [False]
 
 
+def test_old_garden_can_be_visited(app):
+    """Vườn chưa được mở lại từ các bản trước, dữ liệu còn thiếu nhiều phần, thì người khác vẫn xem được."""
+    old, name, oid = member(app)
+    code = act(old, type='share', on=True).json['account']['code']
+    c, mine, _ = member(app)
+    assert say(old, type='befriend', name=mine)['ok'] and say(c, type='befriend', name=name)['ok']
+    for extra in ({}, {'shop': {'served': 3}}, None):
+        with app.app_context():
+            db.session.get(Player, oid).extra = extra
+            db.session.commit()
+        for url in (f'garden?code={code}', f'garden?name={name}', f'profile?name={name}', 'board', 'street', 'friends', 'market', 'market/pots'):
+            assert c.get(f'/api/{url}').status_code == 200, url
+        assert say(c, type='heart', name=name)['ok'] or extra != {}
+        say(c, type='aid', name=name, slot=0, how='water')
+
+
 def test_shop_is_shown_to_visitors(app):
     seller, name, sid = member(app)
     pot = seller.get('/api/state').json['state']['pots'][-1]['id']

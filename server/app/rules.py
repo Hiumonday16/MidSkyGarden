@@ -725,7 +725,8 @@ def recycle(p, a, now, rng, speed):
 # ---- Giá trị vườn ----
 def garden_value(p: Player) -> int:
     pots = sum(B['potValues'][rarity(s.pot)] * (10 + s.pot.plus) // 10 for s in p.slots if s.pot is not None)
-    pots += sum(g['price'] * p.extra['ground']['owned'].get(i, 0) for i, g in GROUND.items())
+    owned = ((p.extra or {}).get('ground') or {}).get('owned', {})  # vườn cũ chưa ai mở lại thì chưa có phần này
+    pots += sum(g['price'] * owned.get(i, 0) for i, g in GROUND.items())
     return pots + sum(DECOR[d.definition]['price'] for d in p.decor) + sum(t['gold'] for t in B['tiers'][:p.tiers])
 
 
