@@ -419,6 +419,8 @@ def test_gift_code_without_garden_limit(app, client, gift):
     pid = give(app, start(client), google_sub=f'ma-{uuid.uuid4().hex}')
     assert all(act_code(client, 'THUHAI')['result']['ok'] for _ in range(12))
     assert act_code(client, 'THUHAI')['result']['error'] == codes.WRONG  # chỉ dừng khi hết lượt của cả server
+    del codes.CODES[codes.digest('THUHAI')]['limit']
+    assert act_code(client, 'THUHAI')['result']['ok']  # bỏ cả tổng số lượt thì nhận tiếp được
     assert_ledger(app, pid)
 
 

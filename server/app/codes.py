@@ -18,7 +18,7 @@ CODES = {
     '64ec47fec26947a1622155888698548d': {'gold': 300, 'dust': 10, 'gems': 30, 'bag': {'goldTicket': 9, 'gemTicket': 9, 'compost': 3, 'silt': 1}, 'pots': [0, 0, 1]},
     '2d73c036e093952ca826cdfa1cdf8086': {'gold': 300, 'dust': 10, 'gems': 30, 'bag': {'goldTicket': 9, 'gemTicket': 9, 'silt': 2, 'sundial': 1}, 'pots': [0, 0, 1]},
     'a48a55c81ca946e0163f758194c8634d': {'gold': 500_000, 'dust': 3000, 'gems': 10_000, 'bag': {'goldTicket': 90, 'gemTicket': 90, 'compost': 50, 'silt': 50, 'sundial': 30},
-                                         'pots': [4, 3, 3, 2, 2, 2], 'limit': 10, 'per': None, 'login': True, 'round': 3},
+                                         'pots': [4, 3, 3, 2, 2, 2], 'per': None, 'login': True, 'round': 3},
 }
 WRONG_PER_DAY = 10
 WRONG = 'Mã không đúng hoặc đã hết lượt'
