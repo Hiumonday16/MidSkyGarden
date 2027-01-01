@@ -997,8 +997,8 @@ export class GardenScene extends Phaser.Scene {
   }
 
   /** Hiện món vừa dùng ngay trên cây: đồng hồ quét cả tầng, phân rắc xuống, phù sa đổ vào chậu, xẻng đào lên. */
-  private useItem({ item, slots }: Events['boost']) {
-    const text = item === 'dig' ? '' : item === 'silt' ? `-${BOOSTS.silt} phút` : `-${BOOSTS[item]}%`;
+  private useItem({ item, slots, n = 1 }: Events['boost']) {
+    const text = item === 'dig' ? '' : item === 'silt' ? `-${BOOSTS.silt * n} phút` : `-${BOOSTS[item]}%${n > 1 ? ` ×${n}` : ''}`;
     const say = (ix: number) => { if (text) this.effect({ slot: ix, text, burst: item === 'sundial' ? '✨' : undefined }); };
     if (this.calm) return slots.forEach(say);
     const hop = (v: SlotView) => this.tweens.add({ targets: v.box, scaleX: 0.94, scaleY: 1.07, duration: 130, yoyo: true, repeat: 1, onComplete: () => v.box.setScale(1) });

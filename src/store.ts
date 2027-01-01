@@ -157,7 +157,7 @@ export interface Events {
   spot: number;                                   // chạm vào một chỗ đặt đồ
   shift: { from: number; to: number };            // kéo một món sang chỗ khác
   scene: undefined;                               // đổi cách hiện trời
-  boost: { item: BoostId | 'dig'; slots: number[] }; // vừa dùng một món lên các ô này
+  boost: { item: BoostId | 'dig'; slots: number[]; n?: number }; // vừa dùng một món lên các ô này
   shine: number;                                  // cả tầng của ô này sáng lên
   feat: number;                                   // chậu (id) vừa lên +14 hoặc +16
   guide: undefined;                               // xem lại hướng dẫn

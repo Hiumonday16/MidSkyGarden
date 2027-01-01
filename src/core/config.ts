@@ -496,7 +496,7 @@ export const COMEBACK: { days: number; prize: Prize } = { days: 7, prize: { gold
 // ---- Tăng tốc ----
 export type BoostId = 'compost' | 'silt' | 'sundial';
 /** Phân: phần trăm giờ gốc của cây. Phù sa: số phút. Đồng hồ: phần trăm giờ còn lại của mọi cây một tầng. */
-export const BOOSTS = { compost: 15, silt: 30, sundial: 25, perDay: 10 };
+export const BOOSTS = { compost: 15, silt: 30, sundial: 25 };
 /** Ủ nông sản thừa: cứ đủ giá trị này (nhân số tầng) thì được một Phân hữu cơ. */
 export const COMPOST_WORTH = 100;
 /** Giúp vườn bạn bè: giới hạn mỗi ngày và kinh nghiệm. `feed` là phần trăm giờ gốc được giảm. */

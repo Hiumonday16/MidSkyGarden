@@ -92,8 +92,8 @@ export function simulate({ gaps, active, helpers = [] }: Profile, days: number, 
 
   /** Dùng hết món tăng tốc cho các cây sẽ chín không kịp lúc quay lại. */
   const hurry = (gap: number) => {
-    s.slots.forEach((x, i) => { if (x.plant && x.plant.readyAt > now + gap * MIN) for (const item of ['sundial', 'silt', 'compost'] as const) G.boost(s, item, i, now); });
-    s.slots.forEach((_, i) => { if (s.extra.bag.compost > 0) G.boost(s, 'compost', i, now); });
+    s.slots.forEach((x, i) => { if (x.plant && x.plant.readyAt > now + gap * MIN) for (const b of G.boostPlan(s, x.plant, now).steps) G.boost(s, b.item, i, now, b.n); });
+    s.slots.forEach((_, i) => { G.boost(s, 'compost', i, now, 99); });
   };
   const hire = () => {
     for (const j of [...s.extra.helpers.jobs]) if (j.done) G.dismiss(s, j.tier);

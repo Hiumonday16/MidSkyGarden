@@ -1566,32 +1566,32 @@ def wear(p, a, now, rng, speed):
 
 # ---- Tăng tốc ----
 def boost(p, a, now, rng, speed):
-    """Dùng một món tăng tốc. Đồng hồ nắng tính cho cả tầng của ô đó."""
+    """Dùng tối đa `n` món cùng loại, cây chín thì dừng. Đồng hồ nắng tính cho cả tầng của ô đó."""
     item, bag, today, size = a['item'], p.extra['bag'], p.extra['today'], B['slotsPerTier']
     if slot_at(p, a['slot']) is None:
         raise Refused('Ô chưa mở')
     if bag[item] < 1:
         raise Refused('Bạn đã hết món này')
-    if today['boosts'] >= BOOSTS['perDay']:
-        raise Refused(f"Hôm nay đã dùng đủ {BOOSTS['perDay']} món")
-    start, done, error = a['slot'] - a['slot'] % size, [], 'Không có cây đang lớn'
-    for ix in range(start, start + size) if item == 'sundial' else [a['slot']]:
-        slot = p.slots[ix]
-        if not slot.crop or now >= slot.ready_ms:
-            continue
-        if item in used(slot):
-            error = 'Cây này đã dùng món đó rồi'
-            continue
-        less = (base_ms(slot.crop) * BOOSTS['compost'] // 100 // speed if item == 'compost'
-                else BOOSTS['silt'] * MIN // speed if item == 'silt' else (slot.ready_ms - now) * BOOSTS['sundial'] // 100)
-        slot.ready_ms = max(now, slot.ready_ms - less)  # trừ đúng như ghi trên món, không tính vào trần chung
-        slot.used = ','.join([*used(slot), item])
-        done.append(ix)
-    if not done:
-        raise Refused(error)
-    bag[item] -= 1
-    today['boosts'] += 1
-    return {'slots': done}
+    start, done, count = a['slot'] - a['slot'] % size, [], 0
+    slots = range(start, start + size) if item == 'sundial' else [a['slot']]
+    while count < (a.get('n') or 1) and bag[item] > 0:
+        growing = [ix for ix in slots if p.slots[ix].crop and now < p.slots[ix].ready_ms]
+        if not growing:
+            break
+        for ix in growing:
+            slot = p.slots[ix]
+            less = (base_ms(slot.crop) * BOOSTS['compost'] // 100 // speed if item == 'compost'
+                    else BOOSTS['silt'] * MIN // speed if item == 'silt' else (slot.ready_ms - now) * BOOSTS['sundial'] // 100)
+            slot.ready_ms = max(now, slot.ready_ms - less)  # trừ đúng như ghi trên món, không tính vào trần chung
+            if item not in used(slot):
+                slot.used = ','.join([*used(slot), item])
+        done = done or growing
+        bag[item] -= 1
+        count += 1
+    if not count:
+        raise Refused('Không có cây đang lớn')
+    today['boosts'] += count
+    return {'slots': done, 'n': count}
 
 
 def brew(p, a, now, rng, speed):
@@ -1661,7 +1661,7 @@ ACTIONS = {
     'wish': (wish, {'wheel': _one_of(B['wheels']), 'n': _int, 'ticket': lambda v: v is None or type(v) is bool}),
     'aim': (set_aim, {'def': _one_of(POTS)}),
     'dig': (dig, {'slot': _int}),
-    'boost': (boost, {'item': _one_of(('compost', 'silt', 'sundial')), 'slot': _int}),
+    'boost': (boost, {'item': _one_of(('compost', 'silt', 'sundial')), 'slot': _int, 'n': lambda v: v is None or _int(v) and 1 <= v <= 999}),
     'brew': (brew, {'crop': _one_of(CROPS), 'n': _int}),
     'trait': (set_trait, {'pot': _int, 'trait': _one_of(TRAITS)}),
     'chest': (open_chest, {}),

@@ -89,7 +89,7 @@ function trace(seed: number, steps: number, boost: { gold: number; dust: number;
           default: return twin.length > 1 ? { type: 'fuse', a: twin[0].id, b: twin[1].id } : { type: 'buy', def: 'clay', n: 2 };
         }
       }) as (() => Action)[],
-      () => ({ type: 'dig', slot: slot() }), () => ({ type: 'boost', item: one(['compost', 'silt', 'sundial'] as const), slot: slot() }), () => ({ type: 'boost', item: 'sundial', slot: slot() }),
+      () => ({ type: 'dig', slot: slot() }), () => ({ type: 'boost', item: one(['compost', 'silt', 'sundial'] as const), slot: slot() }), () => ({ type: 'boost', item: 'sundial', slot: slot(), n: 3 }),
       () => ({ type: 'brew', crop: one(C.CROPS).id, n: Math.floor(pick() * 40) }), ...Array(3).fill(() => { const q = G.questsOf(s.daily.day).find((x) => !s.daily.claimed.includes(x.id) && G.questDone(s, x) >= x.goal); return q ? { type: 'claim', quest: q.id } : { type: 'chest' }; }) as (() => Action)[], () => ({ type: 'weekly' }), () => ({ type: 'comeback' }),
       ...Array(2).fill(() => ({ type: 'trait', pot: (s.pots.find((p) => p.plus >= 14 && pick() < 0.6)?.id ?? pot()), trait: one(['golden', 'aroma', 'spirit'] as const) })) as (() => Action)[],
       () => ({ type: 'tidy', spot: Math.floor(pick() * 7) - 1 }), () => ({ type: 'ground', id: one(C.GROUND).id }), () => ({ type: 'ground', id: C.GROUND[0].id }),

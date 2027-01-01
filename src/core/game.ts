@@ -10,7 +10,7 @@ import {
 export const SAVE_VERSION = 3;
 
 export interface Pot { id: number; def: string; plus: number; locked: boolean; trait?: TraitId; /** Chậu quà, không bán ở Chợ chậu được. */ bound?: true; /** Bán được từ lúc này (bản online). */ hold?: number }
-/** `used`: các món tăng tốc đã dùng, mỗi món một lần. `helped`: đã được một người bạn giúp. */
+/** `used`: các loại món tăng tốc đã dùng cho cây. `helped`: đã được một người bạn giúp. */
 export interface Plant { crop: string; plantedAt: number; readyAt: number; watered: boolean; used?: BoostId[]; helped?: boolean }
 /** `rest`: đất đang nghỉ tới lúc này, sau khi đào cây bằng xẻng. */
 export interface Slot { pot: number | null; plant: Plant | null; rest?: number }
@@ -1322,37 +1322,47 @@ export function afterBoost(plant: Plant, item: BoostId, now: number) {
   const cut = item === 'compost' ? Math.floor((baseMs(plant.crop) * BOOSTS.compost) / 100) : item === 'silt' ? BOOSTS.silt * MIN : Math.floor(((plant.readyAt - now) * BOOSTS.sundial) / 100);
   return Math.max(now, plant.readyAt - cut);
 }
-/** Dùng một món tăng tốc. Đồng hồ nắng tính cho cả tầng của ô đó. */
-export function boost(s: GameState, item: BoostId, slotIx: number, now: number): Result<{ slots: number[] }> {
+/** Dùng tối đa `n` món tăng tốc cùng loại, cây chín thì dừng. Đồng hồ nắng tính cho cả tầng của ô đó. Có bao nhiêu dùng được bấy nhiêu. */
+export function boost(s: GameState, item: BoostId, slotIx: number, now: number, n = 1): Result<{ slots: number[]; n: number }> {
   const { bag, today } = s.extra, slot = s.slots[slotIx];
   if (!slot) return fail('Ô chưa mở');
   if (bag[item] < 1) return fail('Bạn đã hết món này');
-  if (today.boosts >= BOOSTS.perDay) return fail(`Hôm nay đã dùng đủ ${BOOSTS.perDay} món`);
   const from = slotIx - (slotIx % SLOTS_PER_TIER), list = item === 'sundial' ? Array.from({ length: SLOTS_PER_TIER }, (_, i) => from + i) : [slotIx], slots: number[] = [];
-  let error = 'Không có cây đang lớn';
-  for (const ix of list) {
-    const { plant } = s.slots[ix];
-    if (!plant || now >= plant.readyAt) continue;
-    if (plant.used?.includes(item)) { error = 'Cây này đã dùng món đó rồi'; continue; }
-    plant.readyAt = afterBoost(plant, item, now);
-    plant.used = [...(plant.used ?? []), item];
-    slots.push(ix);
+  let count = 0;
+  while (count < n && bag[item] > 0) {
+    const growing = list.filter((ix) => (s.slots[ix].plant?.readyAt ?? 0) > now);
+    if (!growing.length) break;
+    for (const ix of growing) {
+      const plant = s.slots[ix].plant!;
+      plant.readyAt = afterBoost(plant, item, now);
+      if (!plant.used?.includes(item)) plant.used = [...(plant.used ?? []), item];
+      if (!count) slots.push(ix);
+    }
+    bag[item]--;
+    count++;
   }
-  if (!slots.length) return fail(error);
-  bag[item]--;
-  today.boosts++;
-  return { ok: true, slots };
+  if (!count) return fail('Không có cây đang lớn');
+  today.boosts += count;
+  return { ok: true, slots, n: count };
 }
-/** Các món còn dùng được cho một cây, xếp theo thứ tự lợi nhất: đồng hồ tính trên giờ còn lại nên dùng trước. Dừng khi cây đã chín. */
+/** Cách dùng ít món nhất để cây chín: mỗi bước chọn món đang có giảm được nhiều giờ nhất. Các món giống nhau liền nhau thì gộp lại. */
 export function boostPlan(s: GameState, plant: Plant, now: number) {
-  const { bag, today } = s.extra, items: BoostId[] = [], after = { ...plant };
-  for (const item of ['sundial', 'silt', 'compost'] as const) {
-    if (after.readyAt <= now || today.boosts + items.length >= BOOSTS.perDay) break;
-    if (bag[item] < 1 || plant.used?.includes(item)) continue;
-    after.readyAt = afterBoost(after, item, now);
-    items.push(item);
+  const have = { ...s.extra.bag }, steps: { item: BoostId; n: number }[] = [], after = { ...plant };
+  let count = 0;
+  while (after.readyAt > now) {
+    let best: BoostId | null = null, at = after.readyAt;
+    for (const item of ['sundial', 'silt', 'compost'] as const) {
+      const then = have[item] > 0 ? afterBoost(after, item, now) : after.readyAt;
+      if (then < at && (item !== 'sundial' || at - then >= MIN)) { best = item; at = then; } // đồng hồ chỉ còn giảm được vài giây thì để dành
+    }
+    if (!best) break;
+    after.readyAt = at;
+    have[best]--;
+    count++;
+    const last = steps.at(-1);
+    if (last?.item === best) last.n++; else steps.push({ item: best, n: 1 });
   }
-  return { items, readyAt: after.readyAt };
+  return { steps, count, readyAt: after.readyAt };
 }
 /** Giá trị nông sản cần để ủ được một Phân hữu cơ. */
 export const compostNeed = (s: GameState) => COMPOST_WORTH * s.tiers;

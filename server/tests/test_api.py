@@ -415,7 +415,7 @@ def test_gift_code_many_times_per_garden(app, client, gift):
 
 
 def test_gift_code_without_garden_limit(app, client, gift):
-    codes.CODES[codes.digest('THUHAI')] |= {'limit': 12, 'per': None, 'round': 3}
+    codes.CODES[codes.digest('THUHAI')] |= {'limit': 12, 'per': None, 'round': 4}
     pid = give(app, start(client), google_sub=f'ma-{uuid.uuid4().hex}')
     assert all(act_code(client, 'THUHAI')['result']['ok'] for _ in range(12))
     assert act_code(client, 'THUHAI')['result']['error'] == codes.WRONG  # chỉ dừng khi hết lượt của cả server

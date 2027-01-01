@@ -18,7 +18,7 @@ export type Action =
   | { type: 'wish'; wheel: WheelId; n: number; ticket?: boolean }
   | { type: 'aim'; def: string }
   | { type: 'dig'; slot: number }
-  | { type: 'boost'; item: BoostId; slot: number }
+  | { type: 'boost'; item: BoostId; slot: number; /** Số món dùng liền, mặc định 1. */ n?: number }
   | { type: 'brew'; crop: string; n: number }
   | { type: 'trait'; pot: number; trait: TraitId }
   | { type: 'chest' | 'weekly' | 'comeback' }
@@ -62,7 +62,7 @@ export type Action =
 
 export interface Harvested { slot: number; crop: string; amount: number; dust: number; mutant: string | null; tip: number; egg: boolean }
 export interface Results {
-  dig: object; boost: { slots: number[] }; brew: { compost: number }; trait: object; aim: object; chest: G.Won; weekly: G.Won; comeback: G.Won;
+  dig: object; boost: { slots: number[]; n: number }; brew: { compost: number }; trait: object; aim: object; chest: G.Won; weekly: G.Won; comeback: G.Won;
   tidy: { clean: number }; ground: object; lay: object; shift: object; style: object; wear: object; treat: { liked: boolean; level: number; up: boolean };
   plant: { planted: number }; harvest: { items: Harvested[]; levelUps: number };
   water: { watered: number[] }; place: object; take: object; move: object; tier: object; lock: object;
@@ -116,7 +116,7 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     case 'wish': return G.wish(s, a.wheel, a.n, rng, a.ticket);
     case 'aim': return G.setAim(s, a.def);
     case 'dig': return G.dig(s, a.slot, now);
-    case 'boost': return G.boost(s, a.item, a.slot, now);
+    case 'boost': return G.boost(s, a.item, a.slot, now, a.n);
     case 'brew': return G.brew(s, a.crop, a.n);
     case 'trait': return G.setTrait(s, a.pot, a.trait);
     case 'chest': return G.openChest(s, rng);

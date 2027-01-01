@@ -1,6 +1,6 @@
 // Bảng của một ô trồng, bảng chọn cây cho mọi chậu trống, và giúp vườn bạn bè.
 import { useState } from 'react';
-import { AID, BOOSTS, CROPS, GROUPS, SEASONS, SEASON_PCT, SLOTS_PER_TIER, STARS, STAR_CUT, WINGS_PCT, cropDef, potDef, type BoostId, type CropDef, type CropGroup } from '../core/config';
+import { AID, CROPS, GROUPS, SEASONS, SEASON_PCT, SLOTS_PER_TIER, STARS, STAR_CUT, WINGS_PCT, cropDef, potDef, type BoostId, type CropDef, type CropGroup } from '../core/config';
 import * as G from '../core/game';
 import { bus, store, useGame } from '../store';
 import { sfx } from '../sound';
@@ -93,16 +93,16 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
   }
 
   const plant = slot.plant, resting = (slot.rest ?? 0) - now, grown = plant ? G.plantProgress(plant, now) : 0, near = G.nearPct(s, ix);
-  const { bag, today } = s.extra, left = (['sundial', 'silt', 'compost'] as BoostId[]).filter((k) => !plant?.used?.includes(k)), items = left.filter((k) => bag[k] > 0);
+  const { bag } = s.extra, items = (['sundial', 'silt', 'compost'] as BoostId[]).filter((k) => bag[k] > 0);
   const plan = plant ? G.boostPlan(s, plant, now) : null;
   /** Dùng lần lượt các món cho cây này, rồi đóng bảng và diễn từng món. */
-  const speedUp = (list: BoostId[]) => run(async () => {
-    const shown: { item: BoostId; slots: number[] }[] = [];
-    for (const item of list) { const r = await act({ type: 'boost', item, slot: ix }); if (!r) break; shown.push({ item, slots: r.slots }); }
+  const speedUp = (list: { item: BoostId; n: number }[]) => run(async () => {
+    const shown: { item: BoostId; slots: number[]; n: number }[] = [];
+    for (const { item, n } of list) { const r = await act({ type: 'boost', item, slot: ix, n }); if (!r) break; shown.push({ item, slots: r.slots, n: r.n }); }
     if (!shown.length) return;
     close(); sfx('water');
     shown.forEach((b, i) => setTimeout(() => bus.emit('boost', b), i * 1500));
-    toast(`Đã dùng ${shown.map((b) => ITEMS[b.item].name).join(', ')}`, 'good');
+    toast(`Đã dùng ${stepText(shown)}`, 'good');
   });
   const crop = plant && cropDef(plant.crop), wet = plant ? G.afterWater(plant, now) : 0;
   return (
@@ -136,13 +136,13 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
           {now < plant.readyAt && <>
             {plant.helped && <small>💚 Bạn bè đã giúp cây này.</small>}
             <h3>Tăng tốc</h3>
-            {!left.length ? <small>Cây này đã dùng đủ ba món.</small> : items.length ? <>
-              {plan!.items.length > 1 && <button className="charge" disabled={busy} onClick={() => speedUp(plan!.items)}>⏱️ Dùng cả {plan!.items.length} món: {leftText(plan!.readyAt - now)}</button>}
+            {items.length ? <>
+              {plan!.count > 1 && <button className="charge" disabled={busy} onClick={() => speedUp(plan!.steps)}>⏱️ Dùng cả {plan!.count} món: {leftText(plan!.readyAt - now)}</button>}
+              {plan!.count > 1 && <small>{stepText(plan!.steps)}</small>}
               <div className="boosts">{items.map((k) => (
-                <button key={k} disabled={busy || today.boosts >= BOOSTS.perDay} onClick={() => speedUp([k])}>
+                <button key={k} disabled={busy} onClick={() => speedUp([{ item: k, n: 1 }])}>
                   <Art name={`item-${k}`} size={40} /><span className="grow"><b>{ITEMS[k].name} ×{bag[k]}</b><small>{ITEMS[k].text}</small><small className="after">{leftText(G.afterBoost(plant, k, now) - now)}</small></span></button>
               ))}</div>
-              <small>Mỗi món dùng một lần cho mỗi cây · hôm nay {today.boosts}/{BOOSTS.perDay}</small>
             </> : <small>Kiếm thêm từ nhiệm vụ, đơn hàng và cây đậu.</small>}
             <div className="row"><Art name="item-shovel" size={36} /><small className="grow">{sure ? 'Cây lớn quá nửa, đào sẽ mất cây.' : 'Đào bỏ: mất hạt, ô nghỉ 1 phút'}</small>
               <button className={sure ? 'danger' : ''} disabled={busy} onClick={() => (grown > 0.5 && !sure ? setSure(true) : run(async () => { if (await act({ type: 'dig', slot: ix })) { sfx('plant'); close(); bus.emit('boost', { item: 'dig', slots: [ix] }); } }))}>{sure ? 'Vẫn đào' : 'Đào cây'}</button></div>
@@ -155,6 +155,7 @@ export function SlotSheet({ ix, close, open }: { ix: number; close: () => void; 
   );
 }
 
+const stepText = (steps: { item: BoostId; n: number }[]) => steps.map((b) => `${ITEMS[b.item].name} ×${b.n}`).join(', ');
 const leftText = (ms: number) => (ms > 0 ? `còn ${duration(ms)}` : 'chín ngay');
 
 /** Trồng một loại đủ nhiều thì lên sao và chín nhanh hơn. */

@@ -898,18 +898,18 @@ describe('luật mới từ M12 đến M15', () => {
     ['corn', 'tulip', 'grape', 'tomato', 'tea'].forEach((crop, i) => { s.slots[i].plant = { crop, plantedAt: 0, readyAt: 0, watered: true }; });
     expect([G.greenOf(s).level, G.specialDue(s)]).toEqual([4, NOON + 16 * HOUR]);
   });
-  it('món tăng tốc: mỗi món một lần cho một cây, mỗi ngày mười món', () => {
+  it('món tăng tốc: có bao nhiêu dùng bấy nhiêu, cây chín thì dừng', () => {
     const s = garden(); s.extra.bag.silt = 20; s.extra.bag.sundial = s.extra.bag.compost = 1;
     ok(G.plantCrop(s, 0, 'mango', calm)); ok(G.plantCrop(s, 1, 'mango', calm)); const at = s.slots[0].plant!.readyAt;
-    ok(G.boost(s, 'silt', 0, calm)); expect(at - s.slots[0].plant!.readyAt).toBe(30 * MIN); bad(G.boost(s, 'silt', 0, calm));
+    ok(G.boost(s, 'silt', 0, calm)); expect(at - s.slots[0].plant!.readyAt).toBe(30 * MIN); ok(G.boost(s, 'silt', 0, calm)); expect(at - s.slots[0].plant!.readyAt).toBe(60 * MIN);
     expect(ok(G.boost(s, 'sundial', 3, calm)).slots).toEqual([0, 1]);
-    bad(G.boost(s, 'sundial', 0, calm)); ok(G.boost(s, 'compost', 0, calm)); expect(s.slots[0].plant!.used).toEqual(['silt', 'sundial', 'compost']); // mỗi món một lần cho mỗi cây
-    expect(G.boostPlan(s, s.slots[0].plant!, calm).items).toEqual([]);
-    ok(G.plantCrop(s, 2, 'mango', calm)); s.extra.bag.sundial = s.extra.bag.compost = 1;
-    const plan = G.boostPlan(s, s.slots[2].plant!, calm); expect(plan.items).toEqual(['sundial', 'silt', 'compost']);
-    for (const item of plan.items) ok(G.boost(s, item, 2, calm));
+    bad(G.boost(s, 'sundial', 0, calm)); ok(G.boost(s, 'compost', 0, calm)); expect(s.slots[0].plant!.used).toEqual(['silt', 'sundial', 'compost']);
+    ok(G.plantCrop(s, 2, 'mango', calm)); s.extra.bag.sundial = 2; s.extra.bag.compost = 1;
+    const plan = G.boostPlan(s, s.slots[2].plant!, calm); expect(plan.steps[0].item).toBe('sundial'); expect(plan.readyAt).toBe(calm);
+    for (const b of plan.steps) expect(ok(G.boost(s, b.item, 2, calm, b.n)).n).toBe(b.n);
     expect(s.slots[2].plant!.readyAt).toBe(plan.readyAt);
-    s.extra.today.boosts = 10; bad(G.boost(s, 'silt', 2, calm));
+    bad(G.boost(s, 'silt', 2, calm)); s.extra.bag.silt = 50; ok(G.plantCrop(s, 3, 'mango', calm));
+    const used = ok(G.boost(s, 'silt', 3, calm, 50)).n; expect(used).toBeLessThan(50); expect([s.slots[3].plant!.readyAt, s.extra.bag.silt]).toEqual([calm, 50 - used]); // chỉ trừ số món đã dùng
     s.tiers = 1; s.produce.corn = 100; s.produce.carrot = 1; bad(G.brew(s, 'carrot', 1)); expect(ok(G.brew(s, 'corn', 100)).compost).toBe(Math.floor(cropDef('corn').price)); 
   });
   it('rương ngày, rương tuần, quà quay lại', () => {

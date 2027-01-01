@@ -3071,8 +3071,7 @@
  "boosts": {
   "compost": 15,
   "silt": 30,
-  "sundial": 25,
-  "perDay": 10
+  "sundial": 25
  },
  "compostWorth": 100,
  "aid": {
