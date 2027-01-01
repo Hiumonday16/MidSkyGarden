@@ -414,6 +414,14 @@ def test_gift_code_many_times_per_garden(app, client, gift):
     assert act_code(other, 'THUHAI')['result']['error'] == codes.WRONG  # hết 4 lượt của cả server
 
 
+def test_gift_code_without_garden_limit(app, client, gift):
+    codes.CODES[codes.digest('THUHAI')] |= {'limit': 12, 'per': None, 'round': 3}
+    pid = give(app, start(client), google_sub=f'ma-{uuid.uuid4().hex}')
+    assert all(act_code(client, 'THUHAI')['result']['ok'] for _ in range(12))
+    assert act_code(client, 'THUHAI')['result']['error'] == codes.WRONG  # chỉ dừng khi hết lượt của cả server
+    assert_ledger(app, pid)
+
+
 def test_real_gift_codes_are_well_formed(app):
     for x in codes.CODES.values():
         assert set(x['bag']) <= set(rules.B['newExtra']['bag']) and set(x['pots']) <= set(range(5)) and min(x['gold'], x['dust'], x['gems']) >= 0
