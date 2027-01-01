@@ -56,6 +56,8 @@ export type Action =
   | { type: 'hire'; who: string; tier: number; crop: string | null; seeds: number }
   | { type: 'dismiss'; tier: number }
   | { type: 'buyHelper'; who: string }
+  | { type: 'sit' | 'rise' | 'tet' }
+  | { type: 'letter'; who: string }
   | ({ type: 'look' } & G.Look);
 
 export interface Harvested { slot: number; crop: string; amount: number; dust: number; mutant: string | null; tip: number; egg: boolean }
@@ -73,6 +75,7 @@ export interface Results {
   rack: { pot: Pot }; checkin: G.Won; achieve: G.Won; album: G.Won; gift: { kind: G.EventKind; gold: number; dust: number; item: string | null };
   stand: object; shelf: object; addStand: object; look: object; greet: { guests: number; gold: number };
   gemPot: { pot: Pot }; gemCrop: object; play: { medal: number; gold: number; dust: number; gems: number; xp: number; levelUps: number }; chapter: G.Won & { xp: number; levelUps: number };
+  sit: object; rise: G.Rested; letter: G.Won; tet: G.Won & { item: string | null };
   hire: object; dismiss: object; buyHelper: object;
 }
 export type ResultOf<A extends Action> = Result<Results[A['type']]>;
@@ -153,6 +156,10 @@ function run(s: GameState, a: Action, now: number, rng: Rng): Result {
     case 'hire': return G.hire(s, a.who, a.tier, a.crop, a.seeds, now, rng);
     case 'dismiss': return G.dismiss(s, a.tier);
     case 'buyHelper': return G.buyHelper(s, a.who);
+    case 'sit': return G.sitDown(s, now);
+    case 'rise': return G.standUp(s, now);
+    case 'letter': return G.openLetter(s, a.who, rng);
+    case 'tet': return G.openTet(s, rng);
     case 'look': return G.setLook(s, a);
   }
 }

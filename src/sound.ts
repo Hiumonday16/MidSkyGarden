@@ -77,6 +77,27 @@ export function sfx(name: keyof typeof FX, step = 0) {
   FX[name](ctx.currentTime + 0.005, step);
 }
 
+// ---- Tiếng nền lúc ngồi cùng vườn: mưa và lá, tạo từ tiếng ồn nên không cần file ----
+export type Air = 'rain' | 'leaves' | 'off';
+let airStop: (() => void) | null = null;
+export function ambience(kind: Air) {
+  airStop?.();
+  airStop = null;
+  if (kind === 'off' || !ctx) return;
+  const c = ctx, rate = c.sampleRate, buf = c.createBuffer(1, rate * 4, rate), d = buf.getChannelData(0);
+  let soft = 0;
+  for (let i = 0; i < d.length; i++) { const white = Math.random() * 2 - 1; soft = soft * 0.97 + white * 0.03; d[i] = kind === 'rain' ? white * 0.5 + soft * 3 : soft * 6; }
+  for (let i = 0, n = rate / 4; i < n; i++) d[i] = d[i] * (i / n) + d[d.length - n + i] * (1 - i / n); // nối đầu với cuối cho khỏi nghe tiếng giật
+  const src = new AudioBufferSourceNode(c, { buffer: buf, loop: true, loopEnd: 3.75 }), gain = new GainNode(c, { gain: 0 });
+  const tone = new BiquadFilterNode(c, { type: 'lowpass', frequency: kind === 'rain' ? 3200 : 900 });
+  const sway = new OscillatorNode(c, { frequency: kind === 'rain' ? 0.07 : 0.13 }), depth = new GainNode(c, { gain: kind === 'rain' ? 0.03 : 0.11 });
+  gain.gain.setTargetAtTime(kind === 'rain' ? 0.16 : 0.2, c.currentTime, 0.8);
+  sway.connect(depth).connect(gain.gain);
+  src.connect(tone).connect(gain).connect(c.destination);
+  src.start(); sway.start();
+  airStop = () => { gain.gain.cancelScheduledValues(c.currentTime); gain.gain.setTargetAtTime(0, c.currentTime, 0.3); depth.gain.setTargetAtTime(0, c.currentTime, 0.1); src.stop(c.currentTime + 1.5); sway.stop(c.currentTime + 1.5); };
+}
+
 // ---- Nhạc nền: hộp nhạc chậm, bốn hợp âm lặp lại, giai điệu mỗi vòng một khác ----
 const CHORDS = [[48, 64, 67, 71], [45, 60, 64, 69], [41, 60, 65, 69], [43, 59, 62, 67]];
 const SCALE = [72, 74, 76, 79, 81, 84, 86, 88];

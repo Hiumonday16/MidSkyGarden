@@ -120,3 +120,19 @@ button.coin:is(:hover, :active):not(:disabled) { background: #65391a; box-shadow
 @media (max-width: 759px) { .banner { min-height: 232px; } }
 .rack .pot-card { display: flex; flex-direction: column; align-items: center; }
 .link { min-height: 36px; }
+
+/* ---- Khách quen, ngồi cùng vườn, bưu thiếp, Tết ---- */
+.folk { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .folk button { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; } .folk small { font-family: "Nunito Variable", sans-serif; }
+.letter { background: #fffdf5 repeating-linear-gradient(#0000 0 27px, #d9b27a40 27px 28px); border: 2px solid #d9b27a; border-radius: 14px; padding: 16px 18px; display: grid; gap: 8px; font-size: 17px; line-height: 28px; animation: fade .3s; } .letter b { justify-self: end; }
+.rest { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px 20px; text-align: center; color: #fff; background: radial-gradient(circle at 50% 42%, #234a35e0, #14241af7); animation: fade .5s; overflow-y: auto; }
+.rest h2 { font-size: 28px; } .rest p { max-width: 400px; } .rest .tale { color: #fff; font-size: 18px; line-height: 1.55; } .rest small { color: #d5ead0; } .rest .seg { min-width: min(330px, 84vw); } .rest .row { justify-content: center; flex-wrap: wrap; }
+.ring { display: grid; place-items: center; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(#1f4630 62%, #0000 63%), conic-gradient(#a8e08a calc(var(--p) * 360deg), #ffffff2e 0); }
+.ring img { animation: breathe 7s ease-in-out infinite; } @keyframes breathe { 50% { transform: scale(1.07); } }
+.count { font-family: var(--display); font-size: 46px; line-height: 1; font-variant-numeric: tabular-nums; }
+.card { display: block; width: min(100%, 340px); height: auto; margin: 0 auto; border-radius: 10px; box-shadow: 0 6px 16px #2a140650; }
+.sheet .panel.tet { background: linear-gradient(#fff0d0, #ffd9c4); border-color: #d9564a; } .tet img { display: inline-block; vertical-align: -8px; }
+.petals { position: absolute; inset: 0; overflow: hidden; z-index: 0; } #ui > .petals { pointer-events: none; }
+.petals i { position: absolute; top: -20px; width: 12px; height: 9px; border-radius: 80% 10% 80% 30%; background: var(--tint); opacity: .85; animation: petal linear infinite; }
+@keyframes petal { to { transform: translate(var(--sway), 105vh) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .petals { display: none; } .ring img { animation: none; } }
+@media (max-height: 700px) { .side button { width: 42px; height: 42px; min-height: 42px; } .side { gap: 9px; } .ring { width: 150px; height: 150px; } }

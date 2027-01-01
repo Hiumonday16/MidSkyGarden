@@ -5,9 +5,10 @@ import { sfx } from '../sound';
 import { useGame } from '../store';
 import { levelUp } from './App';
 import { Art, CropImg, act, duration, fmt, guestOf, prizeText as prize, useBusy, useNow } from './bits';
+import { FolkRow, Hearts, letters } from './Folk';
 import { toast } from './toast';
 
-export function OrdersSheet() {
+export function OrdersSheet({ open }: { open: (who: string) => void }) {
   const s = useGame();
   const now = useNow(500);
   const [busy, run] = useBusy();
@@ -22,6 +23,7 @@ export function OrdersSheet() {
         {next && <div className="meter"><i style={{ width: `${((value - cur.value) / (next.value - cur.value)) * 100}%` }} /></div>}
         <small>Khách trả cao hơn giá gốc {cur.pct}%.{next ? ` Vườn đạt ${fmt(next.value)}: ${next.pct}%.` : ''}</small>
       </div>
+      {letters(s) > 0 && <FolkRow open={open} />}
 
       <ul className="list">
         {s.orders.map((o) => {
@@ -33,7 +35,7 @@ export function OrdersSheet() {
             <li key={o.id} className={`order ${special ? 'special' : ''}`}>
               <div className="row">
                 <Art name={art} size={48} />
-                <span className="grow"><b>{name}</b>{special && <small>Đơn đặc biệt</small>}</span>
+                <span className="grow"><b>{name}</b>{special && <small>Đơn đặc biệt</small>}<Hearts order={o.id} /></span>
                 <span className="needs">
                   {o.items.map((i) => {
                     const have = Math.min(i.n, s.produce[i.crop] ?? 0);
@@ -57,6 +59,7 @@ export function OrdersSheet() {
       </ul>
 
       <small>{s.orders.some((o) => o.place === G.SPECIAL) ? '' : `Đơn đặc biệt sau ${duration(Math.max(0, G.specialDue(s) - now))} · `}{ORDERS.siltEvery} đơn tặng 1 Nước phù sa</small>
+      {letters(s) < 1 && <FolkRow open={open} />}
     </>
   );
 }

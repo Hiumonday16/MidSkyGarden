@@ -1,14 +1,17 @@
 """Lệnh cho người quản trị: khóa vườn, tra sổ, tìm tài khoản đáng ngờ, sao lưu và khôi phục."""
 import gzip
 import json
+import os
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import click
-from sqlalchemy import DateTime, LargeBinary, String, Uuid, cast, func, select, text
+from sqlalchemy import Date, DateTime, LargeBinary, String, Uuid, cast, func, select, text
 from sqlalchemy.orm import aliased
 
 from .models import Heart, Ledger, Player, PotListing, Session, db
+from .rules import B
 
 
 def find(who: str) -> Player:
@@ -71,7 +74,70 @@ def load(path: str) -> dict[str, int]:
     return counts
 
 
+def backup_into(folder: str, keep: int) -> tuple[Path, dict[str, int]]:
+    """Sao lưu vào thư mục, tên file theo ngày giờ, chỉ giữ `keep` bản mới nhất. Ghi xong mới đổi tên nên không có file dở."""
+    home = Path(folder)
+    home.mkdir(parents=True, exist_ok=True)
+    path = home / f'vuon-{datetime.now():%Y%m%d-%H%M%S}.json.gz'
+    part = path.with_suffix('.part')
+    counts = dump(str(part))
+    with gzip.open(part, 'rt', encoding='utf-8') as f:  # đọc lại từ đầu tới cuối để chắc file không hỏng
+        if sum(1 for _ in f) != sum(counts.values()) + 1:
+            raise click.ClickException('File sao lưu thiếu hàng, các bản cũ vẫn được giữ')
+    os.replace(part, path)
+    for old in sorted(home.glob('vuon-????????-??????.json.gz'))[:-max(1, keep)]:
+        old.unlink()
+    return path, counts
+
+
+def retention(today: date | None = None) -> list[dict]:
+    """Mỗi tuần có bao nhiêu vườn mới, và bao nhiêu người quay lại đúng ngày thứ 1, 7, 30. Ngày tính theo giờ Việt Nam.
+
+    `of` là số người đã tới hạn của mốc đó; chưa ai tới hạn thì là 0.
+    """
+    shift = timedelta(hours=B['dayOffsetHours'])
+    day = lambda t: (t.astimezone(timezone.utc) + shift).date()  # noqa: E731
+    today = today or day(db.session.scalar(select(func.now())))
+    came: dict = {}
+    for pid, d in db.session.execute(select(Ledger.player_id, cast(func.timezone('UTC', Ledger.at) + shift, Date)).distinct()):
+        came.setdefault(pid, set()).add(d)
+    weeks: dict = {}
+    for pid, at, harvests in db.session.execute(select(Player.id, Player.created_at, Player.harvests)):
+        first = day(at)
+        w = weeks.setdefault(first - timedelta(days=first.weekday()), {'new': 0, 'played': 0, **{k: {'back': 0, 'of': 0} for k in MARKS}})
+        w['new'] += 1
+        w['played'] += harvests > 0
+        for k in MARKS:
+            if first + timedelta(days=k) < today:  # ngày đó đã trôi qua hẳn
+                w[k]['of'] += 1
+                w[k]['back'] += first + timedelta(days=k) in came.get(pid, ())
+    return [{'week': k, **weeks[k]} for k in sorted(weeks)]
+
+
+MARKS = (1, 7, 30)
+
+
 def add_commands(app) -> None:
+    @app.cli.command('retention')
+    def show_retention():
+        """Bao nhiêu người quay lại sau 1, 7 và 30 ngày, theo tuần tạo vườn. Mục tiêu: 25% sau 1 ngày, 7% sau 7 ngày."""
+        rows = retention()
+        total = {'week': None, 'new': sum(r['new'] for r in rows), 'played': sum(r['played'] for r in rows),
+                 **{k: {x: sum(r[k][x] for r in rows) for x in ('back', 'of')} for k in MARKS}}
+        cell = lambda m: f'{m["back"] * 100 / m["of"]:.0f}% ({m["back"]}/{m["of"]})' if m['of'] else 'chưa có'  # noqa: E731
+        click.echo(f'{"Tuần từ":<10} {"Vườn mới":>8} {"Đã hái":>7} {"1 ngày":>15} {"7 ngày":>15} {"30 ngày":>15}')
+        for r in [*rows, total]:
+            click.echo(f'{f"{r["week"]:%d/%m/%Y}" if r["week"] else "Tất cả":<10} {r["new"]:>8} {r["played"]:>7} ' + ' '.join(f'{cell(r[k]):>15}' for k in MARKS))
+
+    @app.cli.command('rename')
+    @click.argument('who')
+    def rename(who):
+        """Đổi một tên phản cảm thành "Vườn abc123". Người chơi tự đặt lại tên khác được."""
+        p = find(who)
+        old, p.name = p.name, f'Vườn {str(p.id)[:6]}'
+        db.session.commit()
+        click.echo(f'Đã đổi {old or "vườn chưa có tên"} thành {p.name}')
+
     @app.cli.command('ban')
     @click.argument('who')
     def ban(who):
@@ -126,9 +192,16 @@ def add_commands(app) -> None:
 
     @app.cli.command('backup')
     @click.argument('path')
-    def backup(path):
-        """Sao lưu toàn bộ database ra một file .json.gz. File có dữ liệu người chơi, đừng để trong repo."""
-        counts = dump(path)
+    @click.option('--keep', default=14, help='Số bản giữ lại khi PATH là thư mục')
+    def backup(path, keep):
+        """Sao lưu toàn bộ database ra một file .json.gz, hoặc vào một thư mục và giữ --keep bản mới nhất.
+
+        File có dữ liệu người chơi, đừng để trong repo.
+        """
+        if Path(path).is_dir():
+            path, counts = backup_into(path, keep)
+        else:
+            counts = dump(path)
         click.echo(f'Đã lưu {sum(counts.values())} hàng, {counts["players"]} vườn vào {path}')
 
     @app.cli.command('restore')

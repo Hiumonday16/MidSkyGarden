@@ -7,6 +7,7 @@ import { Art, act, bagText, duration, fmt, itemName, prizeText, short, useBusy, 
 import { GreenPanel } from './Decor';
 import { Foot } from './frame';
 import { TASKS } from './Journey';
+import { TetPanel } from './Tet';
 import { toast } from './toast';
 
 export const EVENT_INFO: Record<G.EventKind, { icon: string; name: string; gift: string }> = {
@@ -34,7 +35,7 @@ export async function openChest() { const r = await act({ type: 'chest' }); if (
 export const chestReady = (s: G.GameState) => !s.extra.today.chest && G.questsOf(s.daily.day).every((q) => G.questDone(s, q) >= q.goal);
 export async function checkIn() { const r = await act({ type: 'checkin' }); if (r) thank(r); }
 /** Số việc trong ngày đang chờ nhận thưởng. */
-export const todayCalls = (s: G.GameState, now: number) => (s.extra.checkin.day !== s.daily.day ? 1 : 0) + (G.canGift(s, now) ? 1 : 0) + (chestReady(s) ? 1 : 0) + (G.weekReady(s) ? 1 : 0) + (s.extra.back ? 1 : 0)
+export const todayCalls = (s: G.GameState, now: number) => (s.extra.checkin.day !== s.daily.day ? 1 : 0) + (G.canGift(s, now) ? 1 : 0) + (chestReady(s) ? 1 : 0) + (G.weekReady(s) ? 1 : 0) + (s.extra.back ? 1 : 0) + (G.tetReady(s) ? 1 : 0)
   + G.questsOf(s.daily.day).filter((q) => G.questDone(s, q) >= q.goal && !s.daily.claimed.includes(q.id)).length;
 export const achReady = (s: G.GameState) => ACHIEVEMENTS.filter((a) => G.achStep(s, a.id) < a.goals.length && G.metric(s, a.id) >= a.goals[G.achStep(s, a.id)]);
 
@@ -55,6 +56,7 @@ export function TodaySheet({ openProfile, openCode }: { openProfile: () => void;
     <>
       {s.extra.back && <div className="panel row"><Art name="item-weekChest" size={56} /><span className="grow"><b>Mừng bạn quay lại!</b><small>{prizeText({ ...COMEBACK.prize, gold: COMEBACK.prize.gold * s.tiers })}</small></span>
         <button className="primary" disabled={busy} onClick={() => run(async () => { const r = await act({ type: 'comeback' }); if (r) thank(r); })}>Nhận</button></div>}
+      <TetPanel />
       <div className="week" role="list" aria-label="Bảy ngày điểm danh">
         {CHECKIN.map((p, i) => (
           <div key={i} role="listitem" className={i < place || (done && i === place) ? 'got' : i === place ? 'now' : ''}>

@@ -107,6 +107,12 @@ export class GardenScene extends Phaser.Scene {
     if (!v) return null;
     return what === 'drop' ? { x: v.x + v.drop.x - 24, y: v.y + v.drop.y - 24 - cam, w: 48, h: 48 } : { x: v.x - Math.min(v.w, 96) / 2, y: v.y - 100 - cam, w: Math.min(v.w, 96), h: 112 };
   }
+  /** Giấu những thứ chỉ để bấm; trả về hàm hiện lại. */
+  pose() {
+    const parts = this.slots.flatMap((v) => [v.bar, v.time, v.drop, v.knack, v.ghost]).filter((x) => x.visible);
+    parts.forEach((x) => x.setVisible(false));
+    return () => parts.forEach((x) => x.active && x.setVisible(true));
+  }
   focusOn(ix: number) {
     const r = this.rectOf(ix, 'pot');
     if (r && (r.y < 130 || r.y + r.h > this.viewH - 250)) this.goTo(Math.floor(ix / SLOTS_PER_TIER));
@@ -1088,8 +1094,18 @@ let live: GardenScene | null = null;
 export const slotRect = (ix: number, what: 'pot' | 'drop') => live?.rectOf(ix, what) ?? null;
 export const focusSlot = (ix: number) => live?.focusOn(ix);
 
+let game: Phaser.Game | null = null;
+/** Chụp đúng khung cảnh đang xem, tạm giấu thanh giờ và giọt nước cho hình gọn. */
+export const snapGarden = () => new Promise<HTMLImageElement>((done, fail) => {
+  if (!live || !game) return fail(new Error('Vườn chưa mở xong'));
+  live.events.once('postupdate', () => {
+    const back = live!.pose();
+    game!.renderer.snapshot((img) => { back(); if (img instanceof HTMLImageElement) done(img); else fail(new Error('Không chụp được vườn')); });
+  });
+});
+
 export function startGarden(parent: HTMLElement) {
-  const game = new Phaser.Game({
+  const made = game = new Phaser.Game({
     type: Phaser.WEBGL,
     parent,
     backgroundColor: '#8fcdf0',
@@ -1101,11 +1117,11 @@ export function startGarden(parent: HTMLElement) {
   });
   const fit = () => {
     dpr = pixelRatio(); // phóng to trình duyệt hay đổi màn hình thì vẽ lại theo độ nét mới
-    game.scale.zoom = 1 / dpr; // resize ngay sau đây áp dụng luôn, setZoom sẽ dựng vườn thêm một lần thừa
-    game.scale.resize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr));
+    made.scale.zoom = 1 / dpr; // resize ngay sau đây áp dụng luôn, setZoom sẽ dựng vườn thêm một lần thừa
+    made.scale.resize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr));
   };
   const watch = () => matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => { fit(); watch(); }, { once: true });
   watch();
   addEventListener('resize', fit);
-  return game;
+  return made;
 }

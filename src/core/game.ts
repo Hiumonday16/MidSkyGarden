@@ -4,7 +4,7 @@ import {
   TRAITS, TRAIT_COST, TRAIT_FROM, WEATHER, WEEK_CHEST, WEEK_TASKS, COMMON_POT_PRICE, CROPS, DAY_OFFSET_HOURS, DECOR, DEFAULT_SPEED, ENHANCE, EVENTS,
   FEATURED, FIRST_TITLE, FORGE, FUSE_DUST_REFUND, FUSE_FEE, FUSE_SURE, FUSE_UP, GEM_CROP, GEM_POT, HELLOS, HELP, HELPERS, JOURNEY, MAX_PLUS, MUTANTS, ORDERS, PLAY, PLUS_BONUS, POTS, POT_VALUES,
   QUESTS, RACK, RACK_PRICE, RARITIES, SHOP, WINGS_PCT, SIGNS, SLOTS_PER_TIER, STARS, STARTER_POTS, STAR_CUT, STREET_TITLE, START_DUST, START_GEMS, START_GOLD, START_SPARES,
-  TIERS, TIER_GEMS, VALUE_TIERS, WATER_CUT, WHEELS, ALBUMS, albumDef, cropDef, decorDef, groundDef, helperDef, potDef, styleDef, xpToNext, type Bag, type BagId, type BoostId, type Metric, type Prize, type QuestDef, type TraitId, type WheelId,
+  TIERS, TIER_GEMS, VALUE_TIERS, WATER_CUT, WHEELS, ALBUMS, albumDef, cropDef, decorDef, groundDef, helperDef, potDef, styleDef, xpToNext, type Bag, type BagId, type BoostId, type Metric, type Prize, type QuestDef, type TraitId, type WheelId, SIT, FOLK, TET, GUESTS,
 } from './config';
 
 export const SAVE_VERSION = 3;
@@ -40,6 +40,8 @@ export interface Extra {
     water: number; fuse: number; greet: number; gifts: number; plays: number;
     /** Số món tăng tốc đã dùng, đã mở rương ngày chưa, các chỗ đã dọn, số lần giúp từng vườn bạn bè. */
     boosts: number; chest: boolean; tidy: number[]; helps: Record<string, number>;
+    /** Số lần ngồi cùng vườn đã có quà. */
+    sits: number;
   };
   rack: { def: string; sold: boolean }[];
   /** Ngày điểm danh gần nhất và tổng số ngày đã điểm danh. */
@@ -85,6 +87,12 @@ export interface Extra {
   ties: Record<string, number>; feat: { def: string; day: number } | null;
   /** Phố Mây: tuần đã xét giải gần nhất, hạng của tuần đó (0 là ngoài top 3), và số lần vào top 3. */
   crown: { week: number; place: number; n: number };
+  /** Lúc ngồi xuống (0 là không ngồi) và tổng số lần đã ngồi đủ giờ. */
+  sit: { from: number; n: number };
+  /** Khách quen: số tim và số thư đã đọc. */
+  folk: Record<string, { n: number; read: number }>;
+  /** Phong bao Tết đã mở của năm đó. */
+  tet: { year: number; n: number };
 }
 /** Một ca làm ở một tầng. `at` là lúc đi vòng gần nhất; hết ca thì `done` và chờ người chơi xem kết quả. */
 export interface Job {
@@ -92,7 +100,7 @@ export interface Job {
   got: Record<string, number>; planted: number; watered: number; xp: number;
 }
 export const newExtra = (): Extra => ({
-  today: { water: 0, fuse: 0, greet: 0, gifts: 0, plays: 0, boosts: 0, chest: false, tidy: [], helps: {} },
+  today: { water: 0, fuse: 0, greet: 0, gifts: 0, plays: 0, boosts: 0, chest: false, tidy: [], helps: {}, sits: 0 },
   rack: [], checkin: { day: 0, n: 0 }, gift: 0, achieved: {}, albums: [], grown: {}, mutants: 0,
   shop: {
     stands: Array(SHOP.stands).fill(null), shelves: Array(SHOP.shelves).fill(null), goods: [], since: 0, waiting: 0, till: 0, served: 0,
@@ -104,6 +112,7 @@ export const newExtra = (): Extra => ({
   bag: { goldTicket: 0, gemTicket: 0, compost: 0, silt: 0, sundial: 0 }, eggs: 0, paid: 0, special: 0, sky: 0, seen: 0, back: false,
   week: { id: 0, start: [], done: false }, clean: 15, ground: { owned: {}, placed: {} }, styles: [], wear: {}, pals: {},
   aid: { day: 0, n: 0, by: {} }, ties: {}, feat: null, crown: { week: 0, place: 0, n: 0 },
+  sit: { from: 0, n: 0 }, folk: {}, tet: { year: 0, n: 0 },
 });
 export interface GameState {
   version: number;
@@ -755,6 +764,8 @@ export function deliver(s: GameState, orderId: number, now: number, rng: Rng): R
   s.daily.deliver++;
   const silt = s.stats.delivered % ORDERS.siltEvery ? 0 : 1;
   s.extra.bag.silt += silt;
+  const friend = folkOf(o.id);
+  if (friend) s.extra.folk[friend] = { n: (s.extra.folk[friend]?.n ?? 0) + (o.place === SPECIAL ? FOLK.special : 1), read: s.extra.folk[friend]?.read ?? 0 };
   const levelUps = addXp(s, o.xp);
   nextOrder(s, o, now + ORDERS.waitDelivered * 60_000, rng);
   return { ok: true, gold: o.gold, dust: o.dust, gems, silt, levelUps };
@@ -957,6 +968,7 @@ export function stockable(s: GameState, keep: boolean) {
   return CROPS.map((c) => ({ item: c.id, n: (s.produce[c.id] ?? 0) - (need[c.id] ?? 0) })).filter((x) => x.n > 0);
 }
 export function stockAll(s: GameState, keep: boolean, now: number): Result<{ stocked: number }> {
+  settle(s, now); // tính khách cũ trước cả khi không có gì để bày, giống server
   const all = stockable(s, keep);
   if (!all.length) return fail(keep ? 'Nông sản trong kho đang để dành cho đơn hàng' : 'Kho đang trống');
   for (const x of all) stock(s, x.item, x.n, now);
@@ -1196,6 +1208,53 @@ export function treat(s: GameState, who: string, crop: string): Result<{ liked: 
   return { ok: true, liked, level: palLevel(pal.xp), up: palLevel(pal.xp) > before };
 }
 export const palLevel = (xp: number) => PALS.levels.filter((n) => xp >= n).length;
+
+// ---- Khách quen ----
+/** Khách của một đơn, tính từ số thứ tự của đơn. */
+export const orderGuest = (id: number) => (id * 5) % GUESTS.length;
+/** Khách quen nào đặt đơn này, hoặc không phải khách quen. */
+export const folkOf = (orderId: number) => Object.keys(FOLK.who).find((k) => FOLK.who[k] === orderGuest(orderId)) ?? null;
+/** Số thư đã tới nhưng chưa mở của một khách quen. */
+export const lettersOf = (s: GameState, who: string) => { const f = s.extra.folk[who]; return f ? FOLK.at.filter((n) => f.n >= n).length - f.read : 0; };
+export function openLetter(s: GameState, who: string, rng: Rng): Result<Won> {
+  if (lettersOf(s, who) < 1) return fail('Chưa có thư mới');
+  return { ok: true, ...award(s, FOLK.prizes[s.extra.folk[who].read++], rng) };
+}
+
+// ---- Ngồi cùng vườn ----
+export const SIT_MS = SIT.minutes * MIN;
+export function sitDown(s: GameState, now: number): Result {
+  s.extra.sit.from = now;
+  return { ok: true };
+}
+/** Đứng dậy. Chưa đủ giờ thì thôi, không có quà và không mất gì. */
+export function standUp(s: GameState, now: number): Result<Rested> {
+  const { sit, today, ground } = s.extra, { from } = sit;
+  if (!from) return fail('Bạn chưa ngồi xuống');
+  sit.from = 0;
+  if (now - from < SIT_MS) return { ok: true, done: false, gold: 0, dust: 0, item: null };
+  sit.n++;
+  const paid = today.sits < SIT.perDay, gold = paid ? SIT.gold * s.tiers : 0, dust = paid ? SIT.dust : 0, item = SIT.marks.find((m) => m.n === sit.n)?.item ?? null;
+  if (paid) today.sits++;
+  s.gold += gold;
+  s.dust += dust;
+  if (item) ground.owned[item] = (ground.owned[item] ?? 0) + 1;
+  return { ok: true, done: true, gold, dust, item };
+}
+export interface Rested { done: boolean; gold: number; dust: number; item: string | null }
+
+// ---- Tết ----
+export const isTet = (day: number) => day >= TET.from && day <= TET.to;
+export const tetOpened = (s: GameState) => (s.extra.tet.year === TET.year ? s.extra.tet.n : 0);
+/** Còn phong bao mở được hôm nay không. */
+export const tetReady = (s: GameState) => { const n = tetOpened(s); return isTet(s.daily.day) && n < TET.prizes.length && s.daily.day >= TET.from + n * TET.every; };
+export function openTet(s: GameState, rng: Rng): Result<Won & { item: string | null }> {
+  if (!tetReady(s)) return fail('Chưa có phong bao để mở');
+  const n = tetOpened(s), item = n === TET.prizes.length - 1 ? TET.item : null, { owned } = s.extra.ground;
+  s.extra.tet = { year: TET.year, n: n + 1 };
+  if (item) owned[item] = (owned[item] ?? 0) + 1;
+  return { ok: true, ...award(s, TET.prizes[n], rng), item };
+}
 
 // ---- Dọn dẹp, trang trí, kiểu dáng ----
 export function tidyUp(s: GameState, spot: number): Result<{ clean: number }> {

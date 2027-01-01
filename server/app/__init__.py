@@ -5,6 +5,7 @@ from pathlib import Path
 import click
 from flask import Flask, g, request, send_from_directory
 from flask_migrate import Migrate
+from markupsafe import escape
 from sqlalchemy import select
 
 from .models import Player, Report, db
@@ -29,6 +30,7 @@ def create_app(**config) -> Flask:
         MAX_CONTENT_LENGTH=16 * 1024,
         GAME_SPEED=int(os.environ.get('GAME_SPEED', '1')),
         GOOGLE_CLIENT_ID=os.environ.get('GOOGLE_CLIENT_ID', '').strip(),  # công khai, để trống thì ẩn nút đăng nhập
+        SUPPORT_EMAIL=os.environ.get('SUPPORT_EMAIL', '').strip(),  # địa chỉ hỗ trợ hiện trong game, để trống thì không hiện
         # Mặc định bật; chỉ tắt khi chạy trên máy mình bằng http.
         SECURE_COOKIE=os.environ.get('SECURE_COOKIE', '1') != '0',
         DIST=os.environ.get('DIST_DIR', str(ROOT / 'dist-online')),
@@ -47,15 +49,24 @@ def create_app(**config) -> Flask:
         r.headers['Cache-Control'] = 'no-cache'
         return r
 
+    def page(name):
+        mail = escape(app.config['SUPPORT_EMAIL'])
+        vi, en = (f'<a href="mailto:{mail}">{mail}</a>',) * 2 if mail else ('email hỗ trợ hiện trên màn hình đăng nhập Google của game', "the support email shown on the game's Google sign-in screen")
+        return (Path(app.root_path) / name).read_text(encoding='utf-8').replace('[[hỗ trợ]]', vi).replace('[[support]]', en)
+
     @app.get('/privacy')
     def privacy():  # Google cần link này để mở đăng nhập cho mọi người
-        return send_from_directory(app.root_path, 'privacy.html')
+        return page('privacy.html')
+
+    @app.get('/terms')
+    def terms():
+        return page('terms.html')
 
     @app.get('/assets/<path:name>')
     def assets(name):  # tên file có mã băm nên trình duyệt giữ được lâu
         return send_from_directory(app.config['DIST'], f'assets/{name}', max_age=365 * 86400)
 
-    @app.get('/<any("manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"):name>')
+    @app.get('/<any("manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "licenses.txt"):name>')
     def install(name):  # để cài game ra màn hình chính
         return send_from_directory(app.config['DIST'], name, max_age=86400)
 

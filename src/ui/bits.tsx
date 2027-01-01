@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Action } from '../core/actions';
 import { GROUPS, GUESTS, KNACKS, POWERS, RARITIES, SEASONS, TRAITS, cropDef, potDef, type Bag, type BagId, type Rarity } from '../core/config';
-import { isPlaced, itemCrop, knackOn, mutantOf, traitPct, type Pot } from '../core/game';
+import { isPlaced, orderGuest, itemCrop, knackOn, mutantOf, traitPct, type Pot } from '../core/game';
 import type { SocialAction, SocialResult } from '../core/social';
 import { POT_ROOM, artUrl, onPotArt, ownLook, potUrl } from '../game/art';
 import { bus, store } from '../store';
@@ -42,7 +42,7 @@ export const ITEMS: Record<BagId, { name: string; text: string }> = {
 export const bagText = (bag: Bag = {}) => (Object.keys(bag) as BagId[]).filter((k) => bag[k]).map((k) => `${bag[k]} ${ITEMS[k].name}`).join(' · ');
 export const prizeText = ({ gold = 0, dust = 0, gems = 0, xp = 0, bag }: { gold?: number; dust?: number; gems?: number; xp?: number; bag?: Bag }) => [gold && `🪙 ${fmt(gold)}`, dust && `✨ ${dust}`, gems && `💎 ${gems}`, xp && `${fmt(xp)} XP`, bagText(bag)].filter(Boolean).join(' · ');
 /** Khách mây của một đơn hàng. */
-export const guestOf = (o: { id: number }) => { const i = (o.id * 5) % GUESTS.length; return { art: `guest-${i}`, name: GUESTS[i] }; };
+export const guestOf = (o: { id: number }) => { const i = orderGuest(o.id); return { art: `guest-${i}`, name: GUESTS[i] }; };
 
 /** Lần đầu có một mẫu Huyền Thoại trở lên thì mở màn riêng. */
 function celebrate(r: object, known: string[]) {

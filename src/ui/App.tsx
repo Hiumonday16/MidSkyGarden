@@ -21,6 +21,10 @@ import { FastTag, Quests } from './Quests';
 import { PotsSheet } from './PotsSheet';
 import { ProfileSheet } from './Profile';
 import { Reveal } from './Reveal';
+import { FolkSheet, letters } from './Folk';
+import { Postcard } from './Postcard';
+import { Resting, SitSheet } from './Sit';
+import { Petals } from './Tet';
 import { GuestStall, StallSheet, collectTill, type StallTab } from './Stall';
 import { TodaySheet, WEATHER_INFO, achReady, checkIn, chestReady, openChest, takeGift, todayCalls } from './Today';
 import { Village, visit } from './Village';
@@ -32,9 +36,9 @@ import { onToast, toast } from './toast';
 export type Sheet =
   | { kind: 'slot'; ix: number } | { kind: 'tier' } | { kind: 'bag' }
   | { kind: 'pots'; potId?: number } | { kind: 'orders' } | { kind: 'shop'; tab?: ShopTab } | { kind: 'crops' } | { kind: 'spot'; spot: number } | { kind: 'signin' } | { kind: 'village' } | { kind: 'settings' }
-  | { kind: 'today' } | { kind: 'stall'; tab?: StallTab } | { kind: 'wish' } | { kind: 'play' } | { kind: 'journey' } | { kind: 'code' } | { kind: 'book' } | { kind: 'helper'; tier: number } | { kind: 'profile'; tab?: 'me' | 'achievements' };
+  | { kind: 'today' } | { kind: 'stall'; tab?: StallTab } | { kind: 'wish' } | { kind: 'play' } | { kind: 'journey' } | { kind: 'code' } | { kind: 'book' } | { kind: 'helper'; tier: number } | { kind: 'sit' } | { kind: 'folk'; who: string } | { kind: 'card' } | { kind: 'profile'; tab?: 'me' | 'achievements' };
 
-const TITLES = { crops: 'Chọn cây để trồng', spot: 'Chỗ đặt đồ trang trí', signin: 'Giữ vườn khi đổi máy', tier: 'Mở tầng mây', bag: 'Kho', book: 'Sổ cây trồng', pots: 'Chậu', orders: 'Đơn hàng', shop: 'Cửa hàng', village: 'Làng Mây', settings: 'Cài đặt', today: 'Hôm nay', stall: 'Tiệm Mây', profile: 'Trang cá nhân', wish: 'Ước nguyện', play: 'Hứng sao', journey: 'Hành trình', code: 'Mã quà tặng', helper: 'Người làm vườn' };
+const TITLES = { crops: 'Chọn cây để trồng', spot: 'Chỗ đặt đồ trang trí', signin: 'Giữ vườn khi đổi máy', tier: 'Mở tầng mây', bag: 'Kho', book: 'Sổ cây trồng', pots: 'Chậu', orders: 'Đơn hàng', shop: 'Cửa hàng', village: 'Làng Mây', settings: 'Cài đặt', today: 'Hôm nay', stall: 'Tiệm Mây', profile: 'Trang cá nhân', wish: 'Ước nguyện', play: 'Hứng sao', journey: 'Hành trình', code: 'Mã quà tặng', helper: 'Người làm vườn', sit: 'Ngồi cùng vườn', folk: 'Khách quen', card: 'Bưu thiếp' };
 
 const isReady = (ix: number) => { const p = store.state.slots[ix]?.plant; return !!p && store.now() >= p.readyAt; };
 /** Ô đang chờ server trả lời; chạm thêm lần nữa thì bỏ qua. */
@@ -139,7 +143,7 @@ function Garden() {
   const ready = s.slots.flatMap((x, i) => (x.plant && now >= x.plant.readyAt ? [i] : []));
   const empty = s.slots.flatMap((x, i) => (x.pot !== null && !x.plant && now >= (x.rest ?? 0) ? [i] : []));
   const dry = s.slots.flatMap((x, i) => (x.plant && !x.plant.watered && now < x.plant.readyAt ? [i] : []));
-  const calls = s.orders.filter((o) => G.canDeliver(s, o, now)).length;
+  const calls = s.orders.filter((o) => G.canDeliver(s, o, now)).length + letters(s);
   const sets = G.albumsReady(s), gifts = todayCalls(s, now), medals = achReady(s).length;
   const till = G.guests(s, now).till, unsold = G.stockable(s, true).reduce((a, x) => a + x.n, 0);
   // Mỗi ngày vào lần đầu thì mở bảng Hôm nay; người mới tinh thì để họ trồng cây trước.
@@ -178,6 +182,7 @@ function Garden() {
         <button aria-label="Hôm nay" onClick={() => go({ kind: 'today' })}><span aria-hidden>🎁</span>{gifts > 0 && <i className="badge" aria-label={`${gifts} phần thưởng chờ nhận`}>{gifts}</i>}</button>
         <button aria-label="Ước nguyện" onClick={() => go({ kind: 'wish' })}><span aria-hidden>💫</span>{wishReady() && <i className="badge" aria-label="Đủ Kim Cương để ước">!</i>}</button>
         {s.stats.harvests > 0 && <button aria-label="Hứng sao" onClick={() => go({ kind: 'play' })}><span aria-hidden>⭐</span>{s.extra.today.plays < PLAY.perDay && <i className="badge" aria-label="Lượt có thưởng còn lại">{PLAY.perDay - s.extra.today.plays}</i>}</button>}
+        {s.stats.harvests > 0 && <button aria-label="Ngồi cùng vườn" onClick={() => go({ kind: 'sit' })}><span aria-hidden>🍵</span></button>}
         {s.tiers >= HELP.from && <button aria-label="Người làm vườn" onClick={() => go({ kind: 'helper', tier: s.extra.helpers.jobs.find((j) => j.done)?.tier ?? s.extra.helpers.jobs[0]?.tier ?? 0 })}><span aria-hidden>🐰</span>{shiftsDone() > 0 && <i className="badge" aria-label="Ca đã xong">{shiftsDone()}</i>}</button>}
         {ONLINE && <button aria-label="Mã quà tặng" onClick={() => go({ kind: 'code' })}><span aria-hidden>🎟️</span></button>}
       </div>}
@@ -218,7 +223,10 @@ function Garden() {
           {sheet.kind === 'bag' && <BagSheet openStall={() => setSheet({ kind: 'stall' })} openBook={() => setSheet({ kind: 'book' })} />}
           {sheet.kind === 'book' && <CropBook />}
           {sheet.kind === 'pots' && <PotsSheet initial={sheet.potId} />}
-          {sheet.kind === 'orders' && <OrdersSheet />}
+          {sheet.kind === 'orders' && <OrdersSheet open={(who) => setSheet({ kind: 'folk', who })} />}
+          {sheet.kind === 'folk' && <FolkSheet key={sheet.who} who={sheet.who} go={(who) => setSheet({ kind: 'folk', who })} />}
+          {sheet.kind === 'sit' && <SitSheet close={close} />}
+          {sheet.kind === 'card' && <Postcard />}
           {sheet.kind === 'shop' && <ShopSheet close={close} decorate={() => decorate(true)} initial={sheet.tab} />}
           {sheet.kind === 'village' && <Village close={close} />}
           {sheet.kind === 'today' && <TodaySheet openProfile={() => setSheet({ kind: 'profile', tab: 'achievements' })} openCode={() => setSheet({ kind: 'code' })} />}
@@ -245,6 +253,8 @@ function Garden() {
             </button>
           ))}
       </nav>
+      {!sheet && G.isTet(s.daily.day) && <Petals />}
+      <Resting />
       <Reveal />
       <Feat />
       <Guide sheet={!!sheet} close={close} />

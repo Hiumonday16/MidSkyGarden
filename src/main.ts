@@ -25,7 +25,7 @@ function ask(): Promise<Lang> {
   main.innerHTML = `<span aria-hidden="true">🪴</span><b>MidSkyGarden</b><h1>${all.map(([l]) => `<span lang="${l}">${l === 'vi' ? 'Chọn ngôn ngữ' : 'Choose your language'}</span>`).join('')}</h1>
     <div class="langs">${all.map(([l, name, sub], i) => `<button lang="${l}" data-lang="${l}" class="${i ? '' : 'primary'}">${name}<small>${sub}</small></button>`).join('')}</div>
     <p><span lang="vi">Đổi lại được trong Cài đặt.</span><span lang="en">You can change it in Settings.</span></p>
-    <a href="/privacy">Chính sách riêng tư · Privacy policy</a>`;
+    <a href="/terms">Điều khoản · Terms</a> · <a href="/privacy">Riêng tư · Privacy</a>`;
   ui.replaceChildren(main);
   main.querySelector('button')!.focus({ preventScroll: true });
   return new Promise((done) => main.addEventListener('click', (e) => {

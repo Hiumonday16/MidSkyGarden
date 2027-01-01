@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import codes, rules
+from . import codes, names, rules
 from .models import (ActionRequest, Decor, Found, Heart, Ledger, Listing, Order, Player, Pot, PotListing, Redemption, Relation, Report,
                      Session, Slot, Stack, SwapPot, db)
 from .rules import Refused
@@ -28,7 +28,7 @@ BOARD_SIZE = 20
 POT_LEVEL, POT_PER_DAY, POT_HOLD = 10, 3, timedelta(hours=24)  # Chợ chậu: cấp tối thiểu, số lượt bán và mua mỗi ngày, thời gian giữ chậu mới nhận
 POT_MIN, POT_MAX, POT_KEEP = 50, 200, 90  # giá so với giá trị chậu; người bán nhận 90%
 CROWN_HEARTS = 3  # cần từng này tim trong tuần mới được xét top Phố Mây
-RESERVED = ('admin', 'quản trị', 'quan tri', 'vườn lưng trời', 'midskygarden')
+RESERVED = ('admin', 'quan tri', 'vuon lung troi', 'midskygarden')  # so sau khi bỏ dấu
 
 
 def member(p: Player) -> None:
@@ -60,7 +60,7 @@ def set_name(p, a, now, rng, speed):
     name = ' '.join(unicodedata.normalize('NFC', a['name']).split())
     if not re.fullmatch(r'[^\W_]+( [^\W_]+)*', name) or not 3 <= len(name) <= 20:
         raise Refused('Tên dài 3–20 ký tự, chỉ gồm chữ, số và dấu cách')
-    if any(w in name.lower() for w in RESERVED):
+    if any(w in names.strip(name) for w in RESERVED) or names.rude(name):
         raise Refused('Tên này không dùng được')
     try:
         with db.session.begin_nested():

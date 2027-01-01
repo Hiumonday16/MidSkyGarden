@@ -4,7 +4,7 @@ import type { Action } from './core/actions';
 import type { GameState } from './core/game';
 import type { Account, Board, BoardKind, Brief, Friends, Listing, News, PotMarketData, Profile, SocialAction, Street } from './core/social';
 
-export interface Reply { state: GameState; player: string; account: Account; google: string; news?: News; result?: unknown }
+export interface Reply { state: GameState; player: string; account: Account; google: string; support: string; news?: News; result?: unknown }
 export type Way = { code: string } | { name: string };
 export interface Garden { state: GameState; name: string; value: number; offers: Listing[]; hearts: number; heart: 'done' | 'open' | 'none'; friend: boolean; by?: Way }
 export class Offline extends Error {}
@@ -29,7 +29,7 @@ async function call<T = Reply>(path: string, body?: object, key?: string, tries 
       const why = await r.json().then((x: { error?: string }) => x.error, () => undefined);
       throw new Offline(r.status === 401 ? 'Phiên chơi đã hết, hãy tải lại trang' : why ? trServer(why) : 'Yêu cầu không hợp lệ, hãy tải lại trang');
     }
-    if (i >= tries - 1) throw new Offline('Mất kết nối. Kiểm tra mạng rồi thử lại');
+    if (i >= tries - 1) throw new Offline(r ? 'Máy chủ đang gặp trục trặc, thử lại sau ít phút' : 'Mất kết nối. Kiểm tra mạng rồi thử lại');
     await wait(600 * 2 ** i);
   }
 }

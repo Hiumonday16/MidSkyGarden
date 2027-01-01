@@ -226,7 +226,7 @@
    "level": 20,
    "tier": 8,
    "group": "R",
-   "season": 3
+   "season": 1
   },
   {
    "id": "tomato",
@@ -562,7 +562,7 @@
    "level": 101,
    "tier": 35,
    "group": "H",
-   "season": 2
+   "season": 0
   },
   {
    "id": "staranise",
@@ -574,7 +574,7 @@
    "level": 104,
    "tier": 36,
    "group": "D",
-   "season": 3
+   "season": 2
   },
   {
    "id": "bush-daisy",
@@ -3407,7 +3407,8 @@
    "boosts": 0,
    "chest": false,
    "tidy": [],
-   "helps": {}
+   "helps": {},
+   "sits": 0
   },
   "rack": [],
   "checkin": {
@@ -3498,6 +3499,138 @@
    "week": 0,
    "place": 0,
    "n": 0
+  },
+  "sit": {
+   "from": 0,
+   "n": 0
+  },
+  "folk": {},
+  "tet": {
+   "year": 0,
+   "n": 0
   }
+ },
+ "guests": 8,
+ "sit": {
+  "minutes": 25,
+  "perDay": 4,
+  "gold": 40,
+  "dust": 1,
+  "marks": [
+   {
+    "n": 4,
+    "item": "hat"
+   },
+   {
+    "n": 12,
+    "item": "lantern"
+   },
+   {
+    "n": 30,
+    "item": "dragonfly"
+   },
+   {
+    "n": 60,
+    "item": "bicycle"
+   }
+  ]
+ },
+ "folk": {
+  "who": {
+   "rabbit": 0,
+   "bear": 1,
+   "owl": 6
+  },
+  "special": 2,
+  "at": [
+   2,
+   6,
+   12,
+   20,
+   30
+  ],
+  "prizes": [
+   {
+    "gold": 40,
+    "dust": 0,
+    "gems": 0,
+    "pot": null,
+    "bag": {}
+   },
+   {
+    "gold": 60,
+    "dust": 1,
+    "gems": 0,
+    "pot": null,
+    "bag": {}
+   },
+   {
+    "gold": 80,
+    "dust": 2,
+    "gems": 0,
+    "pot": null,
+    "bag": {}
+   },
+   {
+    "gold": 100,
+    "dust": 3,
+    "gems": 0,
+    "pot": null,
+    "bag": {}
+   },
+   {
+    "gold": 150,
+    "dust": 5,
+    "gems": 10,
+    "pot": null,
+    "bag": {}
+   }
+  ]
+ },
+ "tet": {
+  "year": 2027,
+  "from": 20849,
+  "to": 20864,
+  "every": 2,
+  "item": "pole",
+  "prizes": [
+   {
+    "gold": 60,
+    "dust": 2,
+    "gems": 0,
+    "pot": null,
+    "bag": {}
+   },
+   {
+    "gold": 80,
+    "dust": 3,
+    "gems": 0,
+    "pot": null,
+    "bag": {}
+   },
+   {
+    "gold": 0,
+    "dust": 0,
+    "gems": 0,
+    "pot": null,
+    "bag": {
+     "goldTicket": 2
+    }
+   },
+   {
+    "gold": 120,
+    "dust": 5,
+    "gems": 10,
+    "pot": null,
+    "bag": {}
+   },
+   {
+    "gold": 100,
+    "dust": 3,
+    "gems": 5,
+    "pot": null,
+    "bag": {}
+   }
+  ]
  }
 }

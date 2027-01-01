@@ -113,7 +113,8 @@ export function AccountSettings() {
           </div>
         </>
       ) : <SignIn />}
-      <p><a href="/privacy">Chính sách riêng tư</a></p>
+      <p><a href="/terms">Điều khoản sử dụng</a> · <a href="/privacy">Chính sách riêng tư</a></p>
+      {store.support && <p>Cần giúp hoặc báo lỗi: <a href={`mailto:${store.support}?subject=${encodeURIComponent(`MidSkyGarden ${store.player}`)}`}>{store.support}</a></p>}
     </>
   );
 }

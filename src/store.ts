@@ -38,7 +38,7 @@ let revision = 0;
 let player = '';
 let account: Account = { signedIn: false, name: null, code: null, swaps: 0 };
 let news: News = { sales: 0, requests: 0, hearts: 0 };
-let googleId = '';
+let googleId = '', support = '';
 let guest: remote.Garden | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 const listeners = new Set<() => void>();
@@ -55,6 +55,7 @@ function accept(r: remote.Reply) {
   player = r.player;
   account = r.account;
   googleId = r.google;
+  support = r.support;
   if (r.news) news = r.news;
   commit();
 }
@@ -74,6 +75,8 @@ export const store = {
   get account() { return account; },
   get news() { return news; },
   get googleId() { return googleId; },
+  /** Địa chỉ email hỗ trợ, để trống nếu server chưa đặt. */
+  get support() { return support; },
   get revision() { return revision; },
   /** Mã ngắn để đối chiếu với báo cáo trên server. */
   get player() { return player; },

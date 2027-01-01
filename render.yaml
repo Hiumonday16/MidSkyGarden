@@ -11,5 +11,7 @@ services:
         sync: false
       - key: GAME_SPEED
         value: "1"
+      - key: SUPPORT_EMAIL
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false

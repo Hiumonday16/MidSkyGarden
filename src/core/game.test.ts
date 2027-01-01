@@ -949,4 +949,26 @@ describe('luật mới từ M12 đến M15', () => {
     CROPS.forEach((c, i) => { if (i) expect(c.tier).toBeGreaterThanOrEqual(CROPS[i - 1].tier); });
     for (const p of POTS) { expect(!!p.knack).toBe(p.rarity > 0 && p.rarity < 4); expect(!!p.group).toBe(p.rarity < 4); expect(p.story.length).toBeGreaterThan(10); }
   });
+  it('ngồi cùng vườn: đủ 25 phút mới có quà, mỗi ngày bốn lần, đủ mốc thì tặng đồ', () => {
+    const s = garden(); s.extra.today.sits = 0; let now = NOON; const gold = s.gold, dust = s.dust;
+    bad(G.standUp(s, now)); ok(G.sitDown(s, now));
+    expect(ok(G.standUp(s, now + G.SIT_MS - 1))).toMatchObject({ done: false, gold: 0 }); expect(s.extra.sit.n).toBe(0);
+    for (let i = 1; i <= C.SIT.perDay + 1; i++) {
+      ok(G.sitDown(s, now)); now += G.SIT_MS; const r = ok(G.standUp(s, now));
+      expect(r).toMatchObject({ done: true, gold: i > C.SIT.perDay ? 0 : C.SIT.gold * s.tiers, item: C.SIT.marks.find((m) => m.n === i)?.item ?? null });
+    }
+    expect([s.gold - gold, s.dust - dust]).toEqual([C.SIT.perDay * C.SIT.gold * s.tiers, C.SIT.perDay * C.SIT.dust]);
+  });
+  it('khách quen: đủ tim mới có thư, mở lần lượt từng lá', () => {
+    const s = garden(); bad(G.openLetter(s, 'rabbit', half)); bad(G.openLetter(s, 'nobody', half));
+    s.extra.folk.rabbit = { n: C.FOLK.at[1], read: 0 }; expect(G.lettersOf(s, 'rabbit')).toBe(2);
+    ok(G.openLetter(s, 'rabbit', half)); ok(G.openLetter(s, 'rabbit', half)); bad(G.openLetter(s, 'rabbit', half));
+    for (const who of Object.keys(C.FOLK.who)) expect(C.FOLK.who[who]).toBeLessThan(GUESTS.length);
+  });
+  it('Tết: cứ hai ngày một phong bao, mở bù được, hết Tết thì thôi', () => {
+    const s = garden(); s.daily.day = C.TET.from - 1; bad(G.openTet(s, half));
+    s.daily.day = C.TET.from; ok(G.openTet(s, half)); bad(G.openTet(s, half));
+    s.daily.day = C.TET.to; for (let i = 1; i < C.TET.prizes.length; i++) expect(ok(G.openTet(s, half)).item).toBe(i === C.TET.prizes.length - 1 ? C.TET.item : null);
+    bad(G.openTet(s, half)); s.extra.tet = { year: 0, n: 0 }; s.daily.day = C.TET.to + 1; bad(G.openTet(s, half));
+  });
 });

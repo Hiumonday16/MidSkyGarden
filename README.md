@@ -95,6 +95,7 @@ Câu không dấu (như `Kho`) phải tự thêm vào `en.json` thì mới đư�
 | `DATABASE_URL` | Địa chỉ PostgreSQL (bắt buộc, không ghi vào code) |
 | `GAME_SPEED` | Tốc độ thời gian, mặc định 1. Đổi khi đang có cây thì cây đã trồng vẫn giữ giờ chín cũ |
 | `GOOGLE_CLIENT_ID` | Mã OAuth của Google để bật đăng nhập. Để trống thì game chỉ có chế độ khách |
+| `SUPPORT_EMAIL` | Email hỗ trợ hiện trong game, trang điều khoản và riêng tư. Để trống thì ẩn |
 | `PORT` | Cổng, nơi đặt server thường tự đặt |
 
 Xem tiến độ người chơi thử (đặt `DATABASE_URL` trước): `server\py.cmd -m flask --app app:create_app report`
@@ -111,10 +112,12 @@ Các tên bị người chơi báo cáo: `server\py.cmd -m flask --app app:creat
 | `suspects` | Vườn kiếm Gold bất thường |
 | `ledger TÊN -n 50` | Sổ thu chi của một người |
 | `ban TÊN`, `unban TÊN` | Khóa hoặc mở lại một vườn |
-| `backup FILE` | Chép toàn bộ database ra một file |
+| `retention` | Tỷ lệ người chơi quay lại sau 1, 7, 30 ngày |
+| `rename TÊN` | Đổi tên xấu thành tên trung tính |
+| `backup FILE` | Chép toàn bộ database ra một file, hoặc vào một thư mục và chỉ giữ 14 bản mới nhất |
 | `restore FILE` | Nạp lại file đó vào một database trống |
 
-File sao lưu có dữ liệu người chơi, đừng đưa vào git.
+File sao lưu có dữ liệu người chơi, đừng đưa vào git. `server/backup.py` là bản để Windows chạy tự động mỗi ngày.
 
 ### Bật đăng nhập Google
 

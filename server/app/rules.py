@@ -34,6 +34,7 @@ W = B['weather']
 G = B['green']
 BOOSTS = B['boosts']
 PALS = B['pals']
+SIT, FOLK, TET = B['sit'], B['folk'], B['tet']
 TRAITS = B['traits']
 GROUND = {g['id']: g for g in B['ground']}
 STYLES = {x['id']: x for x in B['styles']}
@@ -168,7 +169,7 @@ def with_defaults(saved: dict | None) -> dict:
     """Bản sao cụm `extra`, thêm các trường mới mà vườn cũ chưa có."""
     out = copy.deepcopy(B['newExtra'])
     for k, v in copy.deepcopy(saved or {}).items():
-        out[k] = {**out[k], **v} if k in ('today', 'shop', 'checkin', 'look', 'wish', 'helpers', 'bag', 'week', 'ground', 'aid') else v
+        out[k] = {**out[k], **v} if k in ('today', 'shop', 'checkin', 'look', 'wish', 'helpers', 'bag', 'week', 'ground', 'aid', 'sit', 'tet') else v
     return out
 
 
@@ -862,6 +863,10 @@ def deliver(p, a, now, rng, speed):
     p.daily_deliver += 1
     silt = 0 if p.delivered % O['siltEvery'] else 1
     p.extra['bag']['silt'] += silt
+    friend = folk_of(o.seq)
+    if friend:
+        f = p.extra['folk'].get(friend, {'n': 0, 'read': 0})
+        p.extra['folk'][friend] = {'n': f['n'] + (FOLK['special'] if o.place == SPECIAL else 1), 'read': f['read']}
     ups = add_xp(p, o.xp)
     o.status = 'delivered'
     if o.place != SPECIAL:
@@ -1425,6 +1430,69 @@ def treat(p, a, now, rng, speed):
     return {'liked': liked, 'level': pal_level(xp), 'up': pal_level(xp) > before}
 
 
+# ---- Khách quen ----
+def folk_of(seq: int) -> str | None:
+    """Khách quen nào đặt đơn này."""
+    guest = seq * 5 % B['guests']
+    return next((k for k, i in FOLK['who'].items() if i == guest), None)
+
+
+def letters_of(p: Player, who: str) -> int:
+    f = p.extra['folk'].get(who)
+    return sum(f['n'] >= n for n in FOLK['at']) - f['read'] if f else 0
+
+
+def open_letter(p, a, now, rng, speed):
+    if letters_of(p, a['who']) < 1:
+        raise Refused('Chưa có thư mới')
+    f = p.extra['folk'][a['who']]
+    f['read'] += 1
+    return award(p, FOLK['prizes'][f['read'] - 1], rng)
+
+
+# ---- Ngồi cùng vườn ----
+def sit_down(p, a, now, rng, speed):
+    p.extra['sit']['from'] = now
+    return {}
+
+
+def stand_up(p, a, now, rng, speed):
+    """Đứng dậy. Giờ ngồi do server đo; chưa đủ thì không có quà và không mất gì."""
+    sit, today, start = p.extra['sit'], p.extra['today'], p.extra['sit']['from']
+    if not start:
+        raise Refused('Bạn chưa ngồi xuống')
+    sit['from'] = 0
+    if now - start < SIT['minutes'] * MIN // speed:
+        return {'done': False, 'gold': 0, 'dust': 0, 'item': None}
+    sit['n'] += 1
+    paid = today['sits'] < SIT['perDay']
+    gold, dust = (SIT['gold'] * p.tiers, SIT['dust']) if paid else (0, 0)
+    today['sits'] += paid
+    p.gold += gold
+    p.dust += dust
+    item = next((m['item'] for m in SIT['marks'] if m['n'] == sit['n']), None)
+    give_ground(p, item)
+    return {'done': True, 'gold': gold, 'dust': dust, 'item': item}
+
+
+def give_ground(p, item: str | None) -> None:
+    if item:
+        owned = p.extra['ground']['owned']
+        owned[item] = owned.get(item, 0) + 1
+
+
+# ---- Tết ----
+def open_tet(p, a, now, rng, speed):
+    tet, day = p.extra['tet'], p.daily_day
+    n = tet['n'] if tet['year'] == TET['year'] else 0
+    if not TET['from'] <= day <= TET['to'] or n >= len(TET['prizes']) or day < TET['from'] + n * TET['every']:
+        raise Refused('Chưa có phong bao để mở')
+    p.extra['tet'] = {'year': TET['year'], 'n': n + 1}
+    item = TET['item'] if n == len(TET['prizes']) - 1 else None
+    give_ground(p, item)
+    return {**award(p, TET['prizes'][n], rng), 'item': item}
+
+
 # ---- Dọn dẹp, trang trí, kiểu dáng ----
 def tidy_up(p, a, now, rng, speed):
     if not 0 <= a['spot'] < G['litter']:
@@ -1633,6 +1701,10 @@ ACTIONS = {
     'hire': (hire, {'who': _one_of(HELPERS), 'tier': _int, 'crop': lambda v: v is None or isinstance(v, str) and v in CROPS, 'seeds': _int}),
     'dismiss': (dismiss, {'tier': _int}),
     'buyHelper': (buy_helper, {'who': _one_of(HELPERS)}),
+    'sit': (sit_down, {}),
+    'rise': (stand_up, {}),
+    'letter': (open_letter, {'who': _one_of(FOLK['who'])}),
+    'tet': (open_tet, {}),
     'look': (set_look, {k: _text for k in ('avatar', 'title', 'awning', 'sign', 'hello')}),
 }
 

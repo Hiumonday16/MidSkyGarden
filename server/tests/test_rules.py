@@ -19,7 +19,7 @@ def with_ids(p: Player, ids):
             pot.id = next(ids)
 
 
-@pytest.mark.parametrize('trace', GOLDEN, ids=['mới chơi', 'giàu', 'giữa game', 'chậu hiếm', 'chậu cao cấp'])
+@pytest.mark.parametrize('trace', GOLDEN, ids=['mới chơi', 'giàu', 'giữa game', 'chậu hiếm', 'chậu cao cấp', 'dịp Tết'])
 def test_matches_typescript(trace):
     p, ids = rules.new_player(), count(1)
     with_ids(p, ids)

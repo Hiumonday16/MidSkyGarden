@@ -65,6 +65,7 @@ export function ProfileSheet({ open, initial = 'me' }: { open: (s: Sheet) => voi
               {G.titlesOf(s).map((t) => <option key={t} value={t}>{tr(t)}</option>)}
             </select>
           </label>
+          <button onClick={() => open({ kind: 'card' })}>📮 Làm bưu thiếp từ vườn của bạn</button>
           <h3>Chậu tủ</h3>
           {shown.length ? <div className="showcase">{shown.map((p) => <figure key={p.id}><PotImg def={p.def} plus={p.plus} size={78} /><figcaption>{potDef(p.def).name}{p.plus > 0 && ` +${p.plus}`}</figcaption></figure>)}</div>
             : <p className="muted">Chậu bày ở Tiệm Mây sẽ hiện ở đây.</p>}

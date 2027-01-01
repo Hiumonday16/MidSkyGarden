@@ -33,6 +33,7 @@ def extra_json(p: Player, at) -> dict:
     x = rules.with_defaults(p.extra)
     x['shop']['since'] = at(x['shop']['since']) if x['shop']['since'] else 0
     x['special'] = at(x['special']) if x['special'] else 0
+    x['sit']['from'] = at(x['sit']['from']) if x['sit']['from'] else 0
     for j in x['helpers']['jobs']:
         j['at'], j['until'] = at(j['at']), at(j['until'])
     return x
@@ -93,13 +94,20 @@ def current_player(lock=False) -> Player | None:
 
 def _reply(p: Player, **extra):
     return jsonify({'state': state_json(p, now_ms()), 'player': str(p.id)[:6], 'account': social.account_json(p),
-                    'google': current_app.config['GOOGLE_CLIENT_ID'], **extra})
+                    'google': current_app.config['GOOGLE_CLIENT_ID'], 'support': current_app.config['SUPPORT_EMAIL'], **extra})
+
+
+def _visit(p: Player, day: int) -> None:
+    """Ngày đầu tiên vào chơi trong ngày thì ghi một dòng, để đo bao nhiêu người quay lại (`flask retention`)."""
+    if day and p.daily_day != day:
+        db.session.add(Ledger(player_id=p.id, reason='visit', gold=0, dust=0, gems=0))
 
 
 def _enter(p: Player):
     """Mở vườn đã có."""
-    before = p.gold
+    before, day = p.gold, p.daily_day
     rules.tick(p, now_ms(), _rng, current_app.config['GAME_SPEED'])
+    _visit(p, day)
     if p.gold != before:  # người làm vườn hết ca, tiền hạt giống thừa trả lại
         db.session.add(Ledger(player_id=p.id, reason='seeds-back', gold=p.gold - before, dust=0, gems=0))
     social.crown(p)
@@ -350,9 +358,10 @@ def action():
     if done:
         return _reply(p, result=done.result)
 
-    before, now = (p.gold, p.dust, p.gems), now_ms()
+    before, day, now = (p.gold, p.dust, p.gems), p.daily_day, now_ms()
     result = rules.apply(p, a, now, _rng, current_app.config['GAME_SPEED'], ACTIONS)
     p.last_seen_at = datetime.now(timezone.utc)
+    _visit(p, day)
     db.session.flush()  # chậu mới có id sau bước này
     if isinstance(result.get('pot'), Pot):
         result['pot'] = pot_json(result['pot'])

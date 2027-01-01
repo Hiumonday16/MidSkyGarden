@@ -55,5 +55,8 @@ export const HELP_TEXT: Record<string, string> = {
   play: 'Mỗi ngày có 3 lượt có thưởng.',
   journey: 'Xong ba việc để nhận quà và mở chặng sau.',
   helper: 'Người làm trông giúp một tầng cả khi bạn vắng.',
+  sit: 'Đặt máy xuống 25 phút, xong thì cây kể chuyện. Đứng dậy sớm không mất gì.',
+  folk: 'Giao đơn cho khách quen để được thêm tim. Đủ tim thì họ viết thư.',
+  card: 'Kéo vườn tới chỗ đẹp rồi mở bảng này để chụp.',
   spot: 'Đặt đồ để tăng điểm Xanh mát. Đủ bộ được cộng thêm.',
 };

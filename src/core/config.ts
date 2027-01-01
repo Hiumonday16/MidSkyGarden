@@ -55,7 +55,7 @@ export const CROPS: CropDef[] = [
   { id: 'hydrangea', name: 'Cẩm tú cầu', icon: '💠', minutes: 600, seed: 205, price: 900, xp: 590, dust: 1, level: 17, tier: 7, group: 'H', season: 1 },
   { id: 'ginger', name: 'Gừng', icon: '🫚', minutes: 120, seed: 70, price: 230, xp: 145, dust: 0.63, level: 17, tier: 7, group: 'D', season: 3 },
   { id: 'lotus', name: 'Sen hồng', icon: '🪷', minutes: 35, seed: 55, price: 152, xp: 86, dust: 0.25, level: 20, tier: 8, group: 'H', season: 1 },
-  { id: 'mushroom', name: 'Nấm rơm', icon: '🍄', minutes: 25, seed: 32, price: 86, xp: 50, dust: 0.17, level: 20, tier: 8, group: 'R', season: 3 },
+  { id: 'mushroom', name: 'Nấm rơm', icon: '🍄', minutes: 25, seed: 32, price: 86, xp: 50, dust: 0.17, level: 20, tier: 8, group: 'R', season: 1 },
   { id: 'tomato', name: 'Cà chua', icon: '🍅', minutes: 30, seed: 45, price: 135, xp: 79, dust: 0.21, level: 23, tier: 9, group: 'R', season: 3 },
   { id: 'apricot', name: 'Hoa mai', icon: '🌼', minutes: 360, seed: 140, price: 600, xp: 400, dust: 1, level: 23, tier: 9, group: 'H', season: 0 },
   { id: 'corn', name: 'Ngô', icon: '🌽', minutes: 90, seed: 90, price: 295, xp: 180, dust: 0.6, level: 26, tier: 10, group: 'L', season: 2 },
@@ -83,8 +83,8 @@ export const CROPS: CropDef[] = [
   { id: 'jackfruit', name: 'Mít', icon: '🍈', minutes: 480, seed: 370, price: 1540, xp: 970, dust: 1, level: 83, tier: 29, group: 'Q', season: 1 },
   { id: 'bush-hydrangea', name: 'Bụi tú cầu', icon: '🔵', minutes: 360, seed: 510, price: 1740, xp: 1050, dust: 1, level: 86, tier: 30, group: 'H' },
   { id: 'bauhinia', name: 'Hoa ban', icon: '🌸', minutes: 90, seed: 145, price: 545, xp: 355, dust: 0.49, level: 92, tier: 32, group: 'H', season: 0 },
-  { id: 'chrysanthemum', name: 'Cúc mâm xôi', icon: '🏵️', minutes: 120, seed: 300, price: 910, xp: 530, dust: 0.78, level: 101, tier: 35, group: 'H', season: 2 },
-  { id: 'staranise', name: 'Hoa hồi', icon: '⭐', minutes: 300, seed: 305, price: 1280, xp: 830, dust: 1, level: 104, tier: 36, group: 'D', season: 3 },
+  { id: 'chrysanthemum', name: 'Cúc mâm xôi', icon: '🏵️', minutes: 120, seed: 300, price: 910, xp: 530, dust: 0.78, level: 101, tier: 35, group: 'H', season: 0 },
+  { id: 'staranise', name: 'Hoa hồi', icon: '⭐', minutes: 300, seed: 305, price: 1280, xp: 830, dust: 1, level: 104, tier: 36, group: 'D', season: 2 },
   { id: 'bush-daisy', name: 'Bụi cúc vàng', icon: '🌼', minutes: 720, seed: 780, price: 3230, xp: 2000, dust: 1, level: 116, tier: 40, group: 'H', season: 3 },
   { id: 'durian', name: 'Sầu riêng', icon: '🍈', minutes: 600, seed: 595, price: 2305, xp: 1405, dust: 1, level: 122, tier: 42, group: 'Q', season: 1 },
   { id: 'dragonfruit', name: 'Thanh long', icon: '🐉', minutes: 300, seed: 540, price: 1960, xp: 1200, dust: 1, level: 131, tier: 45, group: 'Q', season: 1 },
@@ -312,10 +312,10 @@ export const DECOR: DecorDef[] = [
   { id: 'sakura', name: 'Cây Anh Đào', price: 20000, tier: 3 },
 ];
 
-/** Việc được đếm trong ngày. */
 /** Vật phẩm trong túi. */
 export type BagId = 'goldTicket' | 'gemTicket' | 'compost' | 'silt' | 'sundial';
 export type Bag = Partial<Record<BagId, number>>;
+/** Việc được đếm trong ngày. */
 export type QuestKind = 'harvest' | 'water' | 'deliver' | 'greet' | 'enhance' | 'fuse';
 export interface QuestDef { id: string; kind: QuestKind; name: string; goal: number; gold: number; dust: number; gems?: number; pot?: Rarity; bag?: Bag }
 /** Mỗi ngày lấy một nhiệm vụ ở mỗi nhóm, xoay vòng theo ngày. Gold thưởng nhân với số tầng; `pot` là độ hiếm của chậu được tặng. */
@@ -428,6 +428,22 @@ export const PLAY = {
     { score: 0, gold: 10, dust: 0, gems: 0, xpPct: 1 }, { score: 15, gold: 30, dust: 1, gems: 0, xpPct: 2 },
     { score: 30, gold: 60, dust: 2, gems: 0, xpPct: 4 }, { score: 45, gold: 100, dust: 3, gems: 1, xpPct: 6 },
   ],
+};
+
+// ---- Ngồi cùng vườn, khách quen, Tết ----
+/** Ngồi yên một lúc rồi đứng dậy. Không bớt giờ của cây; `marks` là đồ trang trí tặng khi đủ số lần ngồi. */
+export const SIT = { minutes: 25, perDay: 4, gold: 40, dust: 1, marks: [{ n: 4, item: 'hat' }, { n: 12, item: 'lantern' }, { n: 30, item: 'dragonfly' }, { n: 60, item: 'bicycle' }] };
+/** Ba khách quen: vị trí trong GUESTS, số tim để nhận từng lá thư, và quà kèm thư. Giao một đơn được một tim, đơn đặc biệt hai tim. */
+export const FOLK = {
+  who: { rabbit: 0, bear: 1, owl: 6 } as Record<string, number>, special: 2, at: [2, 6, 12, 20, 30],
+  prizes: [{ gold: 40, dust: 0 }, { gold: 60, dust: 1 }, { gold: 80, dust: 2 }, { gold: 100, dust: 3 }, { gold: 150, dust: 5, gems: 10 }] as Prize[],
+};
+/** Số ngày tính từ 1/1/1970, như `daily.day`. */
+const dayNo = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 86_400_000;
+/** Tết Đinh Mùi: mùng 1 là 6/2/2027. Cứ hai ngày mở thêm một phong bao, lỡ hôm nào thì mở bù tới hết `to`. Năm sau chỉ cần đổi ngày. */
+export const TET = {
+  year: 2027, from: dayNo(2027, 1, 31), to: dayNo(2027, 2, 15), every: 2, item: 'pole',
+  prizes: [{ gold: 60, dust: 2 }, { gold: 80, dust: 3 }, { gold: 0, dust: 0, bag: { goldTicket: 2 } }, { gold: 120, dust: 5, gems: 10 }, { gold: 100, dust: 3, gems: 5 }] as Prize[],
 };
 
 // ---- Hành trình ----
